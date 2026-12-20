@@ -1,0 +1,239 @@
+import fs from 'node:fs';
+import { resolveDevToolsPortCandidates } from './constants.mjs';
+
+function resolveSafeNativePath(filePath) {
+  try {
+    return typeof fs.realpathSync?.native === 'function'
+      ? fs.realpathSync.native(filePath)
+      : fs.realpathSync(filePath);
+  } catch {
+    return filePath;
+  }
+}
+
+export function discoverActivePort(opts = {}) {
+  const override = Number(opts.port || opts.env?.AG_CDP_PORT || process.env.AG_CDP_PORT || 0);
+  if (Number.isInteger(override) && override >= 1 && override <= 65535) {
+    return override;
+  }
+  const candidates = resolveDevToolsPortCandidates(opts);
+  for (const rawPath of candidates) {
+    try {
+      const filePath = resolveSafeNativePath(rawPath);
+      const st = fs.lstatSync(filePath);
+      if (st.isSymbolicLink() || !st.isFile() || st.size <= 0 || st.size > 4096) continue;
+      const text = fs.readFileSync(filePath, 'utf8');
+      const lines = text.split(/\r?\n/);
+      if (lines.length < 2) continue;
+      const port = Number.parseInt(lines[0].trim(), 10);
+      if (Number.isInteger(port) && port >= 1 && port <= 65535) {
+        return port;
+      }
+    } catch {}
+  }
+  return null;
+}
+
+export function isEligibleTarget(target) {
+  if (!target || target.type !== 'page' || !target.webSocketDebuggerUrl) return false;
+  const url = String(target.url || '').trim();
+  const title = String(target.title || '').trim();
+  if (!url) return false;
+  const lowUrl = url.toLowerCase();
+  if (/^(?:devtools:\/\/|(?:data|about|chrome(?:-extension)?|edge|blob|plugin|agy-[a-z0-9-]+):)/.test(lowUrl)) {
+    return false;
+  }
+  if (/^(?:untitled|launchpad)$/i.test(title) || /\/launchpad(?:\.html)?(?:[?#]|$)/i.test(lowUrl)) {
+    return false;
+  }
+  if (lowUrl.startsWith('vscode-file://') || lowUrl.startsWith('app://')) {
+    return true;
+  }
+  if (lowUrl.startsWith('file://')) {
+    return /workbench|antigravity/i.test(lowUrl) || /\bantigravity\b/i.test(title);
+  }
+  const match = /^(https?):\/\/(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(\/[^?#]*)?(?:[?#]|$)/i.exec(url);
+  if (!match) return false;
+  const pathname = (match[3] || '/').toLowerCase();
+  if (/^\/(?:viewer(?:\/|$)|sandbox(?:\/|$)|stream(?:\/|$)|api(?:\/|$))/.test(pathname)) {
+    return false;
+  }
+  if (/\bantigravity\b/i.test(title)) return true;
+  if (match[1].toLowerCase() === 'https' && (!title || /^127\.0\.0\.1(?::\d+)?/.test(title))) {
+    return true;
+  }
+  return false;
+}
+
+export async function listPages(port, opts = {}) {
+  const fetchImpl = opts.fetchImpl || globalThis.fetch;
+  if (typeof fetchImpl !== 'function') return [];
+  const timeoutMs = Math.max(500, Number(opts.timeoutMs) || 3000);
+  const res = await fetchImpl(`http://127.0.0.1:${port}/json/list`, {
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!res.ok) return [];
+  const targets = await res.json();
+  return Array.isArray(targets) ? targets.filter(isEligibleTarget) : [];
+}
+
+export class CdpSession {
+  constructor(ws, opts = {}) {
+    this.ws = ws;
+    this.nextId = 1;
+    this.pending = new Map();
+    this.listeners = new Map();
+    this.closed = false;
+    this.onClose = null;
+    this._hbTimer = null;
+    this._hbMissed = 0;
+
+    const handleMessage = (evt) => {
+      let msg;
+      try {
+        const raw = typeof evt?.data === 'string' ? evt.data : String(evt?.data || '');
+        msg = JSON.parse(raw);
+      } catch {
+        return;
+      }
+      if (msg.method) {
+        const list = this.listeners.get(msg.method);
+        if (list) {
+          for (const cb of list) {
+            try { cb(msg.params, msg.sessionId || null); } catch {}
+          }
+        }
+        return;
+      }
+      const entry = msg.id && this.pending.get(msg.id);
+      if (!entry) return;
+      this.pending.delete(msg.id);
+      clearTimeout(entry.timer);
+      if (msg.error) {
+        entry.reject(new Error(msg.error.message || JSON.stringify(msg.error)));
+      } else {
+        entry.resolve(msg.result);
+      }
+    };
+
+    const markClosed = (reason) => {
+      if (this.closed) return;
+      this.closed = true;
+      if (this._hbTimer) {
+        clearInterval(this._hbTimer);
+        this._hbTimer = null;
+      }
+      for (const entry of this.pending.values()) {
+        clearTimeout(entry.timer);
+        entry.reject(new Error(reason || 'CDP connection closed'));
+      }
+      this.pending.clear();
+      this.listeners.clear();
+      if (typeof this.onClose === 'function') {
+        try { this.onClose(reason); } catch {}
+      }
+    };
+
+    ws.addEventListener('message', handleMessage);
+    ws.addEventListener('close', () => markClosed('CDP connection closed'));
+    ws.addEventListener('error', () => markClosed('CDP socket error'));
+
+    const hbMs = Number(opts.heartbeatMs ?? 15_000);
+    if (hbMs > 0) {
+      this._hbTimer = setInterval(() => {
+        if (this.closed) return;
+        this.send('Runtime.evaluate', { expression: '1', returnByValue: true }, 3000)
+          .then(() => { this._hbMissed = 0; })
+          .catch(() => {
+            this._hbMissed += 1;
+            if (this._hbMissed >= 2) this.close();
+          });
+      }, hbMs);
+      this._hbTimer?.unref?.();
+    }
+  }
+
+  static connect(wsUrl, opts = {}) {
+    const WebSocketImpl = opts.WebSocketImpl || globalThis.WebSocket;
+    if (typeof WebSocketImpl !== 'function') {
+      return Promise.reject(new Error('WebSocket unavailable in this runtime'));
+    }
+    const timeoutMs = Math.max(500, Number(opts.timeoutMs) || 3500);
+    return new Promise((resolve, reject) => {
+      let ws;
+      try {
+        ws = new WebSocketImpl(wsUrl);
+      } catch (err) {
+        reject(err);
+        return;
+      }
+      const timer = setTimeout(() => {
+        try { ws.close(); } catch {}
+        reject(new Error('CDP connect timeout'));
+      }, timeoutMs);
+      timer?.unref?.();
+
+      const onOpen = () => {
+        clearTimeout(timer);
+        resolve(new CdpSession(ws, opts));
+      };
+      const onError = () => {
+        clearTimeout(timer);
+        reject(new Error('CDP connect failed'));
+      };
+      ws.addEventListener('open', onOpen, { once: true });
+      ws.addEventListener('error', onError, { once: true });
+    });
+  }
+
+  send(method, params = {}, timeoutMs = 5000, sessionId = null) {
+    if (this.closed) return Promise.reject(new Error('CDP connection closed'));
+    const id = this.nextId++;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(`CDP ${method} timeout`));
+      }, timeoutMs);
+      timer?.unref?.();
+      this.pending.set(id, { resolve, reject, timer });
+      try {
+        const msg = sessionId ? { id, method, params, sessionId } : { id, method, params };
+        this.ws.send(JSON.stringify(msg));
+      } catch (err) {
+        clearTimeout(timer);
+        this.pending.delete(id);
+        reject(err);
+      }
+    });
+  }
+
+  onEvent(method, callback) {
+    if (!method || typeof callback !== 'function') return () => {};
+    if (!this.listeners.has(method)) this.listeners.set(method, []);
+    const list = this.listeners.get(method);
+    list.push(callback);
+    return () => {
+      const idx = list.indexOf(callback);
+      if (idx >= 0) list.splice(idx, 1);
+    };
+  }
+
+  close() {
+    if (this._hbTimer) {
+      clearInterval(this._hbTimer);
+      this._hbTimer = null;
+    }
+    try {
+      if (!this.closed) {
+        this.closed = true;
+        for (const entry of this.pending.values()) {
+          clearTimeout(entry.timer);
+          entry.reject(new Error('CDP connection closed'));
+        }
+        this.pending.clear();
+        this.listeners.clear();
+        this.ws?.close?.();
+      }
+    } catch {}
+  }
+}

@@ -1,0 +1,13 @@
+prism-dlc/** -text
+*.mjs text eol=lf
+*.cjs text eol=lf
+*.js text eol=lf
+*.css text eol=lf
+*.json text eol=lf
+*.sh text eol=lf
+*.md text eol=lf
+*.cmd text eol=crlf
+*.webp binary
+*.png binary
+*.woff2 binary
+*.zip binary

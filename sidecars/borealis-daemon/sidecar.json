@@ -1,0 +1,9 @@
+{
+  "command": "node",
+  "args": [
+    "../../standalone/main.mjs"
+  ],
+  "restart_policy": "always",
+  "display_name": "Borealis Theme Daemon",
+  "description": "Lightweight standalone renderer & updater daemon for Borealis theme (yields automatically to Obsidian Prism when active)."
+}

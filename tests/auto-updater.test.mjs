@@ -1,0 +1,262 @@
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { compareSemver, createAutoUpdater } from '../standalone/auto-updater.mjs';
+import { readStandaloneConfig, writeStandaloneConfig } from '../standalone/config-store.mjs';
+import { buildDlcIntegritySignPayload } from '../standalone/dlc-loader.mjs';
+import { createZipBuffer } from '../standalone/zip-utils.mjs';
+
+function makeTempDir(prefix) {
+  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+}
+
+function makeSignedReleaseZip(keyPair, version, { tamperByte = false, extraShellVersion = '' } = {}) {
+  const dlcFiles = {
+    'borealis-styles-tokens.css': Buffer.from(`/* version ${version} */\n:root{--v:"${version}";}\n`),
+    'borealis-client.js': Buffer.from(`window.__testVer="${version}";\n`),
+  };
+  const hashes = {};
+  for (const [rel, buf] of Object.entries(dlcFiles)) {
+    hashes[rel] = crypto.createHash('sha256').update(buf).digest('hex');
+  }
+  const manifest = {
+    id: 'theme-borealis',
+    kind: 'theme',
+    parentModule: 'appearance',
+    themeId: 'borealis',
+    name: 'Borealis',
+    version,
+    integrity: {
+      algorithm: 'sha256',
+      files: hashes,
+      sigAlg: 'ed25519',
+      sigVersion: 2,
+      signature: '',
+    },
+  };
+  const signPayload = buildDlcIntegritySignPayload(manifest);
+  manifest.integrity.signature = crypto
+    .sign(null, Buffer.from(signPayload, 'utf8'), keyPair.privateKey)
+    .toString('base64');
+
+  const clientData = Buffer.from(dlcFiles['borealis-client.js']);
+  if (tamperByte) clientData[0] = clientData[0] ^ 0x01;
+
+  const zipFiles = [
+    { path: 'plugin.json', data: Buffer.from(JSON.stringify({ name: 'prism-borealis-console', version: extraShellVersion || version })) },
+    { path: 'standalone/marker.txt', data: Buffer.from(`shell-${version}`) },
+    { path: 'prism-dlc/dlc.manifest.json', data: Buffer.from(JSON.stringify(manifest, null, 2)) },
+    { path: 'prism-dlc/borealis-styles-tokens.css', data: dlcFiles['borealis-styles-tokens.css'] },
+    { path: 'prism-dlc/borealis-client.js', data: clientData },
+  ];
+  return { zipBuf: createZipBuffer(zipFiles), manifest };
+}
+
+async function startMockServer(handler) {
+  const server = http.createServer(handler);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const addr = server.address();
+  return {
+    baseUrl: `http://127.0.0.1:${addr.port}`,
+    close: () => new Promise((resolve) => server.close(resolve)),
+  };
+}
+
+function seedInstall(tmpDir, initialManifest) {
+  const pluginDir = path.join(tmpDir, 'plugin');
+  const dlcDir = path.join(pluginDir, 'prism-dlc');
+  const dataDir = path.join(tmpDir, 'data');
+  fs.mkdirSync(dlcDir, { recursive: true });
+  fs.mkdirSync(dataDir, { recursive: true });
+  fs.writeFileSync(path.join(pluginDir, 'plugin.json'), JSON.stringify({ name: 'prism-borealis-console', version: '0.1.0' }));
+  fs.mkdirSync(path.join(pluginDir, 'standalone'), { recursive: true });
+  fs.writeFileSync(path.join(pluginDir, 'standalone', 'marker.txt'), 'shell-0.1.0');
+  fs.writeFileSync(path.join(dlcDir, 'dlc.manifest.json'), JSON.stringify(initialManifest, null, 2));
+  fs.writeFileSync(path.join(dlcDir, 'borealis-client.js'), 'window.__testVer="0.1.0";\n');
+  const configPath = path.join(dataDir, 'config.json');
+  const statePath = path.join(dataDir, 'update-state.json');
+  return { pluginDir, dlcDir, dataDir, configPath, statePath };
+}
+
+test('compareSemver orders stable and prerelease versions properly', () => {
+  assert.equal(compareSemver('0.2.0', '0.1.9'), 1);
+  assert.equal(compareSemver('0.1.0', '0.1.0-beta.1'), 1);
+  assert.equal(compareSemver('0.1.0-beta.2', '0.1.0-beta.1'), 1);
+  assert.equal(compareSemver('v1.0.0', '1.0.0'), 0);
+  assert.equal(compareSemver('0.1.0-beta.1', '0.2.0-alpha.1'), -1);
+});
+
+test('auto-updater auto-applies verified nested release and preserves user config.json', async () => {
+  const tmp = makeTempDir('br-upd-auto-');
+  const kp = crypto.generateKeyPairSync('ed25519');
+  const pubRaw = kp.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('base64');
+  const v1 = makeSignedReleaseZip(kp, '0.1.0');
+  const v2 = makeSignedReleaseZip(kp, '0.2.0');
+  const env = seedInstall(tmp, v1.manifest);
+  const srv = await startMockServer((req, res) => {
+    if (req.url === '/releases/latest') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({
+        tag_name: 'v0.2.0',
+        assets: [{ name: 'borealis-v0.2.0.zip', size: v2.zipBuf.length, browser_download_url: `${srv.baseUrl}/dl/borealis-v0.2.0.zip` }],
+      }));
+      return;
+    }
+    if (req.url === '/dl/borealis-v0.2.0.zip') {
+      res.writeHead(200, { 'Content-Type': 'application/zip' });
+      res.end(v2.zipBuf);
+      return;
+    }
+    res.writeHead(404); res.end();
+  });
+
+  try {
+    writeStandaloneConfig({
+      borealisHomePreset: 'lilac_mint',
+      themeOverride: 'light',
+      autoUpdate: true,
+      updateApiBase: srv.baseUrl,
+    }, env.configPath);
+
+    let appliedVer = '';
+    const updater = createAutoUpdater({
+      pluginDir: env.pluginDir,
+      dlcDir: env.dlcDir,
+      configPath: env.configPath,
+      statePath: env.statePath,
+      stagingDir: path.join(tmp, 'staging'),
+      pubkeys: [pubRaw],
+      onApplied: ({ version }) => { appliedVer = version; },
+    });
+    const res = await updater.checkNow({ manual: false });
+    assert.equal(res.ok, true);
+    assert.equal(res.applied, true);
+    assert.equal(appliedVer, '0.2.0');
+    assert.equal(JSON.parse(fs.readFileSync(path.join(env.dlcDir, 'dlc.manifest.json'), 'utf8')).version, '0.2.0');
+    assert.equal(fs.readFileSync(path.join(env.pluginDir, 'standalone', 'marker.txt'), 'utf8'), 'shell-0.2.0');
+    const savedCfg = readStandaloneConfig(env.configPath);
+    assert.equal(savedCfg.borealisHomePreset, 'lilac_mint');
+    assert.equal(savedCfg.themeOverride, 'light');
+    assert.equal(savedCfg.autoUpdate, true);
+    updater.stop();
+  } finally {
+    await srv.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('auto-updater rejects tampered ZIP without overwriting installed files', async () => {
+  const tmp = makeTempDir('br-upd-bad-');
+  const kp = crypto.generateKeyPairSync('ed25519');
+  const pubRaw = kp.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('base64');
+  const v1 = makeSignedReleaseZip(kp, '0.1.0');
+  const bad = makeSignedReleaseZip(kp, '0.3.0', { tamperByte: true });
+  const env = seedInstall(tmp, v1.manifest);
+  const srv = await startMockServer((req, res) => {
+    if (req.url === '/releases/latest') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({
+        tag_name: 'v0.3.0',
+        assets: [{ name: 'borealis-v0.3.0.zip', size: bad.zipBuf.length, browser_download_url: `${srv.baseUrl}/dl/bad.zip` }],
+      }));
+      return;
+    }
+    if (req.url === '/dl/bad.zip') {
+      res.writeHead(200, { 'Content-Type': 'application/zip' });
+      res.end(bad.zipBuf);
+      return;
+    }
+    res.writeHead(404); res.end();
+  });
+
+  try {
+    writeStandaloneConfig({ autoUpdate: true, updateApiBase: srv.baseUrl }, env.configPath);
+    let applied = false;
+    const updater = createAutoUpdater({
+      pluginDir: env.pluginDir,
+      dlcDir: env.dlcDir,
+      configPath: env.configPath,
+      statePath: env.statePath,
+      stagingDir: path.join(tmp, 'staging'),
+      pubkeys: [pubRaw],
+      onApplied: () => { applied = true; },
+    });
+    const res = await updater.checkNow({ manual: true });
+    assert.equal(res.ok, false);
+    assert.match(res.error, /sha256_mismatch|signature/i);
+    assert.equal(applied, false);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(env.dlcDir, 'dlc.manifest.json'), 'utf8')).version, '0.1.0');
+    assert.equal(fs.readFileSync(path.join(env.dlcDir, 'borealis-client.js'), 'utf8'), 'window.__testVer="0.1.0";\n');
+    updater.stop();
+  } finally {
+    await srv.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('auto-updater defers apply when autoUpdate=false and notifies Prism when yielded', async () => {
+  const tmp = makeTempDir('br-upd-defer-');
+  const kp = crypto.generateKeyPairSync('ed25519');
+  const pubRaw = kp.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('base64');
+  const v1 = makeSignedReleaseZip(kp, '0.1.0');
+  const v2 = makeSignedReleaseZip(kp, '0.4.0');
+  const env = seedInstall(tmp, v1.manifest);
+  const srv = await startMockServer((req, res) => {
+    if (req.url === '/releases/latest') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({
+        tag_name: 'v0.4.0',
+        assets: [{ name: 'borealis-v0.4.0.zip', size: v2.zipBuf.length, browser_download_url: `${srv.baseUrl}/dl/v2.zip` }],
+      }));
+      return;
+    }
+    if (req.url === '/dl/v2.zip') {
+      res.writeHead(200, { 'Content-Type': 'application/zip' });
+      res.end(v2.zipBuf);
+      return;
+    }
+    res.writeHead(404); res.end();
+  });
+
+  try {
+    // Part A: autoUpdate=false holds pending update
+    writeStandaloneConfig({ autoUpdate: false, updateApiBase: srv.baseUrl }, env.configPath);
+    let standaloneApplied = 0;
+    let prismRefreshed = 0;
+    let prismOn = false;
+    const updater = createAutoUpdater({
+      pluginDir: env.pluginDir,
+      dlcDir: env.dlcDir,
+      configPath: env.configPath,
+      statePath: env.statePath,
+      stagingDir: path.join(tmp, 'staging'),
+      pubkeys: [pubRaw],
+      isPrismActive: () => prismOn,
+      notifyPrismRefresh: () => { prismRefreshed += 1; },
+      onApplied: () => { standaloneApplied += 1; },
+    });
+    const rCheck = await updater.checkNow({ manual: false });
+    assert.equal(rCheck.ok, true);
+    assert.equal(rCheck.updateAvailable, true);
+    assert.equal(rCheck.pendingApply, true);
+    assert.equal(updater.getStatus().pendingApply, true);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(env.dlcDir, 'dlc.manifest.json'), 'utf8')).version, '0.1.0');
+
+    // Part B: applyPending while Prism active calls notifyPrismRefresh instead of onApplied
+    prismOn = true;
+    const rApply = await updater.applyPending();
+    assert.equal(rApply.ok, true);
+    assert.equal(rApply.version, '0.4.0');
+    assert.equal(prismRefreshed, 1);
+    assert.equal(standaloneApplied, 0);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(env.dlcDir, 'dlc.manifest.json'), 'utf8')).version, '0.4.0');
+    updater.stop();
+  } finally {
+    await srv.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

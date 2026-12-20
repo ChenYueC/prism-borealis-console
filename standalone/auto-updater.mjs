@@ -1,0 +1,560 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  DEFAULT_REPO,
+  DEFAULT_UPDATE_TTL_MS,
+  MAX_ZIP_BYTES,
+  OFFICIAL_ED25519_PUBKEYS,
+  resolvePaths,
+} from './constants.mjs';
+import {
+  readStandaloneConfig,
+  readUpdateState,
+  writeUpdateState,
+} from './config-store.mjs';
+import { verifyDlcZipEntries as defaultVerifyDlcZipEntries } from './dlc-loader.mjs';
+import { extractDlcEntriesFromZip, parseZipBuffer } from './zip-utils.mjs';
+
+const PROD_ALLOWED_HOSTS = new Set([
+  'api.github.com',
+  'github.com',
+  'objects.githubusercontent.com',
+  'release-assets.githubusercontent.com',
+  'github-releases.githubusercontent.com',
+  'rmvdesi.github.io',
+]);
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]']);
+const RELEASE_ASSET_RE = /^(?:theme-)?borealis-v.*\.zip$/i;
+const OUTER_REPLACE_ITEMS = Object.freeze([
+  'plugin.json',
+  'package.json',
+  'sidecars',
+  'standalone',
+  'tools',
+  'LICENSE',
+  'README.md',
+  'README.zh-CN.md',
+]);
+const PRESERVED_CONFIG_BASES = new Set(['config.json', 'update-state.json']);
+
+function parseSemver(raw) {
+  const clean = String(raw || '').trim().replace(/^v/i, '').split('+')[0];
+  const m = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/.exec(clean);
+  if (!m) return null;
+  return {
+    major: Number(m[1]),
+    minor: Number(m[2]),
+    patch: Number(m[3]),
+    pre: m[4] ? m[4].split('.') : [],
+  };
+}
+
+export function compareSemver(a, b) {
+  const pa = parseSemver(a);
+  const pb = parseSemver(b);
+  if (!pa || !pb) return 0;
+  for (const k of ['major', 'minor', 'patch']) {
+    if (pa[k] !== pb[k]) return pa[k] > pb[k] ? 1 : -1;
+  }
+  if (pa.pre.length === 0 && pb.pre.length === 0) return 0;
+  if (pa.pre.length === 0) return 1;
+  if (pb.pre.length === 0) return -1;
+  const len = Math.max(pa.pre.length, pb.pre.length);
+  for (let i = 0; i < len; i += 1) {
+    if (i >= pa.pre.length) return -1;
+    if (i >= pb.pre.length) return 1;
+    const sa = pa.pre[i];
+    const sb = pb.pre[i];
+    if (sa === sb) continue;
+    const na = /^\d+$/.test(sa);
+    const nb = /^\d+$/.test(sb);
+    if (na && nb) return Number(sa) > Number(sb) ? 1 : -1;
+    if (na) return -1;
+    if (nb) return 1;
+    return sa > sb ? 1 : -1;
+  }
+  return 0;
+}
+
+function isAllowedUrl(rawUrl, apiBaseOverride) {
+  let u;
+  try { u = new URL(String(rawUrl || '')); } catch { return false; }
+  if (u.username || u.password) return false;
+  const host = u.hostname.toLowerCase();
+  let allowLoopback = false;
+  if (apiBaseOverride) {
+    try {
+      const bu = new URL(String(apiBaseOverride));
+      if (LOOPBACK_HOSTS.has(bu.hostname.toLowerCase())) allowLoopback = true;
+    } catch {}
+  }
+  if (allowLoopback && (u.protocol === 'http:' || u.protocol === 'https:') && LOOPBACK_HOSTS.has(host)) {
+    return true;
+  }
+  if (u.protocol !== 'https:' || u.port) return false;
+  return PROD_ALLOWED_HOSTS.has(host);
+}
+
+async function readResponseWithLimit(res, maxBytes) {
+  if (!res.body || typeof res.body.getReader !== 'function') {
+    const ab = await res.arrayBuffer();
+    if (ab.byteLength > maxBytes) throw new Error('download_too_large');
+    return Buffer.from(ab);
+  }
+  const reader = res.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = Buffer.from(value);
+      total += chunk.byteLength;
+      if (total > maxBytes) {
+        try { await reader.cancel(); } catch {}
+        throw new Error('download_too_large');
+      }
+      chunks.push(chunk);
+    }
+  } finally {
+    try { reader.releaseLock(); } catch {}
+  }
+  return Buffer.concat(chunks, total);
+}
+
+async function fetchWithRedirects(fetchImpl, url, apiBaseOverride, maxBytes, timeoutMs = 60_000, headers = {}) {
+  let cur = url;
+  for (let hop = 0; hop <= 5; hop += 1) {
+    if (!isAllowedUrl(cur, apiBaseOverride)) throw new Error('untrusted_update_url');
+    const res = await fetchImpl(cur, {
+      redirect: 'manual',
+      signal: typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(timeoutMs) : undefined,
+      headers: {
+        'User-Agent': 'Borealis-Standalone-Updater/0.2',
+        ...headers,
+      },
+    });
+    if (res.status >= 300 && res.status < 400) {
+      const loc = res.headers?.get?.('location');
+      try { await res.body?.cancel?.(); } catch {}
+      if (!loc) throw new Error('invalid_redirect');
+      cur = new URL(loc, cur).toString();
+      continue;
+    }
+    if (!res.ok) {
+      try { await res.body?.cancel?.(); } catch {}
+      throw new Error(`http_${res.status}`);
+    }
+    const lenHdr = Number(res.headers?.get?.('content-length') || 0);
+    if (lenHdr > maxBytes) {
+      try { await res.body?.cancel?.(); } catch {}
+      throw new Error('download_too_large');
+    }
+    return readResponseWithLimit(res, maxBytes);
+  }
+  throw new Error('too_many_redirects');
+}
+
+function readLocalManifestVersion(dlcDir) {
+  try {
+    const raw = fs.readFileSync(path.join(dlcDir, 'dlc.manifest.json'), 'utf8');
+    const parsed = JSON.parse(raw.replace(/^\uFEFF/, ''));
+    return String(parsed?.version || '0.0.0').trim() || '0.0.0';
+  } catch {
+    return '0.0.0';
+  }
+}
+
+function pickReleaseAsset(release) {
+  if (!release || typeof release !== 'object') return null;
+  const assets = Array.isArray(release.assets) ? release.assets : [];
+  const preferred = assets.find((a) => /^borealis-v.*\.zip$/i.test(String(a?.name || '')));
+  const fallback = assets.find((a) => RELEASE_ASSET_RE.test(String(a?.name || '')));
+  const chosen = preferred || fallback || null;
+  if (!chosen || !chosen.browser_download_url) return null;
+  return {
+    name: String(chosen.name || ''),
+    url: String(chosen.browser_download_url),
+    size: Number(chosen.size || 0),
+    tag: String(release.tag_name || '').trim(),
+  };
+}
+
+function extractOuterEntries(rawEntries, dlcMode) {
+  if (dlcMode !== 'nested-prism-dlc') return [];
+  const out = [];
+  for (const e of rawEntries) {
+    const rel = String(e.path ?? e.name ?? '').replace(/\\/g, '/');
+    if (!rel || rel.startsWith('prism-dlc/')) continue;
+    const base = path.posix.basename(rel);
+    if (PRESERVED_CONFIG_BASES.has(base.toLowerCase())) continue;
+    const top = rel.split('/')[0];
+    if (!OUTER_REPLACE_ITEMS.includes(top)) continue;
+    out.push({ path: rel, data: e.data, extAttr: e.extAttr || 0 });
+  }
+  return out;
+}
+
+function writeEntriesAtomicIntoDir(targetDir, entries, stagingParent) {
+  const absTarget = path.resolve(targetDir);
+  const absParent = path.resolve(stagingParent || path.dirname(absTarget));
+  fs.mkdirSync(absParent, { recursive: true });
+  const stage = path.join(absParent, `.${path.basename(absTarget)}.stage-${process.pid}-${crypto.randomBytes(4).toString('hex')}`);
+  const backup = path.join(absParent, `.${path.basename(absTarget)}.bak-${process.pid}-${crypto.randomBytes(4).toString('hex')}`);
+  try {
+    fs.mkdirSync(stage, { recursive: true });
+    for (const e of entries) {
+      const rel = String(e.path ?? e.name ?? '');
+      const dest = path.resolve(stage, ...rel.split('/'));
+      if (dest !== stage && !dest.startsWith(`${stage}${path.sep}`)) {
+        throw new Error('unsafe_stage_path');
+      }
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      const mode = (Number(e.extAttr || 0) >>> 16) & 0o777;
+      fs.writeFileSync(dest, e.data, { flag: 'wx', mode: mode || 0o644 });
+    }
+    if (fs.existsSync(absTarget)) {
+      fs.renameSync(absTarget, backup);
+      try {
+        fs.renameSync(stage, absTarget);
+      } catch (err) {
+        if (!fs.existsSync(absTarget) && fs.existsSync(backup)) fs.renameSync(backup, absTarget);
+        throw err;
+      }
+      fs.rmSync(backup, { recursive: true, force: true });
+    } else {
+      fs.renameSync(stage, absTarget);
+    }
+  } catch (err) {
+    try { fs.rmSync(stage, { recursive: true, force: true }); } catch {}
+    throw err;
+  }
+}
+
+function applyOuterEntriesAtomically(pluginDir, outerEntries, stagingDir) {
+  if (!outerEntries.length) return;
+  const groups = new Map();
+  for (const e of outerEntries) {
+    const top = e.path.split('/')[0];
+    if (!groups.has(top)) groups.set(top, []);
+    groups.get(top).push(e);
+  }
+  const absStageParent = path.resolve(stagingDir);
+  fs.mkdirSync(absStageParent, { recursive: true });
+
+  for (const [top, items] of groups.entries()) {
+    const destTop = path.resolve(pluginDir, top);
+    if (destTop !== path.resolve(pluginDir) && !destTop.startsWith(`${path.resolve(pluginDir)}${path.sep}`)) {
+      throw new Error('unsafe_outer_path');
+    }
+    if (items.length === 1 && items[0].path === top) {
+      const tmp = path.join(path.resolve(pluginDir), `.${top}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`);
+      const mode = (Number(items[0].extAttr || 0) >>> 16) & 0o777;
+      fs.writeFileSync(tmp, items[0].data, { flag: 'wx', mode: mode || 0o644 });
+      fs.renameSync(tmp, destTop);
+    } else {
+      const stripped = items.map((x) => ({
+        path: x.path.slice(top.length + 1),
+        data: x.data,
+        extAttr: x.extAttr,
+      }));
+      writeEntriesAtomicIntoDir(destTop, stripped, absStageParent);
+    }
+  }
+}
+
+export function createAutoUpdater(opts = {}) {
+  const paths = resolvePaths(opts);
+  const pluginDir = path.resolve(opts.pluginDir || paths.pluginDir);
+  const dlcDir = path.resolve(opts.dlcDir || path.join(pluginDir, 'prism-dlc'));
+  const configPath = path.resolve(opts.configPath || paths.configPath);
+  const statePath = path.resolve(opts.statePath || paths.statePath);
+  const stagingDir = path.resolve(opts.stagingDir || path.join(path.dirname(pluginDir), `.borealis-staging`));
+  const verifyEntriesFn = typeof opts.verifyDlcZipEntries === 'function' ? opts.verifyDlcZipEntries : defaultVerifyDlcZipEntries;
+  const fetchImpl = typeof opts.fetchImpl === 'function' ? opts.fetchImpl : globalThis.fetch;
+  const pubkeys = Array.isArray(opts.pubkeys) && opts.pubkeys.length ? opts.pubkeys : OFFICIAL_ED25519_PUBKEYS;
+  const isPrismActiveFn = typeof opts.isPrismActive === 'function' ? opts.isPrismActive : () => false;
+  const notifyPrismRefreshFn = typeof opts.notifyPrismRefresh === 'function' ? opts.notifyPrismRefresh : () => {};
+  const onAppliedFn = typeof opts.onApplied === 'function' ? opts.onApplied : () => {};
+  const onStateChangeFn = typeof opts.onStateChange === 'function' ? opts.onStateChange : () => {};
+
+  let timer = null;
+  let stopped = false;
+  let pendingBundle = null; // { version, zipBuf, sha256, rawEntries, dlcMode, dlcEntries }
+  let inFlightCheck = null;
+  let inFlightApply = null;
+
+  const persisted = readUpdateState(statePath) || {};
+  const cfg0 = readStandaloneConfig(configPath) || {};
+  const state = {
+    currentVersion: readLocalManifestVersion(dlcDir),
+    latestVersion: persisted.latestVersion || readLocalManifestVersion(dlcDir),
+    autoUpdate: cfg0.autoUpdate !== false,
+    checking: false,
+    downloading: false,
+    applying: false,
+    updateAvailable: Boolean(persisted.updateAvailable),
+    pendingApply: Boolean(persisted.pendingApply),
+    lastCheckedAt: Number(persisted.lastCheckedAt || 0),
+    lastError: persisted.lastError || '',
+    mode: isPrismActiveFn() ? 'yield-to-prism' : 'standalone',
+  };
+
+  function persistState() {
+    try {
+      writeUpdateState({
+        currentVersion: state.currentVersion,
+        latestVersion: state.latestVersion,
+        updateAvailable: state.updateAvailable,
+        pendingApply: state.pendingApply,
+        lastCheckedAt: state.lastCheckedAt,
+        lastError: state.lastError,
+        pendingAssetUrl: pendingBundle ? (persisted.pendingAssetUrl || '') : '',
+        pendingAssetVersion: pendingBundle ? pendingBundle.version : '',
+      }, statePath);
+    } catch {}
+  }
+
+  function emitState() {
+    const cfg = readStandaloneConfig(configPath) || {};
+    state.autoUpdate = cfg.autoUpdate !== false;
+    state.mode = isPrismActiveFn() ? 'yield-to-prism' : 'standalone';
+    try { onStateChangeFn({ ...state }); } catch {}
+  }
+
+  function getStatus() {
+    const cfg = readStandaloneConfig(configPath) || {};
+    return {
+      ...state,
+      autoUpdate: cfg.autoUpdate !== false,
+      mode: isPrismActiveFn() ? 'yield-to-prism' : 'standalone',
+    };
+  }
+
+  async function resolveReleaseUrl(cfg) {
+    const repo = String(cfg.updateRepo || DEFAULT_REPO).trim();
+    const base = String(cfg.updateApiBase || '').trim().replace(/\/+$/, '');
+    const apiUrl = base
+      ? `${base}/releases/latest`
+      : `https://api.github.com/repos/${repo}/releases/latest`;
+    const body = await fetchWithRedirects(
+      fetchImpl,
+      apiUrl,
+      base,
+      512 * 1024,
+      15_000,
+      { Accept: 'application/vnd.github+json' },
+    );
+    const json = JSON.parse(body.toString('utf8'));
+    const asset = pickReleaseAsset(json);
+    if (!asset) return { ok: false, error: 'no_matching_release_asset' };
+    return { ok: true, asset, apiBase: base };
+  }
+
+  async function downloadAndVerify(asset, apiBase) {
+    state.downloading = true;
+    emitState();
+    try {
+      const zipBuf = await fetchWithRedirects(fetchImpl, asset.url, apiBase, MAX_ZIP_BYTES, 90_000);
+      const parsed = parseZipBuffer(zipBuf, { maxArchiveBytes: MAX_ZIP_BYTES });
+      if (!parsed.ok) return { ok: false, error: parsed.error || 'zip_parse_failed' };
+
+      const extracted = extractDlcEntriesFromZip(parsed.entries);
+      if (!extracted.ok) return { ok: false, error: extracted.error || 'dlc_extract_failed' };
+
+      const verified = verifyEntriesFn(parsed.entries, { pubkeys });
+      if (!verified || verified.ok !== true) {
+        return { ok: false, error: verified?.error || verified?.reason || 'signature_verify_failed' };
+      }
+      const nextVersion = String(verified.version || asset.tag.replace(/^v/i, '') || '').trim();
+      if (!nextVersion) return { ok: false, error: 'missing_verified_version' };
+
+      return {
+        ok: true,
+        bundle: {
+          version: nextVersion,
+          zipBuf,
+          sha256: crypto.createHash('sha256').update(zipBuf).digest('hex'),
+          rawEntries: parsed.entries,
+          dlcMode: extracted.mode,
+          dlcEntries: extracted.entries,
+        },
+      };
+    } catch (err) {
+      return { ok: false, error: String(err?.message || err) };
+    } finally {
+      state.downloading = false;
+      emitState();
+    }
+  }
+
+  async function applyBundle(bundle) {
+    if (inFlightApply) return inFlightApply;
+    inFlightApply = (async () => {
+      state.applying = true;
+      state.lastError = '';
+      emitState();
+      try {
+        const dlcStageParent = path.dirname(dlcDir);
+        const outerEntries = extractOuterEntries(bundle.rawEntries, bundle.dlcMode);
+        writeEntriesAtomicIntoDir(dlcDir, bundle.dlcEntries, dlcStageParent);
+        if (outerEntries.length > 0) {
+          applyOuterEntriesAtomically(pluginDir, outerEntries, stagingDir);
+        }
+        pendingBundle = null;
+        state.currentVersion = bundle.version;
+        state.latestVersion = bundle.version;
+        state.updateAvailable = false;
+        state.pendingApply = false;
+        state.lastError = '';
+        persistState();
+
+        if (isPrismActiveFn()) {
+          try { await notifyPrismRefreshFn({ version: bundle.version }); } catch {}
+        } else {
+          try { await onAppliedFn({ version: bundle.version, sha256: bundle.sha256 }); } catch {}
+        }
+        return { ok: true, applied: true, version: bundle.version };
+      } catch (err) {
+        state.lastError = String(err?.message || err);
+        persistState();
+        return { ok: false, error: state.lastError };
+      } finally {
+        state.applying = false;
+        emitState();
+        inFlightApply = null;
+      }
+    })();
+    return inFlightApply;
+  }
+
+  async function checkNow({ manual = false } = {}) {
+    if (stopped) return { ok: false, error: 'updater_stopped' };
+    if (inFlightCheck) return inFlightCheck;
+    if (typeof fetchImpl !== 'function') {
+      state.lastError = 'fetch_unavailable';
+      emitState();
+      return { ok: false, error: 'fetch_unavailable' };
+    }
+    inFlightCheck = (async () => {
+      state.checking = true;
+      state.lastError = '';
+      state.currentVersion = readLocalManifestVersion(dlcDir);
+      emitState();
+      try {
+        const cfg = readStandaloneConfig(configPath) || {};
+        state.autoUpdate = cfg.autoUpdate !== false;
+        const rel = await resolveReleaseUrl(cfg);
+        state.lastCheckedAt = Date.now();
+        if (!rel.ok) {
+          state.lastError = rel.error;
+          persistState();
+          return { ok: false, error: rel.error };
+        }
+        const remoteVer = rel.asset.tag.replace(/^v/i, '');
+        if (!remoteVer) {
+          state.lastError = 'invalid_release_tag';
+          persistState();
+          return { ok: false, error: 'invalid_release_tag' };
+        }
+        state.latestVersion = remoteVer;
+        const isNewer = compareSemver(remoteVer, state.currentVersion) > 0;
+        if (!isNewer) {
+          pendingBundle = null;
+          state.updateAvailable = false;
+          state.pendingApply = false;
+          persistState();
+          return { ok: true, updateAvailable: false, currentVersion: state.currentVersion, latestVersion: remoteVer };
+        }
+
+        const verified = await downloadAndVerify(rel.asset, rel.apiBase);
+        if (!verified.ok) {
+          pendingBundle = null;
+          state.updateAvailable = false;
+          state.pendingApply = false;
+          state.lastError = verified.error;
+          persistState();
+          return { ok: false, error: verified.error };
+        }
+
+        state.latestVersion = verified.bundle.version;
+        state.updateAvailable = true;
+        const autoOn = (readStandaloneConfig(configPath) || {}).autoUpdate !== false;
+        state.autoUpdate = autoOn;
+        if (autoOn) {
+          const applied = await applyBundle(verified.bundle);
+          return { ...applied, updateAvailable: !applied.ok, manual };
+        }
+        pendingBundle = verified.bundle;
+        state.pendingApply = true;
+        persistState();
+        return {
+          ok: true,
+          updateAvailable: true,
+          pendingApply: true,
+          currentVersion: state.currentVersion,
+          latestVersion: verified.bundle.version,
+        };
+      } catch (err) {
+        state.lastCheckedAt = Date.now();
+        state.lastError = String(err?.message || err);
+        persistState();
+        return { ok: false, error: state.lastError };
+      } finally {
+        state.checking = false;
+        emitState();
+        inFlightCheck = null;
+      }
+    })();
+    return inFlightCheck;
+  }
+
+  async function applyPending() {
+    if (stopped) return { ok: false, error: 'updater_stopped' };
+    if (pendingBundle) return applyBundle(pendingBundle);
+    const cfg = readStandaloneConfig(configPath) || {};
+    const rel = await resolveReleaseUrl(cfg).catch((err) => ({ ok: false, error: String(err?.message || err) }));
+    if (!rel.ok) {
+      state.lastError = rel.error;
+      persistState();
+      emitState();
+      return { ok: false, error: rel.error };
+    }
+    const verified = await downloadAndVerify(rel.asset, rel.apiBase);
+    if (!verified.ok) {
+      state.lastError = verified.error;
+      persistState();
+      emitState();
+      return { ok: false, error: verified.error };
+    }
+    return applyBundle(verified.bundle);
+  }
+
+  function start() {
+    if (stopped || timer) return;
+    const cfg = readStandaloneConfig(configPath) || {};
+    const intervalMs = Math.max(60_000, Number(cfg.checkIntervalMs) || DEFAULT_UPDATE_TTL_MS);
+    timer = setInterval(() => {
+      if (stopped) return;
+      void checkNow({ manual: false });
+    }, intervalMs);
+    timer?.unref?.();
+  }
+
+  function stop() {
+    stopped = true;
+    if (timer) {
+      clearInterval(timer);
+      timer = null;
+    }
+  }
+
+  return {
+    getStatus,
+    checkNow,
+    applyPending,
+    start,
+    stop,
+  };
+}

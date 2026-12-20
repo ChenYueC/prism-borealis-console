@@ -6,4 +6,10 @@
 .DS_Store
 Thumbs.db
 *.tmp
+*.tmp-*
+.tmp*
+*.bak
+*.bak-*
 *.log
+node_modules/
+dist/

@@ -1,0 +1,143 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { verifyDlcZipEntries } from '../standalone/dlc-loader.mjs';
+import { extractDlcEntriesFromZip, parseZipBuffer } from '../standalone/zip-utils.mjs';
+
+const require = createRequire(import.meta.url);
+const winLnk = require('../standalone/win-lnk.cjs');
+
+const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PACK_SCRIPT = path.join(ROOT_DIR, 'tools', 'pack-release.mjs');
+const INSTALL_SCRIPT = path.join(ROOT_DIR, 'tools', 'install.mjs');
+
+function makeTempDir(prefix) {
+  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+}
+
+function makeSyntheticAntigravityLnk(lnkPath) {
+  fs.mkdirSync(path.dirname(lnkPath), { recursive: true });
+  const hdr = Buffer.alloc(0x4c);
+  hdr.writeUInt32LE(0x4c, 0);
+  Buffer.from([0x01, 0x14, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46]).copy(hdr, 4);
+  hdr.writeUInt32LE(0x80 | 0x08, 20); // IsUnicode | HasRelativePath
+  const relStr = 'Programs\\Antigravity\\Antigravity.exe';
+  const relLen = Buffer.alloc(2);
+  relLen.writeUInt16LE(relStr.length, 0);
+  const buf = Buffer.concat([hdr, relLen, Buffer.from(relStr, 'utf16le'), Buffer.alloc(4)]);
+  fs.writeFileSync(lnkPath, buf);
+}
+
+test('pack-release builds single cross-platform ZIP passing both standalone and Prism DLC verification', () => {
+  const tmp = makeTempDir('br-pack-test-');
+  try {
+    const out = execFileSync(process.execPath, [PACK_SCRIPT, '--out-dir', tmp, '--json'], { encoding: 'utf8' });
+    const summary = JSON.parse(out);
+    assert.equal(summary.ok, true);
+    assert.equal(summary.dlcMode, 'nested-prism-dlc');
+    assert.ok(fs.existsSync(summary.zipPath));
+    assert.ok(fs.existsSync(summary.shaPath));
+
+    const zipBuf = fs.readFileSync(summary.zipPath);
+    const parsed = parseZipBuffer(zipBuf);
+    assert.equal(parsed.ok, true);
+
+    const names = new Set(parsed.entries.map((e) => e.path));
+    assert.ok(names.has('plugin.json'));
+    assert.ok(names.has('package.json'));
+    assert.ok(names.has('sidecars/borealis-daemon/sidecar.json'));
+    assert.ok(names.has('standalone/main.mjs'));
+    assert.ok(names.has('standalone/standalone-shim.js'));
+    assert.ok(names.has('tools/install.mjs'));
+    assert.ok(names.has('tools/install.cmd'));
+    assert.ok(names.has('tools/install.sh'));
+    assert.ok(names.has('prism-dlc/dlc.manifest.json'));
+
+    const extracted = extractDlcEntriesFromZip(parsed.entries);
+    assert.equal(extracted.ok, true);
+    assert.equal(extracted.mode, 'nested-prism-dlc');
+    assert.equal(extracted.entries.length, 46);
+
+    const verified = verifyDlcZipEntries(parsed.entries);
+    assert.equal(verified.ok, true, `DLC verification failed: ${verified.reason}`);
+    assert.equal(verified.version, '0.1.0-beta.1');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('install.mjs sandbox handles install, old-DLC warning, status, and uninstall (with/without Prism)', () => {
+  const tmp = makeTempDir('br-inst-test-');
+  try {
+    // Prepare host config + old Prism DLC + synthetic shortcut
+    const hostCfgPath = path.join(tmp, '.gemini', 'config', 'config.json');
+    fs.mkdirSync(path.dirname(hostCfgPath), { recursive: true });
+    fs.writeFileSync(hostCfgPath, JSON.stringify({ plugins: { 'other-plugin': { enabled: true } }, userSettings: { lang: 'zh-CN' } }, null, 2));
+
+    const oldDlcDir = path.join(tmp, '.gemini', 'antigravity', 'sidecar_data', 'obsidian-prism', 'dlc', 'theme-borealis');
+    fs.mkdirSync(oldDlcDir, { recursive: true });
+    fs.writeFileSync(path.join(oldDlcDir, 'old.txt'), 'old');
+
+    const lnkPath = path.join(tmp, 'Desktop', 'Antigravity.lnk');
+    if (process.platform === 'win32') makeSyntheticAntigravityLnk(lnkPath);
+
+    // Install
+    const instOut = execFileSync(process.execPath, [INSTALL_SCRIPT, '--install', '--target-home', tmp, '--json'], { encoding: 'utf8' });
+    const inst = JSON.parse(instOut);
+    assert.equal(inst.ok, true);
+    assert.equal(inst.version, '0.1.0-beta.1');
+    assert.equal(inst.oldPrismDlcFound, true);
+    assert.ok(inst.oldPrismDlcHint.includes('--clean-prism-dlc'));
+    assert.ok(fs.existsSync(`${hostCfgPath}.bak`));
+
+    const afterCfg = JSON.parse(fs.readFileSync(hostCfgPath, 'utf8'));
+    assert.equal(afterCfg.plugins['prism-borealis-console'].enabled, true);
+    assert.equal(afterCfg.plugins['other-plugin'].enabled, true);
+    assert.equal(afterCfg.userSettings.lang, 'zh-CN');
+
+    if (process.platform === 'win32') {
+      assert.equal(winLnk.readShortcutInfo(lnkPath).hasFlag('--remote-debugging-port=0'), true);
+    }
+
+    // Status
+    const st = JSON.parse(execFileSync(process.execPath, [INSTALL_SCRIPT, '--status', '--target-home', tmp, '--json'], { encoding: 'utf8' }));
+    assert.equal(st.installed, true);
+    assert.equal(st.enabled, true);
+    assert.equal(st.version, '0.1.0-beta.1');
+
+    // Uninstall while Prism IS installed -> must keep CDP flag!
+    const prismPluginJson = path.join(tmp, '.gemini', 'config', 'plugins', 'obsidian-prism', 'plugin.json');
+    fs.mkdirSync(path.dirname(prismPluginJson), { recursive: true });
+    fs.writeFileSync(prismPluginJson, JSON.stringify({ name: 'obsidian-prism', version: '1.1.1' }));
+
+    const unKeep = JSON.parse(execFileSync(process.execPath, [INSTALL_SCRIPT, '--uninstall', '--target-home', tmp, '--json'], { encoding: 'utf8' }));
+    assert.equal(unKeep.ok, true);
+    assert.equal(unKeep.shortcut.action, 'kept-for-prism');
+    if (process.platform === 'win32') {
+      assert.equal(winLnk.readShortcutInfo(lnkPath).hasFlag('--remote-debugging-port=0'), true);
+    }
+
+    // Re-install with --clean-prism-dlc, remove Prism, then uninstall -> must strip CDP flag!
+    const inst2 = JSON.parse(execFileSync(process.execPath, [INSTALL_SCRIPT, '--install', '--clean-prism-dlc', '--target-home', tmp, '--json'], { encoding: 'utf8' }));
+    assert.equal(inst2.oldPrismDlcCleaned, true);
+    assert.equal(fs.existsSync(oldDlcDir), false);
+
+    fs.rmSync(path.dirname(prismPluginJson), { recursive: true, force: true });
+    const unStrip = JSON.parse(execFileSync(process.execPath, [INSTALL_SCRIPT, '--uninstall', '--target-home', tmp, '--json'], { encoding: 'utf8' }));
+    assert.equal(unStrip.ok, true);
+    if (process.platform === 'win32') {
+      assert.equal(unStrip.shortcut.action, 'stripped');
+      assert.equal(winLnk.readShortcutInfo(lnkPath).hasFlag('--remote-debugging-port=0'), false);
+    }
+    const finalCfg = JSON.parse(fs.readFileSync(hostCfgPath, 'utf8'));
+    assert.equal(Object.prototype.hasOwnProperty.call(finalCfg.plugins, 'prism-borealis-console'), false);
+    assert.equal(finalCfg.plugins['other-plugin'].enabled, true);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
