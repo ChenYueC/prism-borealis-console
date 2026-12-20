@@ -145,9 +145,9 @@ const homeLeave=(mask&Z_CV)&&(ga(de(doc),AT_HM)==='1'||homeStage?.isHomeVisible?
 if((mask&(Z_PL|Z_HOME|Z_SB))||homeLeave){homeStage?.setPolarity?.(polarity);homeStage?.syncVisibility?.();sRC(doc);}
 else if(mask&(Z_CV|Z_ST))sRC(doc);
 if(mask&(Z_PL|Z_SB|Z_OV|Z_CV|Z_CP|Z_ST)){
-if(mask===Z_ALL||!sc)iconKit?.sync?.(polarity,null);
-else if(Array.isArray(sc)){const st=new Set(sc);for(const s of st){if(!s||s.isConnected===false)continue;let p=s.parentElement;while(p&&!st.has(p))p=p.parentElement;if(!p)iconKit?.sync?.(polarity,s);}}
-else iconKit?.sync?.(polarity,sc.isConnected!==false?sc:null);
+if(mask===Z_ALL||!sc){if(mask&Z_SB)busRouter?.tagHotHost?.(mask===Z_ALL?doc:(qsOf(doc,S_CList)||doc));iconKit?.sync?.(polarity,null);}
+else if(Array.isArray(sc)){const st=new Set(sc);for(const s of st){if(!s||s.isConnected===false)continue;let p=s.parentElement;while(p&&!st.has(p))p=p.parentElement;if(!p){if(mask&Z_SB)busRouter?.tagHotHost?.(s);iconKit?.sync?.(polarity,s);}}}
+else{const t0=sc.isConnected!==false?sc:null;if(mask&Z_SB)busRouter?.tagHotHost?.(t0||qsOf(doc,S_CList)||doc);iconKit?.sync?.(polarity,t0);}
 }
 if(mask&(Z_PL|Z_SB|Z_OV))iconsStatus?.sync?.(polarity,suspended,mask===Z_OV);
 if(mask&(Z_PL|Z_ST))accountHero?.sync?.(polarity,suspended);
@@ -172,7 +172,7 @@ for(const sc of scs){
 if(!sc||sc.isConnected===false)continue;
 let p=sc.parentElement;
 while(p&&!scs.has(p))p=p.parentElement;
-if(!p)iconKit?.sync?.(polarity,sc);
+if(!p){busRouter?.tagHotHost?.(sc);iconKit?.sync?.(polarity,sc);}
 if(clOf(sc,S_OV)||clOf(sc,'[data-testid="aux-pane-split"]')){m|=Z_OV;if(mtOf(sc,S_CP)||qsOf(sc,CP_IN))m|=Z_CP;}
 else if(!clOf(sc,S_MENU)&&clOf(sc,S_SB))m|=Z_SB;
 }
@@ -336,6 +336,7 @@ if(name==='data-cascade-id'||name==='hidden'||name==='aria-hidden'){
 if(name==='aria-hidden'&&!mtOf(t,PAGE_SEL)&&(mtOf(t,S_POP)||clOf(t,S_POP)))continue;
 const page=pageZone(t)||(t.firstElementChild?pageZone(qsOf(t,name==='data-cascade-id'?CV_ROOT:PAGE_SEL)):0);
 if(page){routeDirty=true;mk|=page;addSc(t);continue;}
+if(name==='hidden'){const pSel=root.__agPrismBorealisModules?.POP_LIVE_SEL;if(mtOf(t,'.ag-cs-nav-outline-popover,[data-base-ui-popup]')||mtOf(t,S_POP)||(pSel&&mtOf(t,pSel))){sRC(doc);continue;}}
 if(name==='data-cascade-id'||name==='aria-hidden')continue;
 }
 }
@@ -359,9 +360,12 @@ if(bz)mk|=bz;continue;
 if(mt.type==='attributes'&&(mt.attributeName==='class'||mt.attributeName==='style')&&clOf(t,S_CList)&&!mtOf(t,'button,a,[role="button"],[data-testid*="conversation-row"],[data-testid*="project-header"],.ag-prism-part-conv-row'))continue;
 if(mt.type==='childList'&&(adds?.length||rems?.length)){
 let real=false;
-for(const lst of[adds,rems])if(!real&&lst?.length)for(let j=0;j<lst.length&&j<8;j++)if(!isIgn(lst[j])){real=true;break;}
+for(const lst of[adds,rems])if(!real&&lst?.length)for(let j=0;j<lst.length&&j<16;j++)if(!isIgn(lst[j])){real=true;break;}
 if(!real)continue;
-if(adds?.length)for(let j=0;j<adds.length&&j<6;j++){const an=adds[j];if(an?.nodeType===1&&!isIgn(an))busRouter?.syncOnAdded?.(an);}
+if(adds?.length){
+if(adds.length>16)busRouter?.tagHotHost?.(t);
+else for(let j=0;j<adds.length;j++){const an=adds[j];if(an?.nodeType===1&&!isIgn(an))busRouter?.syncOnAdded?.(an);}
+}
 if(rems?.length)for(let j=0;j<rems.length&&j<6;j++){const rn=rems[j];if(rn?.nodeType===1&&!isIgn(rn))busRouter?.syncOnRemoved?.(rn);}
 }
 if(adds?.length&&uTF(config))for(let j=0;j<adds.length&&j<6;j++){const an=adds[j];if(an?.nodeType===1&&!isIgn(an)&&(mtOf(an,'.xterm')||qsOf(an,'.xterm'))){schedTf(doc);break;}}
@@ -377,7 +381,7 @@ for(let j=0;j<adds.length&&j<4;j++){const an=adds[j],rz=rNd(an,scoped);if(!scope
 if(rems?.length&&lHN(rems)){routeDirty=true;z|=Z_HOME|Z_CV;}
 if(!z){if(mt.attributeName==='disabled')z=Z_CP;else continue;}
 if(mt.type==='childList'){
-if(z===Z_SB&&clOf(t,S_CList)){let sent=false;if(adds?.length)for(let j=0;j<adds.length&&j<6;j++)if(!isIgn(adds[j])){sFa(doc,adds[j]);sent=true;}if(!sent&&rems?.length)for(let j=0;j<rems.length&&j<6;j++)if(!isIgn(rems[j])){sFa(doc,t);break;}continue;}
+if(z===Z_SB&&clOf(t,S_CList)){let sent=false;if(adds?.length){if(adds.length>16){sFa(doc,t);sent=true;}else for(let j=0;j<adds.length;j++)if(!isIgn(adds[j])){sFa(doc,adds[j]);sent=true;}}if(!sent&&rems?.length)for(let j=0;j<rems.length&&j<16;j++)if(!isIgn(rems[j])){sFa(doc,t);sent=true;break;}if(!sent)sFa(doc,t);continue;}
 if(adds?.length&&(z&Z_ST))sRC(doc,undefined,true);
 if(adds?.length&&(z&(Z_OV|Z_SB)))sFa(doc,t);
 }

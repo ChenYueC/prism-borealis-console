@@ -6,7 +6,7 @@ const mods = (root.__agPrismBorealisModules = root.__agPrismBorealisModules || {
 const SASH_SEL = '[data-testid="sidebar-sash"],[data-testid="side-panel-sash"],[data-panel-resize-handle-id]';
 const ROUTE_TRIG_SEL = '[data-testid="sidebar-toggle"],[data-testid="toggle-sidebar-button"],[data-testid="toggle-aux-sidebar"],[data-testid="toggle-overview-panel"],[data-testid="new-conversation-button"],a[href^="/c/"],[data-testid="conversation-row-sidebar"],.ag-prism-part-conv-row';
 const SET_TRIG_SEL = '[data-testid="settings-button"],[data-testid="open-settings-button"],[data-testid="borealis-qs-account-card"],[data-testid="borealis-open-full-settings"]';
-const POP_TRIG_SEL = '[data-testid="model-selector-trigger"],[data-testid="permissions-selector-trigger"],[data-testid="add-context-button"],[data-testid="ag-prism-dock-trigger"],[data-testid="titlebar-more-actions"],[data-testid="app-logo-menu-trigger"],[data-testid="title-menu-bar-item"],[data-testid="side-question-toolbar-button"],[data-testid="diff-view-mode-trigger"],[data-testid="overview-panel-customize-trigger"],[data-testid="customize-sidebar-button"],[data-testid="sidebar-search-button"],[data-testid="settings-button"],[data-testid="open-settings-button"]';
+const POP_TRIG_SEL = '[data-testid="model-selector-trigger"],[data-testid="permissions-selector-trigger"],[data-testid="add-context-button"],[data-testid="ag-prism-dock-trigger"],[data-testid="titlebar-more-actions"],[data-testid="app-logo-menu-trigger"],[data-testid="title-menu-bar-item"],[data-testid="side-question-toolbar-button"],[data-testid="diff-view-mode-trigger"],[data-testid="overview-panel-customize-trigger"],[data-testid="customize-sidebar-button"],[data-testid="sidebar-search-button"],[data-testid="settings-button"],[data-testid="open-settings-button"],.ag-cs-nav-outline-trigger';
 const AUX_TRIG_SEL = '[data-testid="toggle-aux-sidebar"],[data-testid="toggle-overview-panel"],[data-testid="toggle-maximize-pane"],[data-testid="changed-files-card-review"],[data-testid="artifact-card"],[data-testid="bubble-artifact-card"],[data-testid="terminal-tab"],[data-testid="plugins-button"],[data-testid="automations-button"]';
 const RESIZE_ATTR = 'data-ag-cs-resizing';
 const SB_RZ_ATTR = 'data-ag-br-sb-rz';
@@ -279,7 +279,7 @@ function createBusRouter(doc, opts = {}) {
     }
     const batch = [...pT];
     for (const node of batch) {
-      if (node.isConnected === false) continue;
+      if (node !== doc && node.isConnected === false) continue;
       let parent = node.parentElement;
       while (parent && !pT.has(parent)) parent = parent.parentElement;
       if (!parent) tagHotHost(node);
@@ -287,10 +287,38 @@ function createBusRouter(doc, opts = {}) {
     pT.clear();
   }
   function queueTagHost(node) {
-    if (dead || !node || pT.size >= 64) return;
-    pT.add(node);
+    if (dead || !node) return;
+    if (pT.has(doc)) {
+      if (!tfT && isF(root.setTimeout)) tfT = root.setTimeout(flushPendingTags, isGuarded() ? 220 : 80);
+      return;
+    }
+    if (pT.size >= 64) {
+      const host = clOf(node, SB_LIST_SEL) || clOf(node, HOT_HOST_MAP[0][1]) || clOf(node, '[data-testid="sidebar-split"]') || doc?.body || doc;
+      if (host && !pT.has(host)) {
+        for (const n of [...pT]) {
+          if (host === doc || host === n || (isF(host.contains) && host.contains(n))) pT.delete(n);
+        }
+        if (pT.size >= 64 && doc) { pT.clear(); pT.add(doc); }
+        else pT.add(host);
+      }
+    } else {
+      pT.add(node);
+    }
     if (tfT || !isF(root.setTimeout)) return;
     tfT = root.setTimeout(flushPendingTags, isGuarded() ? 220 : 80);
+  }
+  function stampRowsIn(node, scanKids) {
+    if (mtOf(node, HOT_ROW_SEL)) {
+      try { stampHost(node, HA[2]); } catch {}
+    }
+    if (scanKids && node.firstElementChild) {
+      try {
+        const rows = node.querySelectorAll?.(HOT_ROW_SEL);
+        if (rows?.length) {
+          for (let i = 0; i < rows.length; i += 1) stampHost(rows[i], HA[2]);
+        }
+      } catch {}
+    }
   }
   function syncOnAdded(node) {
     if (dead || !node || node.nodeType !== 1) return;
@@ -298,20 +326,27 @@ function createBusRouter(doc, opts = {}) {
     const auxEl = hasSheet.aux ? doc?.getElementById?.(SHEET_META.aux.id) : null;
     const popEl = hasSheet.pop ? doc?.getElementById?.(SHEET_META.pop.id) : null;
     const inSbList = Boolean(clOf(node, SB_LIST_SEL));
+    const inSb = inSbList || Boolean(clOf(node, '[data-testid="sidebar-split"]'));
     const isSbPop = !inSbList || node.hasAttribute?.('data-base-ui-portal') || node.hasAttribute?.('data-hover-card-popup') || mtOf(node, '[role="menu"],[role="tooltip"],.ag-prism-part-popup');
     const hitA = Boolean(!inSbList && auxEl && auxEl.disabled && ((mtOf(node, AUX_LIVE_SEL) && !isAuxPaneHidden(node)) || (hasKids && hasLiveAux(node))));
     const hitP = Boolean(isSbPop && popEl && popEl.disabled && (mtOf(node, POP_LIVE_SEL) || (hasKids && qsOf(node, POP_LIVE_SEL))));
     if (!inSbList) lastAuxAt = 0;
     if (hitA) { lastAuxVal = true; lastAuxAt = nowMs(); setSheetEnabled('aux', true); }
     if (hitP) setSheetEnabled('pop', true);
-    if (isStreamBurst() && !hitA && !hitP) return;
-    if (isGuarded()) {
-      const r = mtOf(node, HOT_ROW_SEL) ? node : (inSbList && hasKids ? qsOf(node, HOT_ROW_SEL) : null);
-      if (r && r.getAttribute?.(HA[2]) !== '1') try { r.setAttribute?.(HA[2], '1'); } catch {}
-      if (hasKids || mtOf(node, HOT_QUICK_SEL)) queueTagHost(node);
+    const isHot = mtOf(node, HOT_QUICK_SEL);
+    if (isStreamBurst() && !hitA && !hitP) {
+      if (inSb || isHot) {
+        stampRowsIn(node, inSb);
+        queueTagHost(node);
+      }
       return;
     }
-    if (hasKids || mtOf(node, HOT_QUICK_SEL)) tagHotHost(node);
+    if (isGuarded()) {
+      stampRowsIn(node, inSb);
+      if (hasKids || isHot) queueTagHost(node);
+      return;
+    }
+    if (hasKids || isHot) tagHotHost(node);
   }
   function maybeReclaimForNode(node) {
     if (dead || !node || node.nodeType !== 1) return;
