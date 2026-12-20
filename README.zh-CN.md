@@ -76,3 +76,10 @@ Borealis（`theme-borealis` `v0.1.0-beta.1`）当前作为官方签名主题 DLC
 - **开源协议**：本项目遵循 **GNU General Public License v3.0（`GPL-3.0-only`）**，详见 [`LICENSE`](./LICENSE)。
 - **字体**：**Google Sans Flex** 遵循 [SIL Open Font License 1.1](https://openfontlicense.org/)。
 - **环境光与材质贴图**：棚拍 HDRI 环境光（[Poly Haven](https://polyhaven.com/)）与 PBR 微绒表面贴图（[ambientCG](https://ambientcg.com/)）均遵循 [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/)。
+
+## 支持与赞助
+
+**Obsidian Prism** 与全部官方扩展包（含 **Borealis**）永久 **100% 免费开源（`GPL-3.0-only`）**，不设任何付费专属功能或特权。如果这个主题让你的工作台更舒适，欢迎纯自愿请维护者喝杯咖啡：
+
+- **国内用户**：[爱发电 / Afdian (`afdian.com/a/RMvdesi`)](https://afdian.com/a/RMvdesi)
+- **国际用户**：[Ko-fi (`ko-fi.com/rmvdesi`)](https://ko-fi.com/rmvdesi)

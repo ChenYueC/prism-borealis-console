@@ -76,3 +76,10 @@ Want Borealis on a clean Google Antigravity installation without Obsidian Prism?
 - **License**: Released under the **GNU General Public License v3.0 (`GPL-3.0-only`)**. See [`LICENSE`](./LICENSE) for full terms.
 - **Typography**: **Google Sans Flex** is licensed under the [SIL Open Font License 1.1](https://openfontlicense.org/).
 - **Lighting & Surface Maps**: Studio HDRI lighting environments ([Poly Haven](https://polyhaven.com/)) and PBR micro-pile surface maps ([ambientCG](https://ambientcg.com/)) are used under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+
+## Support & Sponsorship
+
+**Obsidian Prism** and all official extension packs (including **Borealis**) are permanently **100% free and open source (`GPL-3.0-only`)** with zero paid features or exclusive perks. If this theme brings a bit of calm to your workspace, voluntary support is warmly appreciated:
+
+- **International**: [Ko-fi (`ko-fi.com/rmvdesi`)](https://ko-fi.com/rmvdesi)
+- **China / 中文用户**: [Afdian / 爱发电 (`afdian.com/a/RMvdesi`)](https://afdian.com/a/RMvdesi)
