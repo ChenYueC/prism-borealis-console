@@ -1,0 +1,9 @@
+# Local environment & OS noise
+.env
+.env.*
+*.local
+*.local/
+.DS_Store
+Thumbs.db
+*.tmp
+*.log
