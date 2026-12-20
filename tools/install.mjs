@@ -18,6 +18,8 @@ const INSTALL_ITEMS = Object.freeze([
   'sidecars',
   'standalone',
   'tools',
+  'themes',
+  'assets/native-theme',
   'prism-dlc',
   'LICENSE',
   'README.md',

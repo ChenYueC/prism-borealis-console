@@ -13,6 +13,8 @@ const PACK_ITEMS = Object.freeze([
   'sidecars',
   'standalone',
   'tools',
+  'themes',
+  'assets/native-theme',
   'LICENSE',
   'README.md',
   'README.zh-CN.md',

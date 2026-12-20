@@ -56,6 +56,13 @@ test('pack-release builds single cross-platform ZIP passing both standalone and 
     assert.ok(names.has('tools/install.mjs'));
     assert.ok(names.has('tools/install.cmd'));
     assert.ok(names.has('tools/install.sh'));
+    assert.ok(names.has('themes/borealis-dark.json'));
+    assert.ok(names.has('themes/borealis-light.json'));
+    assert.ok(names.has('assets/native-theme/borealis-home-dark.svg'));
+    assert.ok(names.has('assets/native-theme/borealis-home-light.svg'));
+    assert.ok(names.has('assets/native-theme/borealis-chat-dark.svg'));
+    assert.ok(names.has('assets/native-theme/borealis-chat-light.svg'));
+    assert.equal([...names].some((n) => n.startsWith('assets/renders/') || n.startsWith('assets/covers/')), false, 'must not bundle heavy renders/covers in release zip');
     assert.ok(names.has('prism-dlc/dlc.manifest.json'));
 
     const extracted = extractDlcEntriesFromZip(parsed.entries);
@@ -109,6 +116,18 @@ test('install.mjs sandbox handles install, old-DLC warning, status, and uninstal
     assert.equal(st.installed, true);
     assert.equal(st.enabled, true);
     assert.equal(st.version, '0.1.0-beta.1');
+    const instDir = path.join(tmp, '.gemini', 'config', 'plugins', 'prism-borealis-console');
+    for (const rel of [
+      'themes/borealis-dark.json',
+      'themes/borealis-light.json',
+      'assets/native-theme/borealis-home-dark.svg',
+      'assets/native-theme/borealis-home-light.svg',
+      'assets/native-theme/borealis-chat-dark.svg',
+      'assets/native-theme/borealis-chat-light.svg',
+    ]) {
+      assert.equal(fs.existsSync(path.join(instDir, ...rel.split('/'))), true, `installed plugin missing ${rel}`);
+    }
+    assert.equal(fs.existsSync(path.join(instDir, 'assets', 'renders')), false, 'must not install heavy assets/renders');
 
     // Uninstall while Prism IS installed -> must keep CDP flag!
     const prismPluginJson = path.join(tmp, '.gemini', 'config', 'plugins', 'obsidian-prism', 'plugin.json');

@@ -1,0 +1,57 @@
+{
+  "id": "borealis-light",
+  "label": "Borealis",
+  "mode": "light",
+  "seeds": {
+    "background": "#f8f5f0",
+    "foreground": "#241d19",
+    "primary": "#b3511d",
+    "primaryForeground": "#ffffff",
+    "codeForeground": "#1e293b",
+    "sidebar": "#f1ece6",
+    "card": "#ffffff",
+    "homeGlow": "#c25e281f",
+    "border": "#161a2414",
+    "cardBorder": "#161a241c",
+    "link": "#8a4319",
+    "success": "#1a7d4e",
+    "warning": "#9c5606",
+    "error": "#c42b3a",
+    "sidebarStrong": "#e9e2d9",
+    "cardStrong": "#ffffff",
+    "borderStrong": "#161a2429",
+    "cardBorderStrong": "#161a2433"
+  },
+  "syntax": {
+    "comment": "#58524d",
+    "punctuation": "#474e5e",
+    "property": "#9a174f",
+    "deleted": "#b01d3b",
+    "inserted": "#11633d",
+    "tag": "#9a174f",
+    "constant": "#9a174f",
+    "number": "#9a174f",
+    "string": "#11633d",
+    "attrName": "#11633d",
+    "builtin": "#11633d",
+    "operator": "#6b421f",
+    "variable": "#8a3c00",
+    "attrValue": "#0a4da2",
+    "keyword": "#0a4da2",
+    "function": "#5e22b5",
+    "className": "#5e22b5",
+    "regex": "#8a3c00"
+  },
+  "wallpapers": {
+    "home": {
+      "src": "assets/native-theme/borealis-home-light.svg",
+      "rendering": "auto",
+      "opacity": 1
+    },
+    "chatColumn": {
+      "src": "assets/native-theme/borealis-chat-light.svg",
+      "rendering": "auto",
+      "opacity": 1
+    }
+  }
+}

@@ -49,6 +49,9 @@ function makeSignedReleaseZip(keyPair, version, { tamperByte = false, extraShell
   const zipFiles = [
     { path: 'plugin.json', data: Buffer.from(JSON.stringify({ name: 'prism-borealis-console', version: extraShellVersion || version })) },
     { path: 'standalone/marker.txt', data: Buffer.from(`shell-${version}`) },
+    { path: 'themes/borealis-dark.json', data: Buffer.from(JSON.stringify({ id: 'borealis-dark', label: 'Borealis', mode: 'dark', ver: version })) },
+    { path: 'assets/native-theme/borealis-home-dark.svg', data: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg"><!-- ${version} --></svg>`) },
+    { path: 'assets/renders/should-skip.png', data: Buffer.from('skip') },
     { path: 'prism-dlc/dlc.manifest.json', data: Buffer.from(JSON.stringify(manifest, null, 2)) },
     { path: 'prism-dlc/borealis-styles-tokens.css', data: dlcFiles['borealis-styles-tokens.css'] },
     { path: 'prism-dlc/borealis-client.js', data: clientData },
@@ -138,6 +141,9 @@ test('auto-updater auto-applies verified nested release and preserves user confi
     assert.equal(appliedVer, '0.2.0');
     assert.equal(JSON.parse(fs.readFileSync(path.join(env.dlcDir, 'dlc.manifest.json'), 'utf8')).version, '0.2.0');
     assert.equal(fs.readFileSync(path.join(env.pluginDir, 'standalone', 'marker.txt'), 'utf8'), 'shell-0.2.0');
+    assert.equal(JSON.parse(fs.readFileSync(path.join(env.pluginDir, 'themes', 'borealis-dark.json'), 'utf8')).ver, '0.2.0');
+    assert.equal(fs.readFileSync(path.join(env.pluginDir, 'assets', 'native-theme', 'borealis-home-dark.svg'), 'utf8').includes('0.2.0'), true);
+    assert.equal(fs.existsSync(path.join(env.pluginDir, 'assets', 'renders', 'should-skip.png')), false);
     const savedCfg = readStandaloneConfig(env.configPath);
     assert.equal(savedCfg.borealisHomePreset, 'lilac_mint');
     assert.equal(savedCfg.themeOverride, 'light');

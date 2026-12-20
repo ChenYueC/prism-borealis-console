@@ -32,10 +32,12 @@ const OUTER_REPLACE_ITEMS = Object.freeze([
   'sidecars',
   'standalone',
   'tools',
+  'themes',
   'LICENSE',
   'README.md',
   'README.zh-CN.md',
 ]);
+const OUTER_REPLACE_PREFIXES = Object.freeze(['assets/native-theme']);
 const PRESERVED_CONFIG_BASES = new Set(['config.json', 'update-state.json']);
 
 function parseSemver(raw) {
@@ -190,7 +192,8 @@ function extractOuterEntries(rawEntries, dlcMode) {
     const base = path.posix.basename(rel);
     if (PRESERVED_CONFIG_BASES.has(base.toLowerCase())) continue;
     const top = rel.split('/')[0];
-    if (!OUTER_REPLACE_ITEMS.includes(top)) continue;
+    const matchPref = OUTER_REPLACE_PREFIXES.some((p) => rel.startsWith(`${p}/`));
+    if (!OUTER_REPLACE_ITEMS.includes(top) && !matchPref) continue;
     out.push({ path: rel, data: e.data, extAttr: e.extAttr || 0 });
   }
   return out;
@@ -236,30 +239,34 @@ function applyOuterEntriesAtomically(pluginDir, outerEntries, stagingDir) {
   if (!outerEntries.length) return;
   const groups = new Map();
   for (const e of outerEntries) {
-    const top = e.path.split('/')[0];
-    if (!groups.has(top)) groups.set(top, []);
-    groups.get(top).push(e);
+    const pref = OUTER_REPLACE_PREFIXES.find((p) => e.path.startsWith(`${p}/`));
+    const key = pref || e.path.split('/')[0];
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(e);
   }
+  const absPlugin = path.resolve(pluginDir);
   const absStageParent = path.resolve(stagingDir);
   fs.mkdirSync(absStageParent, { recursive: true });
 
-  for (const [top, items] of groups.entries()) {
-    const destTop = path.resolve(pluginDir, top);
-    if (destTop !== path.resolve(pluginDir) && !destTop.startsWith(`${path.resolve(pluginDir)}${path.sep}`)) {
+  for (const [key, items] of groups.entries()) {
+    const destTarget = path.resolve(absPlugin, ...key.split('/'));
+    if (destTarget !== absPlugin && !destTarget.startsWith(`${absPlugin}${path.sep}`)) {
       throw new Error('unsafe_outer_path');
     }
-    if (items.length === 1 && items[0].path === top) {
-      const tmp = path.join(path.resolve(pluginDir), `.${top}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`);
+    if (items.length === 1 && items[0].path === key) {
+      const tmp = path.join(path.dirname(destTarget), `.${path.basename(destTarget)}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`);
+      fs.mkdirSync(path.dirname(destTarget), { recursive: true });
       const mode = (Number(items[0].extAttr || 0) >>> 16) & 0o777;
       fs.writeFileSync(tmp, items[0].data, { flag: 'wx', mode: mode || 0o644 });
-      fs.renameSync(tmp, destTop);
+      fs.renameSync(tmp, destTarget);
     } else {
+      fs.mkdirSync(path.dirname(destTarget), { recursive: true });
       const stripped = items.map((x) => ({
-        path: x.path.slice(top.length + 1),
+        path: x.path.slice(key.length + 1),
         data: x.data,
         extAttr: x.extAttr,
       }));
-      writeEntriesAtomicIntoDir(destTop, stripped, absStageParent);
+      writeEntriesAtomicIntoDir(destTarget, stripped, absStageParent);
     }
   }
 }
