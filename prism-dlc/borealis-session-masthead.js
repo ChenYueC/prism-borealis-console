@@ -10,6 +10,10 @@ const FB_SPIN = '[data-testid="status-loading-spinner"],.animate-spin';
 const BG_EXCL = '[data-testid="background-task-row"], [data-testid="running-items-tasks"]';
 const SH_SEL = '[data-ag-br-status-replaced="1"],[data-ag-br-swarm-hidden-native="1"],[data-ag-br-orig-icon-hidden="1"]';
 const HIDE_NAT = '.ag-br-status-slot, .ag-br-tool-icon, [data-testid="status-loading-spinner"], .animate-spin';
+const PN_SEL = '[data-tiling-pane],[data-pane-id]', PILL_SEL = '[data-testid="borealis-topbar-swarm-pill"]', CV_SEL = '[data-testid="conversation-view"]';
+const WS_SEL = '[data-testid="breadcrumb-workspace"],[data-testid="workspace-title"]';
+const DF_SEL = '[data-testid="changed-files-card"] button[data-diff-action="accept"],[data-testid="changed-files-card"] [data-testid="changed-file-row"]';
+const FRESH_SUB = ['[data-testid="subagent-node"]', '[data-testid="subagent-row"]', '[data-testid="subagent-call-row"]', '[data-ag-sub-running="1"]'].map((s) => `${s}:not([${GCA}="1"])`).join(',');
 const AUX_RE = /\b(swarm|worker|coordinator|orchestrator|subagent|explore|research|browser|coder|review|agent|eng-|ws-|home-|sidebar-|native-|craft)\b|\u5b50\u4ee3\u7406|\u5b50\u667a\u80fd\u4f53|\u5e2d\u4f4d/i;
 const CONV_IN = [
 '[data-testid="subagent-node"]', '[data-testid="subagent-row"]', '[data-testid="subagent-call-row"]', '[data-testid="tool-call-row"]',
@@ -116,137 +120,138 @@ const isSuspFn = typeof hooks.isSuspended === 'function' ? hooks.isSuspended : (
 const getPolFn = typeof hooks.getPolarity === 'function' ? hooks.getPolarity : () => 'dark';
 const onSwFn = typeof hooks.onSwarmCountChange === 'function' ? hooks.onSwarmCountChange : null;
 let pol = getPolFn() === 'light' ? 'light' : 'dark', susp = false, dead = false;
-let cMode = 'analog', cTmr = 0, rafId = 0, t1 = null, cSeed = false, lCv = null, lAct = -1, lTot = -1;
+let cMode = 'analog', cTmr = 0, rafId = 0, t1 = null, cSeed = false, lCv = null, lAct = -1, lTot = -1, lastTs = 0, lastPaint = 0;
+const isBlur = () => ga(doc?.documentElement, 'data-ag-cs-win-blur') === '1';
 const CV_MIN_TURNS = 12, CV_TAIL_KEEP = 4;
 const CV_EXEMPT_SEL = '[data-turn-content="latest"],[data-ag-br-streaming="1"],[aria-busy="true"],[data-testid="interaction-takeover-card"],[data-testid="changed-files-card"],[data-testid="ask-question-card"],[data-testid="inline-permission-card"],[data-testid="computer-confirmation-card"]';
 const vs = new Map(), gls = new Map(), hNat = new Set(), cGls = new Set();
 const cvTracked = new Set(), cvExempt = new Set(), cvNear = new Set();
 let cvIo = null, cvActive = false, cvEscaped = false, cvHostVp = null, cvNavTmr = 0, cvEscTmr = 0;
 function cvClearAll() {
-  if (cvNavTmr) { root.clearTimeout?.(cvNavTmr); cvNavTmr = 0; }
-  if (cvEscTmr) { root.clearTimeout?.(cvEscTmr); cvEscTmr = 0; }
-  for (const el of cvTracked) {
-    el?.classList?.remove?.('ag-br-turn-cv');
-    try { el?.style?.removeProperty?.('--ag-br-turn-h'); } catch {}
-    cvIo?.unobserve?.(el);
-  }
-  cvTracked.clear(); cvExempt.clear(); cvNear.clear(); cvActive = false; cvEscaped = false; cvHostVp = null;
+if (cvNavTmr) { root.clearTimeout?.(cvNavTmr); cvNavTmr = 0; }
+if (cvEscTmr) { root.clearTimeout?.(cvEscTmr); cvEscTmr = 0; }
+for (const el of cvTracked) {
+el?.classList?.remove?.('ag-br-turn-cv');
+try { el?.style?.removeProperty?.('--ag-br-turn-h'); } catch {}
+cvIo?.unobserve?.(el);
+}
+cvTracked.clear(); cvExempt.clear(); cvNear.clear(); cvActive = false; cvEscaped = false; cvHostVp = null;
 }
 function ensureCvIo() {
-  if (cvIo || typeof root.IntersectionObserver !== 'function') return cvIo;
-  cvIo = new root.IntersectionObserver((entries) => {
-    if (dead || !cvActive) return;
-    for (let i = 0; i < entries.length; i += 1) {
-      const en = entries[i], el = en?.target;
-      if (!el || !cvTracked.has(el)) continue;
-      if (en.isIntersecting) {
-        cvNear.add(el);
-        el.classList?.remove?.('ag-br-turn-cv');
-      } else {
-        cvNear.delete(el);
-        if (en.boundingClientRect && en.boundingClientRect.height > 20) {
-          try { el.style?.setProperty?.('--ag-br-turn-h', `${Math.round(en.boundingClientRect.height)}px`); } catch {}
-        }
-        if (!cvExempt.has(el)) el.classList?.add?.('ag-br-turn-cv');
-      }
-    }
-  }, { rootMargin: '400px 0px' });
-  return cvIo;
+if (cvIo || typeof root.IntersectionObserver !== 'function') return cvIo;
+cvIo = new root.IntersectionObserver((entries) => {
+if (dead || !cvActive) return;
+for (let i = 0; i < entries.length; i += 1) {
+const en = entries[i], el = en?.target;
+if (!el || !cvTracked.has(el)) continue;
+if (en.isIntersecting) {
+cvNear.add(el);
+el.classList?.remove?.('ag-br-turn-cv');
+} else {
+cvNear.delete(el);
+if (en.boundingClientRect && en.boundingClientRect.height > 20) {
+try { el.style?.setProperty?.('--ag-br-turn-h', `${Math.round(en.boundingClientRect.height)}px`); } catch {}
+}
+if (!cvExempt.has(el)) el.classList?.add?.('ag-br-turn-cv');
+}
+}
+}, { rootMargin: '400px 0px' });
+return cvIo;
 }
 function syncTurnCv(vp, turns, exempt) {
-  if (!vp || dead) return;
-  if (cvHostVp && cvHostVp !== vp) cvClearAll();
-  if (cvEscaped) return;
-  if (turns.length < CV_MIN_TURNS) {
-    if (cvTracked.size) cvClearAll();
-    return;
-  }
-  const io = ensureCvIo();
-  if (!io) return;
-  cvActive = true;
-  cvHostVp = vp;
-  const liveSet = new Set(turns);
-  for (const el of Array.from(cvTracked)) {
-    if (!liveSet.has(el) || el.isConnected === false) {
-      el?.classList?.remove?.('ag-br-turn-cv');
-      io.unobserve?.(el);
-      cvTracked.delete(el); cvExempt.delete(el); cvNear.delete(el);
-    }
-  }
-  const keepFrom = Math.max(0, turns.length - CV_TAIL_KEEP);
-  const focused = doc?.activeElement;
-  for (let i = 0; i < turns.length; i += 1) {
-    const el = turns[i];
-    const wasEx = cvExempt.has(el);
-    const ex = i >= keepFrom || exempt.has(el) || el.matches?.(':focus-within') || (focused && el.contains?.(focused));
-    if (ex) {
-      cvExempt.add(el);
-      el.classList?.remove?.('ag-br-turn-cv');
-    } else {
-      cvExempt.delete(el);
-      if (wasEx && cvTracked.has(el) && !cvNear.has(el)) {
-        io.unobserve?.(el);
-        io.observe(el);
-      }
-    }
-    if (!cvTracked.has(el)) {
-      cvTracked.add(el);
-      io.observe(el);
-    }
-  }
+if (!vp || dead) return;
+if (cvHostVp && cvHostVp !== vp) cvClearAll();
+if (cvEscaped) return;
+if (turns.length < CV_MIN_TURNS) {
+if (cvTracked.size) cvClearAll();
+return;
+}
+const io = ensureCvIo();
+if (!io) return;
+cvActive = true;
+cvHostVp = vp;
+const liveSet = new Set(turns);
+for (const el of Array.from(cvTracked)) {
+if (!liveSet.has(el) || el.isConnected === false) {
+el?.classList?.remove?.('ag-br-turn-cv');
+io.unobserve?.(el);
+cvTracked.delete(el); cvExempt.delete(el); cvNear.delete(el);
+}
+}
+const keepFrom = Math.max(0, turns.length - CV_TAIL_KEEP);
+const focused = doc?.activeElement;
+for (let i = 0; i < turns.length; i += 1) {
+const el = turns[i];
+const wasEx = cvExempt.has(el);
+const ex = i >= keepFrom || exempt.has(el) || el.matches?.(':focus-within') || (focused && el.contains?.(focused));
+if (ex) {
+cvExempt.add(el);
+el.classList?.remove?.('ag-br-turn-cv');
+} else {
+cvExempt.delete(el);
+if (wasEx && cvTracked.has(el) && !cvNear.has(el)) {
+io.unobserve?.(el);
+io.observe(el);
+}
+}
+if (!cvTracked.has(el)) {
+cvTracked.add(el);
+io.observe(el);
+}
+}
 }
 const cvReobserve = () => {
-  if (dead || !cvActive || cvEscaped || !cvIo) return;
-  for (const el of cvTracked) {
-    if (el?.isConnected !== false && !cvExempt.has(el) && !cvNear.has(el)) { cvIo.unobserve?.(el); cvIo.observe(el); }
-  }
+if (dead || !cvActive || cvEscaped || !cvIo) return;
+for (const el of cvTracked) {
+if (el?.isConnected !== false && !cvExempt.has(el) && !cvNear.has(el)) { cvIo.unobserve?.(el); cvIo.observe(el); }
+}
 };
 const isFindInput = (el) => {
-  if (!el || el.tagName !== 'INPUT') return false;
-  const tp = String(el.type || '').toLowerCase();
-  if (tp === 'search') return true;
-  const lb = `${ga(el, 'aria-label') || ''} ${ga(el, 'placeholder') || ''}`;
-  return /find|search|\u67e5\u627e|\u641c\u7d22/i.test(lb);
+if (!el || el.tagName !== 'INPUT') return false;
+const tp = String(el.type || '').toLowerCase();
+if (tp === 'search') return true;
+const lb = `${ga(el, 'aria-label') || ''} ${ga(el, 'placeholder') || ''}`;
+return /find|search|\u67e5\u627e|\u641c\u7d22/i.test(lb);
 };
 const armCvReset = (ms, checkFind) => {
-  if (cvEscTmr) { root.clearTimeout?.(cvEscTmr); cvEscTmr = 0; }
-  if (typeof root.setTimeout !== 'function') return;
-  cvEscTmr = root.setTimeout(() => {
-    cvEscTmr = 0;
-    if (dead || !cvActive || !cvEscaped) return;
-    if (checkFind && isFindInput(doc?.activeElement)) { armCvReset(6000, true); return; }
-    cvEscaped = false;
-    cvReobserve();
-  }, ms);
-  cvEscTmr?.unref?.();
+if (cvEscTmr) { root.clearTimeout?.(cvEscTmr); cvEscTmr = 0; }
+if (typeof root.setTimeout !== 'function') return;
+cvEscTmr = root.setTimeout(() => {
+cvEscTmr = 0;
+if (dead || !cvActive || !cvEscaped) return;
+if (checkFind && isFindInput(doc?.activeElement)) { armCvReset(6000, true); return; }
+cvEscaped = false;
+cvReobserve();
+}, ms);
+cvEscTmr?.unref?.();
 };
 const onCvEscapeKey = (ev) => {
-  if (dead || !cvActive || !ev) return;
-  const k = String(ev.key || '').toLowerCase();
-  if ((ev.ctrlKey || ev.metaKey) && k === 'f') {
-    cvEscaped = true;
-    for (const el of cvTracked) { el.classList?.remove?.('ag-br-turn-cv'); cvIo?.unobserve?.(el); }
-    armCvReset(12000, true);
-  } else if (cvEscaped && k === 'escape') {
-    armCvReset(60, false);
-  } else if (cvEscaped && (k === 'f3' || k === 'enter')) {
-    armCvReset(12000, true);
-  }
+if (dead || !cvActive || !ev) return;
+const k = String(ev.key || '').toLowerCase();
+if ((ev.ctrlKey || ev.metaKey) && k === 'f') {
+cvEscaped = true;
+for (const el of cvTracked) { el.classList?.remove?.('ag-br-turn-cv'); cvIo?.unobserve?.(el); }
+armCvReset(12000, true);
+} else if (cvEscaped && k === 'escape') {
+armCvReset(60, false);
+} else if (cvEscaped && (k === 'f3' || k === 'enter')) {
+armCvReset(12000, true);
+}
 };
 const onCvEscapeClick = (ev) => {
-  if (dead || !cvActive || !ev?.target?.closest) return;
-  if (ev.target.closest('[data-testid="conversation-navigator-turn"],[data-testid="conversation-navigator-group"]')) {
-    for (const el of cvTracked) el.classList?.remove?.('ag-br-turn-cv');
-    if (cvNavTmr) { root.clearTimeout?.(cvNavTmr); cvNavTmr = 0; }
-    if (typeof root.setTimeout === 'function' && cvIo) {
-      cvNavTmr = root.setTimeout(() => { cvNavTmr = 0; cvReobserve(); }, 900);
-    }
-    return;
-  }
-  const tg = ev.target.closest('button[aria-expanded],summary,[data-testid*="collapsible"]');
-  if (!tg) return;
-  const turn = tg.closest?.('.ag-br-turn-cv');
-  if (turn) { cvExempt.add(turn); turn.classList?.remove?.('ag-br-turn-cv'); }
+if (dead || !cvActive || !ev?.target?.closest) return;
+if (ev.target.closest('[data-testid="conversation-navigator-turn"],[data-testid="conversation-navigator-group"]')) {
+for (const el of cvTracked) el.classList?.remove?.('ag-br-turn-cv');
+if (cvNavTmr) { root.clearTimeout?.(cvNavTmr); cvNavTmr = 0; }
+if (typeof root.setTimeout === 'function' && cvIo) {
+cvNavTmr = root.setTimeout(() => { cvNavTmr = 0; cvReobserve(); }, 900);
+}
+return;
+}
+const tg = ev.target.closest('button[aria-expanded],summary,[data-testid*="collapsible"]');
+if (!tg) return;
+const turn = tg.closest?.('.ag-br-turn-cv');
+if (turn) { cvExempt.add(turn); turn.classList?.remove?.('ag-br-turn-cv'); }
 };
 doc?.addEventListener?.('keydown', onCvEscapeKey, true);
 doc?.addEventListener?.('click', onCvEscapeClick, true);
@@ -285,7 +290,7 @@ const dfT = mk(doc, 'span', 'v4-masthead-bean-text', '\u5de5\u4f5c\u533a\u51c0\u
 dfB.appendChild(pm); dfB.appendChild(dfT);
 dfB.addEventListener('click', (ev) => {
 ev.preventDefault(); ev.stopPropagation();
-const pn = cv.closest?.('[data-tiling-pane], [data-pane-id]') || cv;
+const pn = cv.closest?.(PN_SEL) || cv;
 const cd = pn.querySelector?.('[data-testid="changed-files-card"]') || doc.querySelector?.('[data-testid="changed-files-card"]');
 if (cd) { cd.scrollIntoView?.({ behavior: 'smooth', block: 'center' }); return; }
 doc.querySelector?.('[data-testid="toggle-aux-sidebar"]')?.click?.();
@@ -296,8 +301,8 @@ const swT = mk(doc, 'span', 'v4-masthead-bean-text', 'Swarm \u5f85\u547d');
 swB.appendChild(swT);
 swB.addEventListener('click', (ev) => {
 ev.preventDefault(); ev.stopPropagation();
-const pn = cv.closest?.('[data-tiling-pane], [data-pane-id]') || doc;
-const pl = pn.querySelector?.('[data-testid="borealis-topbar-swarm-pill"]') || doc.querySelector?.('[data-testid="borealis-topbar-swarm-pill"]');
+const pn = cv.closest?.(PN_SEL) || doc;
+const pl = pn.querySelector?.(PILL_SEL) || doc.querySelector?.(PILL_SEL);
 if (pl) { pl.click(); return; }
 doc.querySelector?.('[data-testid="toggle-aux-sidebar"]')?.click?.();
 });
@@ -310,7 +315,7 @@ const sp = STARTERS[i], b = mk(doc, 'button', 'v4-starter-pill', null, { type: '
 const gw = mk(doc, 'span', 'v4-starter-glyph', null, { 'aria-hidden': 'true' }), s = sn(doc, 'svg', { class: 'v4-starter-glyph-svg', width: 18, height: 18, viewBox: '0 0 100 100', 'aria-hidden': 'true' });
 s.appendChild(sn(doc, 'path', { class: 'v4-starter-glyph-path', d: shapeD(sp.sh, 0.04) }));
 gw.appendChild(s); b.appendChild(gw); b.appendChild(mk(doc, 'span', 'v4-starter-label', sp.lb));
-b.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); insPrompt(doc, sp.pr, cv.closest?.('[data-tiling-pane], [data-pane-id]') || cv); });
+b.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); insPrompt(doc, sp.pr, cv.closest?.(PN_SEL) || cv); });
 sLs.appendChild(b);
 }
 sDk.appendChild(sLs);
@@ -344,20 +349,19 @@ const nw = new Date(), ms = Math.max(200, (60 - nw.getSeconds()) * 1000 - nw.get
 cTmr = root.setTimeout?.(() => { cTmr = 0; if (!dead && !doc?.hidden) { updClk(); armClk(); } }, ms) || 0;
 }
 function readMeta(cv, multi) {
-const pn = cv.closest?.('[data-tiling-pane], [data-pane-id]') || null, sc = pn || cv, ss = pn || (!multi ? doc : cv);
+const pn = cv.closest?.(PN_SEL) || null, sc = pn || cv, ss = pn || (!multi ? doc : cv);
 const cs = Array.from(ss.querySelectorAll?.('nav[aria-label="Breadcrumb"] [data-testid="breadcrumb-segment"]') || []);
 const cur = cs.find((c) => ga(c, 'aria-current') === 'page') || (cs.length ? cs[cs.length - 1] : null);
 const rt = cleanLbl(cur) || cleanLbl(sc.querySelector?.('[data-testid="pane-titlebar"] [data-testid="conversation-title"], [data-testid="pane-titlebar"] h1')
 || (!multi && doc.querySelector?.('[data-testid="title-menu-bar"] [data-testid="breadcrumb-title"], [data-testid="pane-titlebar"] [data-testid="conversation-title"]')))
 || (!multi && cleanLbl(doc.querySelector?.('[data-testid="conversation-row-sidebar"][data-selected="true"]')));
 const prev = cs.length >= 2 ? cs[cs.length - 2] : null;
-const ws = sc.querySelector?.('[data-testid="breadcrumb-workspace"], [data-testid="workspace-title"]')
-|| (!multi ? doc.querySelector?.('[data-testid="breadcrumb-workspace"], [data-testid="workspace-title"]') : null);
-let dfCnt = sc.querySelectorAll?.('[data-testid="changed-files-card"] button[data-diff-action="accept"], [data-testid="changed-files-card"] [data-testid="changed-file-row"]')?.length || 0;
+const ws = sc.querySelector?.(WS_SEL) || (!multi ? doc.querySelector?.(WS_SEL) : null);
+let dfCnt = sc.querySelectorAll?.(DF_SEL)?.length || 0;
 if (!dfCnt && !multi) {
-  const rvRow = doc.querySelector?.('[data-testid="overview-panel-row-review-detail"]');
-  const rvNum = rvRow ? Number(String(rvRow.querySelector?.('.rounded-full')?.textContent || rvRow.textContent || '').match(/\b(\d+)\b/)?.[1] || 0) : 0;
-  dfCnt = rvNum || (doc.querySelectorAll?.('[data-testid="changed-files-card"] button[data-diff-action="accept"], [data-testid="changed-files-card"] [data-testid="changed-file-row"]')?.length || 0);
+const rvRow = doc.querySelector?.('[data-testid="overview-panel-row-review-detail"]');
+const rvNum = rvRow ? Number(String(rvRow.querySelector?.('.rounded-full')?.textContent || rvRow.textContent || '').match(/\b(\d+)\b/)?.[1] || 0) : 0;
+dfCnt = rvNum || (doc.querySelectorAll?.(DF_SEL)?.length || 0);
 }
 const sSel = '[data-testid="subagent-node"], [data-ag-br-swarm-glyph="1"], [data-side-panel-body] [data-testid="subagent-row"]';
 const localSwarm = pn?.querySelectorAll?.(sSel);
@@ -518,7 +522,15 @@ return arr.filter((n) => !par.has(n));
 };
 const out = leafOnly(rawCand);
 const cv0 = cvs[0] || null;
-const hasFreshConvSub = cvs.some((cv) => Boolean(cv?.querySelector?.('[data-testid="subagent-node"]:not([data-ag-br-swarm-glyph="1"])')));
+const hasFreshConvSub = cvs.some((cv) => {
+if (!cv?.querySelector) return false;
+if (cv.querySelector(FRESH_SUB)) return true;
+for (const el of cv.querySelectorAll?.('[aria-busy="true"],[data-running="true"],[data-testid="status-loading-spinner"]') || []) {
+const r = el.closest?.(CONV_IN);
+if (r && !gls.has(r) && !r.closest?.(`[${OW}="1"],${BG_EXCL}`) && (!sg || sg.isSubagentLaunchRow(r))) return true;
+}
+return false;
+});
 if (glOnly && cSeed && cv0 === lCv && !hasFreshConvSub) {
 for (const n of Array.from(cGls)) {
 if (!n || n.isConnected === false) { cGls.delete(n); continue; }
@@ -546,7 +558,7 @@ cSeed = true; lCv = cv0;
 return out;
 }
 function syncGls(cvsA, glOnly) {
-const sg = mods.swarmGlyphs, cvs = cvsA || Array.from(doc.querySelectorAll?.('[data-testid="conversation-view"]') || []);
+const sg = mods.swarmGlyphs, cvs = cvsA || Array.from(doc.querySelectorAll?.(CV_SEL) || []);
 const ns = collectGls(sg, cvs, glOnly), al = new Set(ns), pl = [];
 let aCnt = 0;
 for (let i = 0; i < ns.length; i += 1) {
@@ -612,16 +624,16 @@ const multi = cvs.length > 1;
 for (const [cv, mh] of vs.entries()) {
 if (!cv || cv.isConnected === false) continue;
 let n = effAct;
-if (multi) { const pn = cv.closest?.('[data-tiling-pane], [data-pane-id]'); if (pn) { n = 0; for (let i = 0; i < pl.length; i += 1) if (pl[i][3] && pn.contains?.(pl[i][0])) n += 1; } }
+if (multi) { const pn = cv.closest?.(PN_SEL); if (pn) { n = 0; for (let i = 0; i < pl.length; i += 1) if (pl[i][3] && pn.contains?.(pl[i][0])) n += 1; } }
 setSw(mh, n);
 }
 }
-let pill = doc.querySelector?.('[data-testid="borealis-topbar-swarm-pill"]');
+let pill = doc.querySelector?.(PILL_SEL);
 const swEv = cntChg && (tCnt > 0 || pTot > 0 || Boolean(pill));
 if (swEv || (effAct > 0 && (!pill || ga(pill, 'data-standby') === 'true'))) {
 if (swEv && onSwFn) try { onSwFn(effAct, tCnt); } catch {}
 try { mods.syncTopbarSwarmPill?.(); } catch {}
-pill = doc.querySelector?.('[data-testid="borealis-topbar-swarm-pill"]');
+pill = doc.querySelector?.(PILL_SEL);
 }
 if (pill) {
 const dot = pill.querySelector?.('.ag-br-swarm-dot');
@@ -638,6 +650,7 @@ return { swarmChanged: swEv, activeSwarm: aCnt, totalSwarm: tCnt };
 function paint(nowMs) {
 const sg = mods.swarmGlyphs;
 if (!sg) return;
+if (nowMs > 0) lastTs = nowMs;
 const pal = sg.PALETTE[pol] || sg.PALETTE.dark, red = Boolean(susp || isSuspFn()), ts = nowMs * 0.001;
 for (const r of gls.values()) {
 if (r.m !== 'canvas' || !r.ctx) continue;
@@ -663,16 +676,19 @@ const stopRaf = () => { if (rafId) { root.cancelAnimationFrame?.(rafId); rafId =
 function tick(now) {
 rafId = 0;
 if (dead || susp || isSuspFn() || doc?.hidden || !hasAct()) return;
-paint(now);
+if (!isBlur() || !lastPaint || now - lastPaint >= 42) { lastPaint = now; paint(now); }
 if (typeof root.requestAnimationFrame === 'function') rafId = root.requestAnimationFrame(tick);
 }
 function runRaf() {
-paint(typeof root.performance?.now === 'function' ? root.performance.now() : Date.now());
+const now = typeof root.performance?.now === 'function' ? root.performance.now() : Date.now();
+lastPaint = now; paint(now);
 if (dead || susp || isSuspFn() || doc?.hidden || !hasAct()) { stopRaf(); return; }
 if (!rafId && typeof root.requestAnimationFrame === 'function') rafId = root.requestAnimationFrame(tick);
 }
 const onVis = () => { if (dead) return; if (doc?.hidden) { clrClk(); stopRaf(); } else { updClk(); armClk(); runRaf(); } };
+const onFoc = () => { if (!dead && !doc?.hidden && !susp && !isSuspFn() && hasAct() && !rafId) runRaf(); };
 doc?.addEventListener?.('visibilitychange', onVis);
+root?.addEventListener?.('focus', onFoc);
 return {
 sync(nPol, nSusp, opts) {
 if (dead) return;
@@ -680,16 +696,20 @@ const pPol = pol;
 pol = nPol === 'light' ? 'light' : 'dark';
 if (typeof nSusp === 'boolean') susp = nSusp;
 const home = ga(doc.documentElement, 'data-ag-br-view') !== 'workspace' && doc.querySelector?.('.agy-home');
-const cvs = home ? [] : Array.from(doc.querySelectorAll?.('[data-testid="conversation-view"]') || []);
-if(opts?.headerOnly){syncMh(cvs,true);return;}
+const cvs = home ? [] : Array.from(doc.querySelectorAll?.(CV_SEL) || []);
+if (opts?.headerOnly) { syncMh(cvs, true); if (hasAct() && !rafId && !susp && !isSuspFn() && !doc?.hidden) runRaf(); return; }
 const gOnly = Boolean(opts?.glyphsOnly);
 const polOnly = pPol !== pol && vs.size > 0 && cvs.length === vs.size && cvs.every((c) => vs.has(c));
 if (!gOnly) syncMh(cvs, polOnly);
 const res = syncGls(cvs, gOnly);
-if (susp || isSuspFn()) { stopRaf(); paint(0); } else runRaf();
+if (susp || isSuspFn()) { stopRaf(); paint(lastTs); } else runRaf();
 return res;
 },
-setSuspended(flag) { susp = Boolean(flag); if (susp) stopRaf(); else runRaf(); },
+setSuspended(flag) {
+susp = Boolean(flag);
+if (susp) { stopRaf(); paint(lastTs); }
+else if (!dead && !doc?.hidden && !isSuspFn()) runRaf();
+},
 getDebugState: () => {
 let canvasGlyphCount = 0, svgGlyphCount = 0;
 for (const r of gls.values()) { if (r.m === 'canvas') canvasGlyphCount += 1; else if (r.m === 'svg') svgGlyphCount += 1; }
@@ -702,6 +722,7 @@ glyphCount: gls.size, canvasGlyphCount, svgGlyphCount, rafActive: Boolean(rafId)
 destroy() {
 dead = true; clrClk(); stopRaf();
 doc?.removeEventListener?.('visibilitychange', onVis);
+root?.removeEventListener?.('focus', onFoc);
 doc?.removeEventListener?.('keydown', onCvEscapeKey, true);
 doc?.removeEventListener?.('click', onCvEscapeClick, true);
 cvClearAll(); cvIo?.disconnect?.(); cvIo = null;

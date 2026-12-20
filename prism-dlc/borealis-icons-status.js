@@ -9,7 +9,7 @@ const OWNED='data-ag-prism-theme-pack-owned',OWN_S=`[${OWNED}="1"]`,KIT_SVG=A('k
 const ROW_ACT=A('row-active-status'),ROW_TM=A('row-time'),M_RDY=A('mercury-ready'),WS_HI=A('ws-highlight'),SET_OP=A('settings-open'),SET_AV=A('settings-avatar');
 const R_TIP=A('rail-tip'),R_TIER=A('rail-tier'),RAIL_A=A('rail'),HM_A=A('home'),COL_A=BR('sidebar-collapsed'),BR_HOME=BR('home-active'),BR_MOT=BR('motion');
 const RAIL_HDR='[data-main-content-header="true"],[data-tiling-pane="top"][data-edge-left],.agy-portaled-layout-vars,[data-ag-br-home-rail-top="1"]';
-const CS_COL=CS('sidebar-collapsed'),CS_RES=CS('resizing'),CS_BLUR=CS('win-blur'),CS_MOT=CS('motion'),CS_IGRM=CS('ignore-rm'),ROW_ERR=CS('row-error'),ROW_RUN=CS('row-running');
+const CS_COL=CS('sidebar-collapsed'),CS_RES=CS('resizing'),CS_BLUR=CS('win-blur'),CS_MOT=CS('motion'),CS_PM=CS('perf-mode'),CS_IGRM=CS('ignore-rm'),ROW_ERR=CS('row-error'),ROW_RUN=CS('row-running');
 const KEEP_A='data-ag-sb-aux-keep',KEEP_W='--ag-sb-keep-w',KEEP_WV='clamp(216px, 24vw, 256px)',SB_ACT='sideBar/setIsOpenInternal',AUX_DUAL=CS('aux-dual'),MIN_KW=768,MUTEX_W=1024,SP_BODY='[data-side-panel-body]';
 const AG_ST='data-agent-state',DSEL='data-selected',DACT='data-active',SUB_RUN='data-ag-sub-running',DST_A='data-status',AL='aria-label';
 const PP_W='data-ag-pp-waiting',PP_Q='data-ag-pp-question',PP_A='data-ag-pp-approval';
@@ -25,7 +25,7 @@ const OV_ROOT=`${T('overview-panel')},[data-side-panel-body]`,OV_SP=`${NAT_SP},$
 const HC_SEL='[data-hover-card-popup],[data-radix-popper-content-wrapper]',HC_SP=`${NAT_SP},[${AG_ST}-dot],.animate-spin`;
 const NAT_DOT=`.ag-pp-ud,.ag-prism-sb-amber,[${AG_ST}-dot],[${TID}*="unread" i],[${TID}*="status-dot" i]`;
 const WAIT_Q=`svg:not([${KIT_SVG}="1"]),[${AG_ST}],[${DST_A}],.ag-prism-sb-amber,[${TID}],[${AL}],[title]`;
-const LIST_ATTRS=[DSEL,DACT,'class',ROW_RUN,SUB_RUN,ROW_ERR,AG_ST,DST_A,PP_W,PP_Q,PP_A,AL,'title'];
+const LIST_ATTRS=[DSEL,DACT,'class',ROW_RUN,SUB_RUN,ROW_ERR,AG_ST,DST_A,'aria-busy','data-running',PP_W,PP_Q,PP_A,AL,'title'];
 const W_APPR=/approval|approve|confirm|permission|action.?required|input.?needed|\bwaiting\b|\bpending\b|等待|审批|批准|确认|待处理|拦截/i;
 const W_QUES=/question|reply|\bask\b|提问|回复|追问/i;
 const R_TIP_S=`.${RL}mono-btn,${Ts('new-conversation-button','automations-button','plugins-button')},${SET_SEL},.ag-cs-sb-more-btn`;
@@ -56,7 +56,7 @@ const tagKit=n=>{if(!n)return;if(S(n.tagName).toLowerCase()==='svg')sa(n,KIT_SVG
 const isEdit=el=>!!(el&&(/^(?:INPUT|TEXTAREA|SELECT)$/i.test(S(el.tagName))||gt(el,'contenteditable')||cl(el,'[contenteditable="true"],[data-lexical-editor="true"]')));
 const cleanId=v=>{const s=S(v).trim();return!s||s==='main-section-header'||s==='standalone'?'':s;};
 const wsName=h=>S((qs(h,`${T('project-header-label')},.${PP}proj-name`)||h)?.textContent).trim().replace(/\s+/g,' ');
-const iRD=(h,d,s,f)=>d||s||f()||ga(h,BR_MOT)==='off'||ga(h,CS_MOT)==='off'||g1(h,CS_BLUR)||(!g1(h,CS_IGRM)&&ga(h,BR_MOT)!=='full'&&!RM_RE.test(S(ga(h,CS_MOT)))&&!!ok(()=>isFn(root.matchMedia)&&root.matchMedia('(prefers-reduced-motion: reduce)').matches));
+const iRD=(h,d,s,f)=>d||s||f()||ga(h,BR_MOT)==='off'||ga(h,BR_MOT)==='reduced'||ga(h,CS_MOT)==='off'||ga(h,CS_PM)==='performance'||ga(h,CS_PM)==='eco'||(!g1(h,CS_IGRM)&&ga(h,BR_MOT)!=='full'&&!RM_RE.test(S(ga(h,CS_MOT)))&&!!ok(()=>isFn(root.matchMedia)&&root.matchMedia('(prefers-reduced-motion: reduce)').matches));
 const wsId=h=>{for(let c=h,d=0;d<7&&c;d+=1,c=pOf(c)){for(const k of WS_ATTRS){const v=cleanId(ga(c,k));if(v)return v;}if(ga(c,TID)==='conversation-list-sidebar')break;}return'';};
 const inEx=(el,stop)=>{for(let c=el;c&&c!==stop;c=pOf(c))if(g1(c,OWNED)||hasC(c,SLOT_CLS)||hasC(c,'agy-row-actions')||hasC(c,'ag-br-kit-icon'))return true;return false;};
 function dWt(row){
@@ -78,7 +78,7 @@ function iSt(row,spEl,prev,fl,w){
 if(g1(row,ROW_ERR)||qs(row,`[${AG_ST}="error"],[${DST_A}="error"]`))return'error';
 if(fl===2||w?.kind==='approval')return'approval';
 if(w?.kind==='question')return'question';
-if(!!spEl||g1(row,SUB_RUN))return ga(spEl,TID)==='status-task-running'||g1(row,SUB_RUN)||qs(row,`[${SUB_RUN}="1"],${OV_BG},${SP_TASK}`)?'task':'thinking';
+if(!!spEl||g1(row,SUB_RUN)||gt(row,'aria-busy')||gt(row,'data-running'))return ga(spEl,TID)==='status-task-running'||g1(row,SUB_RUN)||qs(row,`[${SUB_RUN}="1"],${OV_BG},${SP_TASK}`)?'task':'thinking';
 if(prev==='thinking'||prev==='task')return'begin-settle';
 if(prev==='settling')return'keep-settling';
 return!isSel(row)&&(fl===1||prev==='done-unread')?'done-unread':'idle';
@@ -243,7 +243,7 @@ for(const[tid,rec]of slots)if(/^(?:sb|pp|st):/.test(tid)&&!dead(rec.host)&&!dead
 }else{
 lDirty=false;
 const scan=(sc,sel,pfx,spSel,fn)=>{for(const r of qsa(sc,sel)){const tid=rowTid(r,pfx);alive.add(tid);applyStatus(tid,r,qs(r,spSel),e,fn(r));}};
-scan(sbSc,ROW_SB,'sb',NAT_SP,(r)=>(qs(r,`[${TID}*="unread" i],.bg-emerald-500,.bg-green-500`)?1:0));
+scan(sbSc,ROW_SB,'sb',`${NAT_SP},.animate-spin`,(r)=>(qs(r,`[${TID}*="unread" i],.bg-emerald-500,.bg-green-500`)?1:0));
 scan(sbSc,ROW_PP,'pp',`.${PP}spinner`,(r)=>(qs(r,'.ag-pp-ud')?1:0));
 scan(doc,'.ag-prism-sb-row','st','.ag-prism-sb-spin',(r)=>(qs(r,'.ag-prism-sb-amber')?2:0));
 }
@@ -343,7 +343,8 @@ for(const m of muts){
 const t=m.target;
 if(isSbIgn(t))continue;
 if(m.type==='attributes'){
-if(m.attributeName==='class'&&!ok(()=>t.matches?.(`${ROW_SB},${ROW_PP},${PROJ_HDR},${TOGGLE_SEL},.ag-prism-sb-row,button,a`)))continue;
+const isSpCls=m.attributeName==='class'&&(hasC(t,'animate-spin')||ok(()=>t.matches?.(`${NAT_SP},.${PP}spinner,.ag-prism-sb-spin,[${REP_SP}="1"],svg`)));
+if(m.attributeName==='class'&&!isSpCls&&!ok(()=>t.matches?.(`${ROW_SB},${ROW_PP},${PROJ_HDR},${TOGGLE_SEL},.ag-prism-sb-row,button,a`)))continue;
 const isSelA=m.attributeName===DSEL||m.attributeName===DACT,isGrp=!!cl(t,`${PROJ_HDR},.${PP}proj-btn,.${PP}sec-toggle,${TOGGLE_SEL}`);
 if(!isSelA&&!isGrp)dirtyL=true;
 if(isSelA||isGrp||!lRow||dead(lRow)||t===lRow||t===list||(m.attributeName==='class'&&t.contains?.(lRow)))dirtyP=true;
@@ -566,7 +567,7 @@ if(root!==doc&&isFn(root.addEventListener))addL(root,'keydown',onKd,true);
 addL(doc,'keydown',onKd,true);addL(root,'blur',hideTip,false);
 addL(root,'resize',()=>{hideTip();const kp=shK();if(kp!==keepA)setKeep(kp);pDirty=true;sSy(24);},false);
 }
-if(!hObs&&de())hObs=mkObs(de(),{attributes:true,attributeFilter:[CS_COL,CS_RES,BR_HOME,CS_BLUR,BR_MOT,CS_MOT,CS_IGRM]},muts=>{
+if(!hObs&&de())hObs=mkObs(de(),{attributes:true,attributeFilter:[CS_COL,CS_RES,BR_HOME,CS_BLUR,BR_MOT,CS_MOT,CS_PM,CS_IGRM]},muts=>{
 let lay=false,mot=false;for(const m of muts||[]){const a=m?.attributeName;if(!a||a===CS_COL||a===CS_RES||a===BR_HOME)lay=true;else mot=true;}
 const rrm=()=>eng?.refreshReducedMotion?.();
 if(mot)ok(rrm);

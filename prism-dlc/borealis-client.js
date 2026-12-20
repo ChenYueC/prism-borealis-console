@@ -12,7 +12,7 @@ const HM_HOST_SEL=`${SB_TOP},[data-main-content-header="true"],[data-testid="tit
 const VT_FRZ_SEL=`${SB_TOP},[data-testid="conversation-list-sidebar"],[data-testid="pane-titlebar-toolbar"]`;
 const Z_HOME=1,Z_SB=2,Z_CV=4,Z_CP=8,Z_OV=16,Z_ST=32,Z_PL=64,Z_ALL=127;
 let status='idle',destroyed=false,config=null,preset='terracotta',polarity='dark';
-let mT='ultra',motionOff=false,suspended=false,supUntil=0,animUntil=0,polLock=null,pPr=null,pTm=0;
+let mT='ultra',motionOff=false,suspended=false,docSusp=false,supUntil=0,animUntil=0,polLock=null,pPr=null,pTm=0;
 let rTimer=0,rTimerAt=0,pMask=0,pFull=false,fPend=false,fRaf=0,fFace=null,fLoad=false,fDone=false,hadB=false,missBind=0,wdTimer=0,tfTimer=0,tfHook=false;
 let lastCss='';
 const obs=new Set(),lsns=[],fScopes=new Set(),pScopes=new Set(),rt={fullScans:0,zonedScans:0,fastFlushes:0};
@@ -38,7 +38,7 @@ if(ab==='light'||ab==='dark')return ab;
 try{if(isF(root.getComputedStyle)&&h){const cs=String(root.getComputedStyle(h)?.colorScheme||'').toLowerCase();if(cs.includes('light')&&!cs.includes('dark'))return'light';if(cs.includes('dark')&&!cs.includes('light'))return'dark';}}catch{}
 return cfg?.themeOverride==='light'||cfg?.themeOverride==='dark'?cfg.themeOverride:'dark';
 }
-const iMAO=(doc)=>{const h=de(doc);if(!h)return false;const bm=ga(h,AT_MOT),cm=ga(h,AT_CM),pm=ga(h,AT_PM);return bm==='off'||bm==='reduced'||cm==='off'||pm==='performance';};
+const iMAO=(doc)=>{const h=de(doc);if(!h)return false;const bm=ga(h,AT_MOT),cm=ga(h,AT_CM),pm=ga(h,AT_PM);return bm==='off'||bm==='reduced'||cm==='off'||pm==='performance'||pm==='eco';};
 const nmT=(v)=>(v==='full'?'ultra':v==='reduced'?'subtle':v);
 const normMotion=(raw,perf,doc)=>{
 if(perf===true||perf==='performance')return'off';
@@ -53,8 +53,10 @@ return MOTIONS.has(bm)?bm:'ultra';
 };
 const eME=(doc,tier)=>emitEv(doc,'ag-br:motion-change',{motionLevel:tier,effectiveMotion:tier,off:tier==='off'});
 const isRed=()=>suspended||motionOff;
+const isDocRed=()=>docSusp||motionOff;
 const isHardRed=(doc)=>motionOff||iMAO(doc);
-const isSusp=(doc)=>motionOff||iMAO(doc)||Boolean(doc?.hidden)||ga(de(doc),AT_BL)==='1';
+const isDocSusp=(doc)=>motionOff||iMAO(doc)||Boolean(doc?.hidden);
+const isSusp=(doc)=>isDocSusp(doc)||ga(de(doc),AT_BL)==='1';
 const isHV=(h)=>root.__agPrismBorealisModules?.homeTheater?.isHomeVis?.(h)??Boolean(h&&!h.hidden&&ga(h,'aria-hidden')!=='true'&&h.style?.display!=='none');
 const sRC=(d,hh,sh)=>{
 if(!d)return;
@@ -75,13 +77,16 @@ const effRun=(doc)=>(dbgRun!==null?dbgRun:isLiveRun(doc));
 const sLR=(doc,force)=>{if(destroyed||!doc)return false;const r=effRun(doc);if(force||r!==lastRun){lastRun=r;try{ambientStage?.setRunning?.(r);}catch{}}return r;};
 const sLv=(doc)=>{if(destroyed||!doc)return;const r=effRun(doc);lastRun=r;const c={...(config||{}),preset,polarity,motionLevel:mT,reduced:isHardRed(doc),running:r};try{ambientStage?.sync?.(c);}catch{}try{ambientStage?.setRunning?.(r);}catch{}try{celebrateFx?.sync?.(c);}catch{}};
 function setPause(doc){
-const nx=isSusp(doc);
-if(nx===suspended)return;
-suspended=nx;
+const nx=isSusp(doc),dnx=isDocSusp(doc),cf=nx!==suspended,cd=dnx!==docSusp;
+if(!cf&&!cd)return;
+suspended=nx;docSusp=dnx;
+if(cf){
 if(nx)actionOrb?.pause?.();else actionOrb?.resume?.();
 homeStage?.setReducedMotion?.(nx);ceramicAudio?.sync?.();
-for(const c of[homeStage,prismCompat,iconKit,iconsStatus,accountHero,conversationFx])c?.setSuspended?.(nx);
+for(const c of[homeStage,prismCompat,iconKit,accountHero,conversationFx])c?.setSuspended?.(nx);
 sLv(doc);
+}
+if(cd)for(const c of[iconsStatus,sessionMasthead])c?.setSuspended?.(dnx);
 }
 const setVfCss=(doc,on)=>{try{let e=doc?.getElementById?.('ag-br-vt-freeze-style');if(!e&&on&&isF(doc?.createElement)){e=doc.createElement('style');e.id='ag-br-vt-freeze-style';e.textContent='button,a,svg,span{transition:none!important}';(doc.head||de(doc))?.appendChild?.(e);}if(e)e.disabled=!on;}catch{}};
 const setVtFrz=(doc,on)=>{try{const h=de(doc);if(h){if(on)sa(h,AT_VF,'1');else ra(h,AT_VF);}for(const el of qa(doc,VT_FRZ_SEL)){if(on)sa(el,AT_VF,'1');else ra(el,AT_VF);}setVfCss(doc,on);}catch{}};
@@ -127,7 +132,7 @@ Promise.resolve(vt?.finished).then(cleanup,cleanup);
 }catch{runApply();cleanup();}
 }
 const OV_OPT={glyphsOnly:true},ROUTE_HEADER={headerOnly:true},syncSw=()=>root.__agPrismBorealisModules?.syncTopbarSwarmPill?.();
-const syncMh=(o)=>{if(sessionMasthead?.sync?.(polarity,suspended,o)?.swarmChanged)syncSw();};
+const syncMh=(o)=>{if(sessionMasthead?.sync?.(polarity,docSusp,o)?.swarmChanged)syncSw();};
 const sHS=(tp,pr)=>{if(!homeStage)return;if(homeStage.syncStudio)return homeStage.syncStudio(tp,pr);if(tp==='dark'){homeStage.setPreset?.(pr);homeStage.setPolarity?.(tp);}else{homeStage.setPolarity?.(tp);homeStage.setPreset?.(pr);}};
 function scan(doc,mask=Z_ALL,sc=null){
 if(destroyed||!doc)return;
@@ -149,7 +154,7 @@ if(mask===Z_ALL||!sc){if(mask&Z_SB)busRouter?.tagHotHost?.(mask===Z_ALL?doc:(qsO
 else if(Array.isArray(sc)){const st=new Set(sc);for(const s of st){if(!s||s.isConnected===false)continue;let p=s.parentElement;while(p&&!st.has(p))p=p.parentElement;if(!p){if(mask&Z_SB)busRouter?.tagHotHost?.(s);iconKit?.sync?.(polarity,s);}}}
 else{const t0=sc.isConnected!==false?sc:null;if(mask&Z_SB)busRouter?.tagHotHost?.(t0||qsOf(doc,S_CList)||doc);iconKit?.sync?.(polarity,t0);}
 }
-if(mask&(Z_PL|Z_SB|Z_OV))iconsStatus?.sync?.(polarity,suspended,mask===Z_OV);
+if(mask&(Z_PL|Z_SB|Z_OV))iconsStatus?.sync?.(polarity,docSusp,mask===Z_OV);
 if(mask&(Z_PL|Z_ST))accountHero?.sync?.(polarity,suspended);
 if((mask&(Z_PL|Z_CP|Z_HOME))||((mask&Z_CV)&&actionOrb?.hasActive?.()))actionOrb?.syncDom?.();
 if(mask&(Z_PL|Z_CP))composerAttachments?.sync?.();
@@ -179,7 +184,7 @@ else if(!clOf(sc,S_MENU)&&clOf(sc,S_SB))m|=Z_SB;
 if(m&Z_CP){prismCompat?.sync?.(polarity,suspended);actionOrb?.syncDom?.();}
 if(m&Z_OV)syncMh(OV_OPT);
 if(m&(Z_OV|Z_CP))sLR(doc);
-if(m&Z_SB){let allCl=true;for(const sc of scs){if(sc?.isConnected!==false&&!clOf(sc,S_CList)){allCl=false;break;}}iconsStatus?.sync?.(polarity,suspended,false,allCl);}
+if(m&Z_SB){let allCl=true;for(const sc of scs){if(sc?.isConnected!==false&&!clOf(sc,S_CList)){allCl=false;break;}}iconsStatus?.sync?.(polarity,docSusp,false,allCl);}
 }
 function sFa(doc,sc){
 if(destroyed||!sc)return;
@@ -242,7 +247,7 @@ fLoad=true;
 Promise.resolve(br.loadAssetObjectUrl('google-sans-flex-latin-full-normal.woff2','borealis')).then((u)=>(!u||destroyed?null:new FC('Google Sans Flex',`url("${u}")`,{weight:'100 1000',style:'normal',display:'swap'}).load().then((ld)=>{if(!destroyed){fs.add(ld);fFace=ld;fDone=true;}}))).catch(()=>{}).finally(()=>{fLoad=false;});
 }
 function sPD(doc,np,tp,sp){preset=np;polarity=tp;if(isO(config))config={...config,borealisHomePreset:np,...(sp?{themeOverride:tp}:{})};const h=de(doc);sa(h,AT_PRE,np);if(sp)sa(h,AT_POL,tp);sHS(tp,np);quickSettings?.sync?.(tp);modelPicker?.refreshPolarity?.(tp);}
-function sPH(doc,tp){if(destroyed)return;for(const c of[prismCompat,iconsStatus,accountHero,conversationFx,sessionMasthead])c?.sync?.(tp,suspended);iconKit?.sync?.(tp);actionOrb?.syncDom?.();sLv(doc);}
+function sPH(doc,tp){if(destroyed)return;for(const c of[prismCompat,accountHero,conversationFx])c?.sync?.(tp,suspended);for(const c of[iconsStatus,sessionMasthead])c?.sync?.(tp,docSusp);iconKit?.sync?.(tp);actionOrb?.syncDom?.();sLv(doc);}
 function cPV(doc,np,tp,sp,df){if(destroyed)return;sPD(doc,np,tp,sp);if(df){pVtS=()=>sPH(doc,polarity);ct(vtSynT);if(isF(root.setTimeout))vtSynT=sT(()=>{vtSynT=0;if(!destroyed&&pVtS){const fn=pVtS;pVtS=null;fn();}},1200);return;}pVtS=null;ct(vtSynT);vtSynT=0;sPH(doc,tp);}
 function aPr(doc,np,m=null){if(destroyed||!PRESETS.has(np))return false;savePr(np);const sp=m?.syncPolarity===true,tp=sp?(P_POL[np]||polarity):polarity;ct(pTm);pTm=0;pPr=null;if(sp){polLock={pol:tp,preset:np,until:now()+1400};supUntil=now()+700;patchSet({borealisHomePreset:np,themeOverride:tp});if(isF(root.__agPrismToggleTheme)){if(isF(doc?.startViewTransition)){pPr={np,tp};if(isF(root.setTimeout))pTm=sT(()=>{pTm=0;if(!destroyed&&pPr){const q=pPr;pPr=null;cPV(doc,q.np,q.tp,true);}},60);try{root.__agPrismToggleTheme(tp,m?.originX,m?.originY);}catch{}return true;}cPV(doc,np,tp,true);try{root.__agPrismToggleTheme(tp,m?.originX,m?.originY);}catch{}return true;}}cPV(doc,np,tp,sp);if(!sp)patchSet({borealisHomePreset:np});return true;}
 const uTF = (cfg) => { const v = String(cfg?.terminalFont || 'default').trim().toLowerCase(); return !v || v === 'default'; };
@@ -260,7 +265,7 @@ if(!m||!doc?.body)return;
 const isS=isRed,gp=()=>polarity,mkC=(c,fn,...a)=>c||(isF(fn)?fn(...a):null);
 prismCompat=mkC(prismCompat,m.createPrismCompatController,doc);
 iconKit=mkC(iconKit,m.createIconKitController,doc);
-iconsStatus=mkC(iconsStatus,m.createIconsStatusController,doc,{isSuspended:isS});
+iconsStatus=mkC(iconsStatus,m.createIconsStatusController,doc,{isSuspended:isDocRed});
 accountHero=mkC(accountHero,m.createAccountHeroController,doc,{getPolarity:gp,isSuspended:isS});
 workspaceFx=mkC(workspaceFx,m.createWorkspaceFxController,{isSuspended:isS,onHomeReturn:()=>homeStage?.playReturnBloom?.()});
 composerAttachments=mkC(composerAttachments,m.createComposerAttachmentsController,doc,{isSuspended:isS});
@@ -269,7 +274,7 @@ actionOrb=mkC(actionOrb,m.createActionOrbController,{isReducedMotion:()=>motionO
 modelPicker=mkC(modelPicker,m.createModelPickerController);
 homeStage=mkC(homeStage,m.homeStage?.createHomeStageController,doc,{onPresetSelected:(np,mt)=>aPr(doc,np,mt)});
 quickSettings=mkC(quickSettings,m.createQuickSettingsController,doc,{persistSettingBatch:patchSet,toggleTheme:(p,x,y)=>{supUntil=Date.now()+360;if(isF(root.__agPrismToggleTheme))try{root.__agPrismToggleTheme(p,x,y);}catch{}},getPolarity:gp});
-sessionMasthead=mkC(sessionMasthead,m.createSessionMastheadController,doc,{isSuspended:isS,getPolarity:gp,onSwarmCountChange:syncSw});
+sessionMasthead=mkC(sessionMasthead,m.createSessionMastheadController,doc,{isSuspended:isDocRed,getPolarity:gp,onSwarmCountChange:syncSw});
 ceramicAudio=mkC(ceramicAudio,m.createCeramicAudioController,{isSuspended:()=>suspended,isReducedMotion:()=>motionOff||iMAO(doc)});
 const lctx={doc,root,mods:m,getMotionLevel:()=>mT,getPreset:()=>preset,getPolarity:gp,isReduced:()=>isHardRed(doc)};
 ambientStage=mkC(ambientStage,m.ambientStage?.create,lctx);
@@ -401,7 +406,7 @@ sSc(doc,mk,scNull?null:(scs.size===1?[...scs][0]:(scs.size?[...scs]:null)));
 });
 try{
 o.observe(de(doc),{attributes:true,attributeFilter:[AT_TH,AT_OV,AT_BL,AT_MOT,AT_CM,AT_PM,'data-agy-theme','data-has-browser-hole','class']});
-o.observe(doc.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-agy-theme','data-has-browser-hole','data-has-drawer-browser-hole','disabled','data-selected','data-ag-cs-row-running','data-ag-sub-running','data-ag-br-thinking-live','data-streaming','data-state','data-status','aria-expanded','hidden','aria-hidden','data-cascade-id']});
+o.observe(doc.body,{childList:true,subtree:true,attributes:true,attributeFilter:['data-agy-theme','data-has-browser-hole','data-has-drawer-browser-hole','disabled','data-selected','data-ag-cs-row-running','data-ag-sub-running','data-ag-br-thinking-live','data-streaming','data-state','data-status','aria-busy','data-running','aria-expanded','hidden','aria-hidden','data-cascade-id']});
 obs.add(o);
 }catch{}
 }
@@ -436,7 +441,7 @@ if(polLock&&now()<polLock.until&&polLock.preset&&cfg.themeOverride&&cfg.themeOve
 if(!h)return{ok:false,status:'no-document'};
 let st=doc.getElementById?.(CSS_ID);
 const prevTier=mT,firstMount=status==='idle',tier=normMotion(cfg.motionLevel,cfg.performanceMode,doc);
-if(!firstMount&&cfg.cssText&&(cfg.cssText===lastCss||cfg.cssText===st?.textContent)&&pr===preset&&initPol===polarity&&tier===mT&&suspended===isSusp(doc)&&ga(h,'data-ag-theme-id')==='borealis'&&ga(h,AT_POL)===polarity&&ga(h,AT_PRE)===pr&&ga(h,AT_MOT)===tier&&['themeOverride','language','performanceMode','terminalFont'].every(k=>cfg[k]===config[k]))return{ok:true,status,preset,polarity,motionLevel:tier};
+if(!firstMount&&cfg.cssText&&(cfg.cssText===lastCss||cfg.cssText===st?.textContent)&&pr===preset&&initPol===polarity&&tier===mT&&suspended===isSusp(doc)&&docSusp===isDocSusp(doc)&&ga(h,'data-ag-theme-id')==='borealis'&&ga(h,AT_POL)===polarity&&ga(h,AT_PRE)===pr&&ga(h,AT_MOT)===tier&&['themeOverride','language','performanceMode','terminalFont'].every(k=>cfg[k]===config[k]))return{ok:true,status,preset,polarity,motionLevel:tier};
 if(firstMount||pr!==preset)savePr(pr);
 preset=pr;mT=tier;motionOff=tier==='off';
 config={...cfg,borealisHomePreset:pr,motionLevel:tier};
@@ -455,7 +460,7 @@ return{ok:true,status,preset:pr,polarity,motionLevel:mT};
 }
 const gd=(x)=>x?.getDebugState?.()||null;
 const getDebugState=()=>({
-destroyed,status,preset,polarity,motionLevel:mT,suspended,pendingFrames:Number(fPend),activeObservers:obs.size,activeListeners:lsns.length,
+destroyed,status,preset,polarity,motionLevel:mT,suspended,docSuspended:docSusp,pendingFrames:Number(fPend),activeObservers:obs.size,activeListeners:lsns.length,
 routeTelemetry:{...rt},assets:root.__agPrismBorealisAssetBridge?.getStats?.()||{cached:0,pending:0},
 actionOrb:actionOrb?.getStateSummary?.()||null,modelPicker:gd(modelPicker),home:gd(homeStage),prismCompat:gd(prismCompat),iconKit:gd(iconKit),iconsStatus:gd(iconsStatus),
 accountHero:gd(accountHero),quickSettings:gd(quickSettings),sessionMasthead:gd(sessionMasthead),composerAttachments:gd(composerAttachments),workspaceFx:gd(workspaceFx),
