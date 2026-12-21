@@ -41,7 +41,7 @@ try{if(isF(root.getComputedStyle)&&h){const cs=String(root.getComputedStyle(h)?.
 return cfg?.themeOverride==='light'||cfg?.themeOverride==='dark'?cfg.themeOverride:'dark';
 }
 const lc=(v)=>String(v??'').trim().toLowerCase();
-const iMAO=(doc)=>{const h=de(doc);if(!h)return false;const bm=ga(h,AT_MOT),cm=ga(h,AT_CM),pm=ga(h,AT_PM);return bm==='off'||bm==='reduced'||cm==='off'||pm==='performance'||pm==='eco';};
+const iMAO=(doc)=>{const h=de(doc);if(!h)return false;const bm=ga(h,AT_MOT),cm=ga(h,AT_CM),pm=ga(h,AT_PM);return bm==='off'||bm==='reduced'||cm==='off'||pm==='performance';};
 const nmT=(v)=>(v==='full'?'ultra':v==='reduced'?'subtle':v);
 const normMotion=(raw,perf,doc)=>{
 if(perf===true||perf==='performance')return'off';
@@ -112,7 +112,7 @@ if(applied)return;applied=true;const sv=doc&&isF(doc.startViewTransition)?doc.st
 if(sv)try{doc.startViewTransition=(cb)=>{let p;try{p=Promise.resolve(isF(cb)?cb():undefined);}catch(e){p=Promise.reject(e).catch(()=>{});}return{updateCallbackDone:p,finished:p,skipTransition(){}};};}catch{}
 try{return isF(applyFn)?applyFn():undefined;}catch{}finally{if(sv)try{doc.startViewTransition=sv;}catch{}}
 };
-if(destroyed||!h||vtInFlight||isSusp(doc)||!isF(doc.startViewTransition))return runApply();
+if(destroyed||!h||vtInFlight||isDocSusp(doc)||!isF(doc.startViewTransition))return runApply();
 const vw=Math.max(1,Number(root.innerWidth)||1280),vh=Math.max(1,Number(root.innerHeight)||800);let x=vw*0.5,y=vh*0.5;
 try{
 if(origin&&typeof origin.clientX==='number'&&typeof origin.clientY==='number'&&(origin.clientX||origin.clientY)){x=origin.clientX;y=origin.clientY;}

@@ -17,7 +17,7 @@ let appPr='',appPol='',skinId=ht.readSavedSkin?.()||'classic',whipRgb=[0.32,0.59
 let susp=false,eSu=false,vSu=false,vtS=false,vtT=0,parkTmr=0,parkEco=false,pShk=false,red=false,eRd=false,pHid=!!doc?.hidden,dead=false;
 let cFoc=false,compF=false,navOut=false,cRdy=false,wasAct=false,lOrb=null,lConv=false,lSC=0;
 let lastDraftAt=0,lHA=0,cached=false,rCalm=0,rPend=0,rCol='',oRdy=false,oHeal=false;
-let gen=0,homeW=0,uReqAt=0,sAt=0,uSig='',sId=0,sSw=0,ro=null,tx=-999,ty=-999;
+let gen=0,homeW=0,uReqAt=0,sAt=0,uSig='',sId=0,sSw=0,bgT=0,ro=null,tx=-999,ty=-999;
 let layRaf=0,lPr=false,lSn=false,wR1=0,wR2=0,wR3=0;
 const vReq={pile:false,normal:false};
 let pBtns=[],sBtns=[],lsns=[],vtL=[];
@@ -115,7 +115,7 @@ for(const pid of P_IDS){
 const sp=P_SP[pid];if(!sp)continue;
 const btn=mkB('ag-br-swatch-btn',{'data-preset':pid,'aria-label':`Studio preset ${sp.label}`,title:sp.label});
 btn.style.background=sp.swatch;bM(btn,4);
-onClk(btn,(ev)=>{pTy(P_PITCH[pid]||1);const r=rect(btn),m=r&&mid(r),ap=()=>{setPreset(pid);if(!elv)setSub(`已切换至「${sp.label}」画室`);onPS?.(pid,{originX:m?mr(m.x):void 0,originY:m?mr(m.y):void 0,syncPolarity:false});};if(isFn(root.__agBrAnchorReveal))root.__agBrAnchorReveal(ev||btn,ap);else ap();});
+onClk(btn,()=>{pTy(P_PITCH[pid]||1);const r=rect(btn),m=r&&mid(r);setPreset(pid);if(!elv)setSub(`已切换至「${sp.label}」画室`);if(m&&!isOff())ef?.triggerRadialPulse?.(m.x,m.y,.86);onPS?.(pid,{originX:m?mr(m.x):void 0,originY:m?mr(m.y):void 0,syncPolarity:false});});
 pBtns.push(btn);pGrp.appendChild(btn);
 }
 const sGrp=mk('div','ag-br-home-dock-group'),oE=root.__agPrismBorealisOrbEngine,sk=oE?.SKINS||{},swM=ht.SKIN_SW||{};
@@ -131,7 +131,7 @@ ui.br=bar;rSt();return bar;
 }
 const stopWake=()=>{cAF?.(wR1);cAF?.(wR2);cAF?.(wR3);wR1=wR2=wR3=0;};
 function dH(){
-gen+=1;cFoc=compF=navOut=false;ra(htmlEl(),ACT_A);clrSet(tmrs);sId=sSw=rPend=0;
+gen+=1;cFoc=compF=navOut=false;ra(htmlEl(),ACT_A);clrSet(tmrs);sId=sSw=bgT=rPend=0;
 cAF?.(layRaf);layRaf=0;lPr=lSn=false;stopWake();
 for(const[t,ev,fn,o]of lsns){try{t?.removeEventListener?.(ev,fn,o);}catch{}}lsns=[];
 try{ro?.disconnect?.();}catch{}ro=null;
@@ -327,12 +327,14 @@ postLay(h0,g0,1);
 const shakeStudio=()=>{if(dead||red||susp||!isLive())return;ep?.gentleLiftAll?.(1.45);ep?.triggerShowcaseSpin?.();const o=gOC();ef?.triggerRadialPulse?.(o.cx,o.cy,.72);};
 function applyStudio(inst,chg){
 const s=cS();if(!s)return;
-appPr=effPreset();appPol=st.polarity;sAt0(s);const snap=!!(inst||susp||red);
-eo?.setBgHex?.(s.baseBg,snap,!snap);eo?.setRimTint?.(s.rimTint,s.rimStrength,snap);sWh();
-(ep?.setStudioEnv||ep?.setEnv)?.call(ep,s.propsEnv,snap);
-if(snap){if(chg&&vtS&&!red)pShk=true;ef?.setPalette?.(s.fluid,true);sL(false,susp);}
+appPr=effPreset();appPol=st.polarity;sAt0(s);
+const snap=!!(inst||(susp&&!vtS)||red),vtSnap=!!(!snap&&vtS),hard=snap||vtSnap;
+if(ui.hh?.style){if(chg&&!hard){ui.hh.style.transition='background-color .42s ease,color .32s ease';clrT(bgT);bgT=after(()=>{bgT=0;if(ui.hh?.style)ui.hh.style.transition='';},460);}else if(bgT){clrT(bgT);bgT=0;ui.hh.style.transition='';}}
+eo?.setBgHex?.(s.baseBg,hard,!hard);eo?.setRimTint?.(s.rimTint,s.rimStrength,hard);sWh();
+(ep?.setStudioEnv||ep?.setEnv)?.call(ep,s.propsEnv,hard);
+if(hard){if(chg&&vtS&&!red)pShk=true;ef?.setPalette?.(s.fluid,true);if(vtSnap)snapFrames();sL(false,susp);}
 else{if(chg)shakeStudio();ef?.transitionToStudio?.(s.fluid,false,sI);}
-epi?.snapRest?.();if(!snap)epi?.triggerSweep?.(.72,.85);sDk(inst);
+epi?.snapRest?.();if(!hard)epi?.triggerSweep?.(.72,.85);sDk(inst);
 }
 const syncStudioSkin=(s,persist,snap)=>{if(!s?.defaultSkin)return;skinId=s.defaultSkin;if(persist)ht.writeSavedSkin?.(skinId);setSk(skinId,snap||isOff(),persist,0);};
 function syncStudio(p,nid){

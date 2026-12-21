@@ -397,8 +397,10 @@ function toggleTheme(nextPol, x, y) {
       ok(() => doc?.dispatchEvent?.(ev));
     }
   };
-  const anchor = Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
-  if (anchor && isFn(root.__agBrAnchorReveal)) ok(() => root.__agBrAnchorReveal(anchor, commit));
+  const anchor = Number.isFinite(x) && Number.isFinite(y)
+    ? { x, y }
+    : { x: Math.round((Number(root.innerWidth) || 1280) * 0.5), y: Math.round((Number(root.innerHeight) || 800) * 0.5) };
+  if (isFn(root.__agBrAnchorReveal)) ok(() => root.__agBrAnchorReveal(anchor, commit));
   else commit();
 }
 
