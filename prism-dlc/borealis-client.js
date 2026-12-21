@@ -137,7 +137,7 @@ Promise.resolve(runApply()).then(()=>{if(snap()!==before)finish();else if(isF(ro
 Promise.resolve(vt?.finished).then(cleanup,cleanup);
 }catch{runApply();cleanup();}
 }
-const OV_OPT={glyphsOnly:true},ROUTE_HEADER={headerOnly:true},syncSw=()=>root.__agPrismBorealisModules?.syncTopbarSwarmPill?.();
+const OV_OPT={glyphsOnly:true},STR_OPT={glyphsOnly:true,turnLayout:true},ROUTE_HEADER={headerOnly:true},syncSw=()=>root.__agPrismBorealisModules?.syncTopbarSwarmPill?.();
 const syncMh=(o)=>{if(sMh?.sync?.(polarity,docSusp,o)?.swarmChanged)syncSw();};
 const sHS=(tp,pr)=>{if(!homeStage)return;if(homeStage.syncStudio)return homeStage.syncStudio(tp,pr);if(tp==='dark'){homeStage.setPreset?.(pr);homeStage.setPolarity?.(tp);}else{homeStage.setPolarity?.(tp);homeStage.setPreset?.(pr);}};
 function scan(doc,mask=Z_ALL,sc=null){
@@ -166,7 +166,7 @@ if((mask&(Z_PL|Z_CP|Z_HOME))||((mask&Z_CV)&&aOrb?.hasActive?.()))aOrb?.syncDom?.
 if(mask&(Z_PL|Z_CP))cAtt?.sync?.();
 if(mask&(Z_PL|Z_CV)){wFx?.sync?.();cFx?.sync?.(polarity,suspended);if(!liv)sLv(doc);}
 else if(mask&(Z_CP|Z_OV))sLR(doc);
-if(mask&(Z_PL|Z_OV|Z_CV))syncMh((!(mask&(Z_PL|Z_CV))||(!(mask&Z_PL)&&busRouter?.isStreamBurst?.()))?OV_OPT:undefined);
+if(mask&(Z_PL|Z_OV|Z_CV))syncMh(!(mask&(Z_PL|Z_CV))?OV_OPT:(!(mask&Z_PL)&&busRouter?.isStreamBurst?.())?STR_OPT:undefined);
 if(mask===Z_ALL)sTF(doc);
 }
 function fFa(doc){

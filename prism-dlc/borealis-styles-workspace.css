@@ -142,7 +142,7 @@ button:not(.ag-br-swarm-pill,[data-ag-br-keep-native="1"],[data-testid="app-upda
 }
 [data-testid="overview-panel"]{[data-testid^="overview-panel-row-"],[data-testid="subagent-node"],[data-testid="background-task-row"]{border-radius:10px!important;border:0!important;min-height:30px;padding:4px 9px!important;display:flex;align-items:center;transition:var(--t)}
 }
-[data-bh-vp] .gap-y-3>div.flex.items-start:not(:last-child){min-height:0!important}
+:is([data-bh-vp],[data-testid="conversation-view"]) :is(.gap-y-3,[data-testid="pending-user-messages"])>div.flex.items-start:not(:last-child),[data-br-no-minh="1"]{min-height:0!important}
 [data-testid="user-input-step"]{margin:12px 0 10px!important;&:first-child{margin-top:12px!important}
 &:hover,&:focus-within{[data-testid="user-message-actions"]{opacity:1!important}}
 }
