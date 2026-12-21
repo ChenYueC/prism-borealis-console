@@ -58,7 +58,8 @@ html[data-ag-theme-id="borealis"]:not(#_):not(#_):not(#_){
 [data-testid="conversation-navigator"]{z-index:10!important}
 [data-testid="conversation-view"] [data-testid="agent-input-box"]{position:relative;z-index:20}
 [data-testid="conversation-view"] .surface-composer{position:relative;z-index:25}
-.agy-scroll-bottom,.ag-br-scroll-rail,[data-testid="scrollbar-markers"]{z-index:30}
+.agy-scroll-bottom{z-index:20}
+.ag-br-scroll-rail,[data-testid="scrollbar-markers"]{z-index:30}
 
 [data-testid="conversation-navigator"] [data-testid="conversation-navigator-turn"]>span,
 [data-testid="conversation-navigator"] [data-testid="conversation-navigator-group"]>span{transform:translate3d(var(--ag-br-mag-tx,0px),0,0) scale(var(--ag-br-mag-scale,1));transform-origin:left center;transition:transform 200ms var(--ag-br-sp-fast,var(--b-sp)),background-color 140ms var(--b-eo),opacity 140ms var(--b-eo)}
