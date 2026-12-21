@@ -41,8 +41,7 @@ jobs:
           if (tagVer !== pkgVer || tagVer !== plugVer || tagVer !== dlcVer) {
             throw new Error(`Version mismatch: tag=${tagVer} package=${pkgVer} plugin=${plugVer} dlc=${dlcVer}`);
           }
-          const major = Number(tagVer.split('.')[0]);
-          const isPre = major < 1 || tagVer.includes('-');
+          const isPre = tagVer.includes('-');
           fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${tagVer}\nprerelease=${isPre}\n`);
           console.log({ rawTag, tagVer, pkgVer, plugVer, dlcVer, prerelease: isPre });
           EOF

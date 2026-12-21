@@ -266,3 +266,133 @@ test('auto-updater defers apply when autoUpdate=false and notifies Prism when yi
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('auto-updater falls back to /releases?per_page=10 when /releases/latest returns 404', async () => {
+  const tmp = makeTempDir('br-upd-pre-');
+  const kp = crypto.generateKeyPairSync('ed25519');
+  const pubRaw = kp.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('base64');
+  const v1 = makeSignedReleaseZip(kp, '0.1.0-beta.1');
+  const vBeta2 = makeSignedReleaseZip(kp, '0.2.0-beta.2');
+  const env = seedInstall(tmp, v1.manifest);
+  const seenUrls = [];
+  const srv = await startMockServer((req, res) => {
+    seenUrls.push(req.url);
+    if (req.url === '/releases/latest') {
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ message: 'Not Found' }));
+      return;
+    }
+    if (req.url === '/releases?per_page=10') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify([
+        {
+          tag_name: 'v9.9.9',
+          draft: true,
+          assets: [{ name: 'borealis-v9.9.9.zip', size: vBeta2.zipBuf.length, browser_download_url: `${srv.baseUrl}/dl/beta2.zip` }],
+        },
+        {
+          tag_name: 'v0.3.0-alpha.1',
+          draft: false,
+          prerelease: true,
+          assets: [{ name: 'unrelated.txt', size: 1, browser_download_url: `${srv.baseUrl}/dl/unrelated.txt` }],
+        },
+        {
+          tag_name: 'v0.2.0-beta.1',
+          draft: false,
+          prerelease: true,
+          assets: [{ name: 'borealis-v0.2.0-beta.1.zip', size: v1.zipBuf.length, browser_download_url: `${srv.baseUrl}/dl/beta1.zip` }],
+        },
+        {
+          tag_name: 'v0.2.0-beta.2',
+          draft: false,
+          prerelease: true,
+          assets: [{ name: 'borealis-v0.2.0-beta.2.zip', size: vBeta2.zipBuf.length, browser_download_url: `${srv.baseUrl}/dl/beta2.zip` }],
+        },
+      ]));
+      return;
+    }
+    if (req.url === '/dl/beta2.zip') {
+      res.writeHead(200, { 'Content-Type': 'application/zip' });
+      res.end(vBeta2.zipBuf);
+      return;
+    }
+    res.writeHead(404); res.end();
+  });
+
+  try {
+    writeStandaloneConfig({ autoUpdate: true, updateApiBase: srv.baseUrl }, env.configPath);
+    const updater = createAutoUpdater({
+      pluginDir: env.pluginDir,
+      dlcDir: env.dlcDir,
+      configPath: env.configPath,
+      statePath: env.statePath,
+      stagingDir: path.join(tmp, 'staging'),
+      pubkeys: [pubRaw],
+    });
+    const res = await updater.checkNow({ manual: false });
+    assert.equal(res.ok, true);
+    assert.equal(res.applied, true);
+    assert.equal(res.version, '0.2.0-beta.2');
+    assert.equal(seenUrls.includes('/releases/latest'), true);
+    assert.equal(seenUrls.includes('/releases?per_page=10'), true);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(env.dlcDir, 'dlc.manifest.json'), 'utf8')).version, '0.2.0-beta.2');
+    updater.stop();
+  } finally {
+    await srv.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('auto-updater rolls back dlcDir when outer swap fails', async () => {
+  const tmp = makeTempDir('br-upd-rb-');
+  const kp = crypto.generateKeyPairSync('ed25519');
+  const pubRaw = kp.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('base64');
+  const v1 = makeSignedReleaseZip(kp, '0.1.0');
+  const v2 = makeSignedReleaseZip(kp, '0.5.0');
+  const env = seedInstall(tmp, v1.manifest);
+  // Replace plugin.json with a non-empty directory to trigger a deterministic outer-swap error cross-platform
+  const plugPath = path.join(env.pluginDir, 'plugin.json');
+  fs.rmSync(plugPath, { force: true });
+  fs.mkdirSync(plugPath, { recursive: true });
+  fs.writeFileSync(path.join(plugPath, 'lock.txt'), 'locked');
+
+  const srv = await startMockServer((req, res) => {
+    if (req.url === '/releases/latest') {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({
+        tag_name: 'v0.5.0',
+        assets: [{ name: 'borealis-v0.5.0.zip', size: v2.zipBuf.length, browser_download_url: `${srv.baseUrl}/dl/v5.zip` }],
+      }));
+      return;
+    }
+    if (req.url === '/dl/v5.zip') {
+      res.writeHead(200, { 'Content-Type': 'application/zip' });
+      res.end(v2.zipBuf);
+      return;
+    }
+    res.writeHead(404); res.end();
+  });
+
+  try {
+    writeStandaloneConfig({ autoUpdate: true, updateApiBase: srv.baseUrl }, env.configPath);
+    const updater = createAutoUpdater({
+      pluginDir: env.pluginDir,
+      dlcDir: env.dlcDir,
+      configPath: env.configPath,
+      statePath: env.statePath,
+      stagingDir: path.join(tmp, 'staging'),
+      pubkeys: [pubRaw],
+    });
+    const res = await updater.checkNow({ manual: true });
+    assert.equal(res.ok, false);
+    assert.match(res.error, /outer_target_is_directory|EISDIR|EPERM/i);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(env.dlcDir, 'dlc.manifest.json'), 'utf8')).version, '0.1.0');
+    assert.equal(fs.readFileSync(path.join(env.dlcDir, 'borealis-client.js'), 'utf8'), 'window.__testVer="0.1.0";\n');
+    assert.equal(updater.getStatus().currentVersion, '0.1.0');
+    assert.equal(fs.readdirSync(env.pluginDir).some((n) => n.includes('.bak-') || n.includes('.stage-')), false);
+    updater.stop();
+  } finally {
+    await srv.close();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

@@ -51,7 +51,7 @@ function main() {
   ].filter(Boolean);
 
   console.log(JSON.stringify({ ok: true, version: nextVer, updated: results }, null, 2));
-  console.log(`[bump-version] Reminder: re-sign prism-dlc/dlc.manifest.json for v${nextVer} using build-dlc-pack.mjs --version ${nextVer}`);
+  console.log(`[bump-version] Reminder: re-sign prism-dlc/dlc.manifest.json for v${nextVer} via the external Ed25519 V2 signing pipeline before tagging.`);
 }
 
 main();

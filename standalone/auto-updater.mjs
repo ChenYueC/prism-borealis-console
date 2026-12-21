@@ -199,12 +199,42 @@ function extractOuterEntries(rawEntries, dlcMode) {
   return out;
 }
 
-function writeEntriesAtomicIntoDir(targetDir, entries, stagingParent) {
+function pickBestReleaseAsset(releases) {
+  if (!Array.isArray(releases)) return null;
+  let best = null;
+  for (const rel of releases) {
+    if (!rel || typeof rel !== 'object' || rel.draft === true) continue;
+    const asset = pickReleaseAsset(rel);
+    if (!asset || !parseSemver(asset.tag)) continue;
+    if (!best || compareSemver(asset.tag, best.tag) > 0) best = asset;
+  }
+  return best;
+}
+
+function restoreTxBackup(tx) {
+  if (!tx) return;
+  try {
+    if (tx.existed && tx.backup && fs.existsSync(tx.backup)) {
+      if (fs.existsSync(tx.target)) fs.rmSync(tx.target, { recursive: true, force: true });
+      fs.renameSync(tx.backup, tx.target);
+    } else if (!tx.existed && fs.existsSync(tx.target)) {
+      fs.rmSync(tx.target, { recursive: true, force: true });
+    }
+  } catch {}
+}
+
+function cleanupTxBackup(tx) {
+  if (!tx?.backup) return;
+  try { fs.rmSync(tx.backup, { recursive: true, force: true }); } catch {}
+}
+
+function writeEntriesAtomicIntoDir(targetDir, entries, stagingParent, { keepBackup = false } = {}) {
   const absTarget = path.resolve(targetDir);
   const absParent = path.resolve(stagingParent || path.dirname(absTarget));
   fs.mkdirSync(absParent, { recursive: true });
   const stage = path.join(absParent, `.${path.basename(absTarget)}.stage-${process.pid}-${crypto.randomBytes(4).toString('hex')}`);
   const backup = path.join(absParent, `.${path.basename(absTarget)}.bak-${process.pid}-${crypto.randomBytes(4).toString('hex')}`);
+  let existed = false;
   try {
     fs.mkdirSync(stage, { recursive: true });
     for (const e of entries) {
@@ -218,6 +248,7 @@ function writeEntriesAtomicIntoDir(targetDir, entries, stagingParent) {
       fs.writeFileSync(dest, e.data, { flag: 'wx', mode: mode || 0o644 });
     }
     if (fs.existsSync(absTarget)) {
+      existed = true;
       fs.renameSync(absTarget, backup);
       try {
         fs.renameSync(stage, absTarget);
@@ -225,10 +256,11 @@ function writeEntriesAtomicIntoDir(targetDir, entries, stagingParent) {
         if (!fs.existsSync(absTarget) && fs.existsSync(backup)) fs.renameSync(backup, absTarget);
         throw err;
       }
-      fs.rmSync(backup, { recursive: true, force: true });
-    } else {
-      fs.renameSync(stage, absTarget);
+      if (!keepBackup) fs.rmSync(backup, { recursive: true, force: true });
+      return { target: absTarget, backup: keepBackup ? backup : null, existed: true };
     }
+    fs.renameSync(stage, absTarget);
+    return { target: absTarget, backup: null, existed: false };
   } catch (err) {
     try { fs.rmSync(stage, { recursive: true, force: true }); } catch {}
     throw err;
@@ -236,7 +268,7 @@ function writeEntriesAtomicIntoDir(targetDir, entries, stagingParent) {
 }
 
 function applyOuterEntriesAtomically(pluginDir, outerEntries, stagingDir) {
-  if (!outerEntries.length) return;
+  if (!outerEntries.length) return [];
   const groups = new Map();
   for (const e of outerEntries) {
     const pref = OUTER_REPLACE_PREFIXES.find((p) => e.path.startsWith(`${p}/`));
@@ -247,27 +279,50 @@ function applyOuterEntriesAtomically(pluginDir, outerEntries, stagingDir) {
   const absPlugin = path.resolve(pluginDir);
   const absStageParent = path.resolve(stagingDir);
   fs.mkdirSync(absStageParent, { recursive: true });
+  const txs = [];
 
-  for (const [key, items] of groups.entries()) {
-    const destTarget = path.resolve(absPlugin, ...key.split('/'));
-    if (destTarget !== absPlugin && !destTarget.startsWith(`${absPlugin}${path.sep}`)) {
-      throw new Error('unsafe_outer_path');
+  try {
+    for (const [key, items] of groups.entries()) {
+      const destTarget = path.resolve(absPlugin, ...key.split('/'));
+      if (destTarget !== absPlugin && !destTarget.startsWith(`${absPlugin}${path.sep}`)) {
+        throw new Error('unsafe_outer_path');
+      }
+      if (items.length === 1 && items[0].path === key) {
+        const tmp = path.join(path.dirname(destTarget), `.${path.basename(destTarget)}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`);
+        const bak = path.join(absStageParent, `.${path.basename(destTarget)}.bak-${process.pid}-${crypto.randomBytes(4).toString('hex')}`);
+        fs.mkdirSync(path.dirname(destTarget), { recursive: true });
+        const mode = (Number(items[0].extAttr || 0) >>> 16) & 0o777;
+        let existed = false;
+        let movedBak = false;
+        try {
+          fs.writeFileSync(tmp, items[0].data, { flag: 'wx', mode: mode || 0o644 });
+          if (fs.existsSync(destTarget)) {
+            if (fs.statSync(destTarget).isDirectory()) throw new Error('outer_target_is_directory');
+            fs.copyFileSync(destTarget, bak);
+            existed = true;
+            movedBak = true;
+          }
+          fs.renameSync(tmp, destTarget);
+          txs.push({ target: destTarget, backup: movedBak ? bak : null, existed });
+        } catch (err) {
+          try { if (fs.existsSync(tmp)) fs.rmSync(tmp, { force: true }); } catch {}
+          if (movedBak) cleanupTxBackup({ backup: bak });
+          throw err;
+        }
+      } else {
+        fs.mkdirSync(path.dirname(destTarget), { recursive: true });
+        const stripped = items.map((x) => ({
+          path: x.path.slice(key.length + 1),
+          data: x.data,
+          extAttr: x.extAttr,
+        }));
+        txs.push(writeEntriesAtomicIntoDir(destTarget, stripped, absStageParent, { keepBackup: true }));
+      }
     }
-    if (items.length === 1 && items[0].path === key) {
-      const tmp = path.join(path.dirname(destTarget), `.${path.basename(destTarget)}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`);
-      fs.mkdirSync(path.dirname(destTarget), { recursive: true });
-      const mode = (Number(items[0].extAttr || 0) >>> 16) & 0o777;
-      fs.writeFileSync(tmp, items[0].data, { flag: 'wx', mode: mode || 0o644 });
-      fs.renameSync(tmp, destTarget);
-    } else {
-      fs.mkdirSync(path.dirname(destTarget), { recursive: true });
-      const stripped = items.map((x) => ({
-        path: x.path.slice(key.length + 1),
-        data: x.data,
-        extAttr: x.extAttr,
-      }));
-      writeEntriesAtomicIntoDir(destTarget, stripped, absStageParent);
-    }
+    return txs;
+  } catch (err) {
+    for (let i = txs.length - 1; i >= 0; i -= 1) restoreTxBackup(txs[i]);
+    throw err;
   }
 }
 
@@ -342,19 +397,19 @@ export function createAutoUpdater(opts = {}) {
   async function resolveReleaseUrl(cfg) {
     const repo = String(cfg.updateRepo || DEFAULT_REPO).trim();
     const base = String(cfg.updateApiBase || '').trim().replace(/\/+$/, '');
-    const apiUrl = base
-      ? `${base}/releases/latest`
-      : `https://api.github.com/repos/${repo}/releases/latest`;
-    const body = await fetchWithRedirects(
-      fetchImpl,
-      apiUrl,
-      base,
-      512 * 1024,
-      15_000,
-      { Accept: 'application/vnd.github+json' },
-    );
-    const json = JSON.parse(body.toString('utf8'));
-    const asset = pickReleaseAsset(json);
+    const apiRoot = base || `https://api.github.com/repos/${repo}`;
+    const hdrs = { Accept: 'application/vnd.github+json' };
+    if (!cfg.allowPrerelease) {
+      try {
+        const body = await fetchWithRedirects(fetchImpl, `${apiRoot}/releases/latest`, base, 512 * 1024, 15_000, hdrs);
+        const asset = pickReleaseAsset(JSON.parse(body.toString('utf8')));
+        if (asset) return { ok: true, asset, apiBase: base };
+      } catch (err) {
+        if (String(err?.message || err) !== 'http_404') throw err;
+      }
+    }
+    const listBody = await fetchWithRedirects(fetchImpl, `${apiRoot}/releases?per_page=10`, base, 512 * 1024, 15_000, hdrs);
+    const asset = pickBestReleaseAsset(JSON.parse(listBody.toString('utf8')));
     if (!asset) return { ok: false, error: 'no_matching_release_asset' };
     return { ok: true, asset, apiBase: base };
   }
@@ -402,13 +457,17 @@ export function createAutoUpdater(opts = {}) {
       state.applying = true;
       state.lastError = '';
       emitState();
+      let dlcTx = null;
+      let outerTxs = [];
       try {
         const dlcStageParent = path.dirname(dlcDir);
         const outerEntries = extractOuterEntries(bundle.rawEntries, bundle.dlcMode);
-        writeEntriesAtomicIntoDir(dlcDir, bundle.dlcEntries, dlcStageParent);
+        dlcTx = writeEntriesAtomicIntoDir(dlcDir, bundle.dlcEntries, dlcStageParent, { keepBackup: true });
         if (outerEntries.length > 0) {
-          applyOuterEntriesAtomically(pluginDir, outerEntries, stagingDir);
+          outerTxs = applyOuterEntriesAtomically(pluginDir, outerEntries, stagingDir);
         }
+        cleanupTxBackup(dlcTx);
+        for (const tx of outerTxs) cleanupTxBackup(tx);
         pendingBundle = null;
         state.currentVersion = bundle.version;
         state.latestVersion = bundle.version;
@@ -424,6 +483,8 @@ export function createAutoUpdater(opts = {}) {
         }
         return { ok: true, applied: true, version: bundle.version };
       } catch (err) {
+        for (let i = outerTxs.length - 1; i >= 0; i -= 1) restoreTxBackup(outerTxs[i]);
+        if (dlcTx) restoreTxBackup(dlcTx);
         state.lastError = String(err?.message || err);
         persistState();
         return { ok: false, error: state.lastError };
