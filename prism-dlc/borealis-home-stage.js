@@ -46,7 +46,7 @@ const setSk=(s,i,p,f)=>eo?.setSkin?.(s,{instant:!!i,persist:!!p,fx:!!f}),pTy=(p)
 const P_PITCH={terracotta:.88,lilac_mint:1,porcelain:1.12,deep_night:1.24},S_PITCH={classic:.92,aurora:1.04,mint_sky:1.16,amber_gold:1.28},PROP_PITCH={prism_star:1.22,brace_sculpture:.94,torus_pair:1.08,glass_keycap:1.3};
 function sWh(){const pol=cS()?.polarity||st.polarity;whipRgb=ht.resolveWhipTintRgb?ht.resolveWhipTintRgb(pol,skinId):(pol==='dark'?[1,1,1]:[0.32,0.59,1]);if(ui.wc?.style)ui.wc.style.filter='none';eo?.setWhipTintRgb?.(whipRgb);}
 const p1=(h)=>{if(!h||dead||doc?.hidden)return;try{if(h.isSuspended?.()){h.setSuspended?.(false);h.setSuspended?.(true);}else h.paintNow?.();}catch{}};
-const snapFrames=()=>{if(dead||doc?.hidden)return;const s=cS();if(s)ef?.setPalette?.(s.fluid,true);if(ef?.isSuspended?.())p1(ef);p1(eo);p1(ep);for(const c of[ui.bg,ui.sg,ui.oc,ui.wc,ui.pr])showCv(c);};
+const snapFrames=()=>{if(dead||doc?.hidden)return;const s=cS();if(s)ef?.setPalette?.(s.fluid,true);if(ef?.isSuspended?.())p1(ef);p1(eo);p1(ep);if(ef)for(const c of[ui.bg,ui.sg])showCv(c);if(eo&&oRdy)for(const c of[ui.oc,ui.wc])showCv(c);if(ep)showCv(ui.pr);};
 const sSP=(wR=false,sr=rect(ui.stage),ib=getIB(),br0=null,bar0=null)=>{
 if(!ui.sw||!sr)return;
 const br=br0||rect(ib),bar=bar0||(wR&&eis?rect(ui.br):null);let topY=Infinity;
