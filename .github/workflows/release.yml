@@ -54,7 +54,7 @@ jobs:
         env:
           REL_VER: ${{ steps.ver.outputs.version }}
         run: |
-          npm run pack -- --version "$REL_VER" --json > dist-pack-summary.json
+          node tools/pack-release.mjs --version "$REL_VER" --json > dist-pack-summary.json
           cat dist-pack-summary.json
           node --input-type=module << 'EOF'
           import crypto from 'node:crypto';

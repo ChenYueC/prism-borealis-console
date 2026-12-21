@@ -28,7 +28,7 @@ jobs:
       - name: Build and self-check single release package
         shell: bash
         run: |
-          npm run pack -- --json > pack-summary.json
+          node tools/pack-release.mjs --json > pack-summary.json
           cat pack-summary.json
           node --input-type=module << 'EOF'
           import fs from 'node:fs';
