@@ -6,10 +6,10 @@ const SVG_NS = 'http://www.w3.org/2000/svg', OW = 'data-ag-prism-theme-pack-owne
 const SKIP_TXT = 'kbd, .agy-row-shortcut-badge, .ag-br-status-slot, [data-ag-prism-theme-pack-owned="1"], [aria-hidden="true"], [class*="shortcut"], [class*="keycap"]';
 const CKEY = 'ag_br_masthead_clock_mode_v1', WKS = ['\u65e5', '\u4e00', '\u4e8c', '\u4e09', '\u56db', '\u4e94', '\u516d'], TAU = Math.PI * 2;
 const CHV_RE = /chevron|caret|arrow-down|arrow-right/i;
-const FB_SPIN = '[data-testid="status-loading-spinner"],.animate-spin';
+const SP_S='[data-testid="status-loading-spinner"]',FB_SPIN=`${SP_S},.animate-spin`;
 const BG_EXCL = '[data-testid="background-task-row"], [data-testid="running-items-tasks"]';
 const SH_SEL = '[data-ag-br-status-replaced="1"],[data-ag-br-swarm-hidden-native="1"],[data-ag-br-orig-icon-hidden="1"]';
-const HIDE_NAT = '.ag-br-status-slot, .ag-br-tool-icon, [data-testid="status-loading-spinner"], .animate-spin';
+const HIDE_NAT=`.ag-br-status-slot,.ag-br-tool-icon,${SP_S},.animate-spin`;
 const PN_SEL = '[data-tiling-pane],[data-pane-id]', PILL_SEL = '[data-testid="borealis-topbar-swarm-pill"]', CV_SEL = '[data-testid="conversation-view"]';
 const WS_SEL = '[data-testid="breadcrumb-workspace"],[data-testid="workspace-title"]';
 const DF_SEL = '[data-testid="changed-files-card"] button[data-diff-action="accept"],[data-testid="changed-files-card"] [data-testid="changed-file-row"]';
@@ -322,7 +322,7 @@ if(dead||doc?.hidden||vs.size===0)return;
 const nw=new Date(),ms=Math.max(200,(60-nw.getSeconds())*1000-nw.getMilliseconds()+40);
 cTmr=root.setTimeout?.(()=>{cTmr=0;if(!dead&&!doc?.hidden){updClk();armClk();}},ms)||0;
 }
-function readMeta(cv,multi){
+function readMeta(cv,multi,vp){
 const pn=cv.closest?.(PN_SEL)||null,sc=pn||cv,ss=pn||(!multi?doc:cv);
 const cs=Array.from(ss.querySelectorAll?.('nav[aria-label="Breadcrumb"] [data-testid="breadcrumb-segment"]')||[]);
 const cur=cs.find((c)=>ga(c,'aria-current')==='page')||(cs.length?cs[cs.length-1]:null);
@@ -354,24 +354,24 @@ hasRdx=Boolean(rdx&&rdx.hasStore);
 if(!multi&&rdx){const ra0=Number(rdx.activeCount)||(rdx.hasRunning?1:0);if(ra0>aSw)aSw=ra0;}
 }catch{}
 if(!hasRdx){try{const fb=root.__agPrismHostEnhancer?.getActiveFiberSubagents?.(doc)||root.__agPrismHostEnhancer?._activeFiberSubagents;if(fb&&typeof fb.activeCount==='number'&&fb.activeCount>aSw)aSw=fb.activeCount;}catch{}}
-return{title:rt?rt.slice(0,72):'\u5f53\u524d\u4f1a\u8bdd',repo:(cleanLbl(prev)||cleanLbl(ws)).slice(0,36),diff:dfCnt,aSw,empty:!cv.querySelector?.('[data-testid="user-input-step"], [data-testid="planner-response-text"], [data-testid="agent-response"]')};
+return{title:rt?rt.slice(0,72):'\u5f53\u524d\u4f1a\u8bdd',repo:(cleanLbl(prev)||cleanLbl(ws)).slice(0,36),diff:dfCnt,aSw,empty:!vp.querySelector?.(`[data-testid="user-input-step"],[data-testid="planner-response-text"],[data-testid="agent-response"],[data-testid="load-older-messages-button"],${PM_S},${SP_S},.gap-y-3>div.flex.items-start`)};
 }
-const NM_A='data-br-no-minh',MIN_H_RE=/(?:cqh|px|[sld]?vh)/i;
+const NM_A='data-br-no-minh',VP_S='[data-testid="autoscroll-viewport"]',PM_S='[data-testid="pending-user-messages"]',MIN_H_RE=/(?:cqh|px|[sld]?vh)/i;
 function syncTurnLayout(vp,spOnly){
-const list=vp.querySelector?.('.gap-y-3'),pS='[data-testid="pending-user-messages"]',qS=spOnly?pS:pS+','+CV_EXEMPT_SEL;
+const list=vp.querySelector?.('.gap-y-3'),qS=spOnly?PM_S:PM_S+','+CV_EXEMPT_SEL;
 const turns=[],pend=new Map(),exempt=new Set(),latest=new Set(),mkd=new Set(),aTg=new Set();
 const up=(el)=>{let t=el;while(t&&t!==list&&t.parentElement!==list)t=t.parentElement;return t&&t!==list?t:null;};
 if(list){
 for(const el of list.children||[])if(el?.tagName==='DIV'&&el.classList?.contains('flex')&&el.classList.contains('items-start'))turns.push(el);
 for(const el of list.querySelectorAll?.(qS)||[]){
 const t=up(el);if(!t)continue;
-if(el.matches?.(pS)&&!pend.has(t))pend.set(t,el);
+if(el.matches?.(PM_S)&&!pend.has(t))pend.set(t,el);
 if(!spOnly&&el.matches?.(CV_EXEMPT_SEL))exempt.add(t);
 }
 if(!spOnly){for(const el of list.querySelectorAll?.('[data-turn-content="latest"]')||[]){const t=up(el);if(t)latest.add(t);}}
 else if(turns.length){const lt=turns[turns.length-1];if(lt.querySelector?.('[data-turn-content="latest"]'))latest.add(lt);}
-for(const pm of list.querySelectorAll?.(pS)||[])if(pm.parentElement===list&&!pend.has(pm))pend.set(pm,pm);
-}else for(const pm of vp.querySelectorAll?.(pS)||[])pend.set(pm,pm);
+for(const pm of list.querySelectorAll?.(PM_S)||[])if(pm.parentElement===list&&!pend.has(pm))pend.set(pm,pm);
+}else for(const pm of vp.querySelectorAll?.(PM_S)||[])pend.set(pm,pm);
 const clr=(el,ca)=>{
 if(!el||el.nodeType!==1||ga(el,'data-testid')==='detached-window-spacer')return;
 const ha=ga(el,NM_A)==='1',hs=MIN_H_RE.test(el.style?.minHeight||'');
@@ -405,10 +405,11 @@ if(!cvs.length){if(cvHostVp||cvTracked.size)cvClearAll();clrClk();return;}
 if(cvHostVp&&(cvHostVp.isConnected===false||!cvs.some((c)=>c.contains?.(cvHostVp))))cvClearAll();
 const multi=cvs.length>1,pl=[];
 for(let i=0;i<cvs.length;i+=1){
-const cv=cvs[i],vp=cv.querySelector?.('[data-testid="autoscroll-viewport"]')||cv;
-if(vp&&!skipSp)syncTurnLayout(vp,false);
-const inn=(vp&&Array.from(vp.children||[]).find((c)=>c.tagName==='DIV'))||vp;
-if(inn)pl.push([cv,inn,readMeta(cv,multi)]);
+const cv=cvs[i],vp=cv.querySelector?.(VP_S);
+if(!skipSp)syncTurnLayout(vp||cv,!vp);
+if(!vp){unView(cv);continue;}
+const inn=Array.from(vp.children||[]).find((c)=>c.tagName==='DIV'&&ga(c,OW)!=='1'&&!c.classList?.contains?.('ag-br-ambient-host'))||vp;
+if(inn)pl.push([cv,inn,readMeta(cv,multi,vp)]);
 }
 for(let i=0;i<pl.length;i+=1){
 const[cv,inn,mt]=pl[i],mh=vs.get(cv)||mkView(cv);
@@ -418,7 +419,7 @@ sa(mh.dfB,'data-has-diff',mt.diff>0?'true':'false');
 const dl=mt.diff>0?`${mt.diff} \u5904\u5f85\u5ba1`:'\u5de5\u4f5c\u533a\u51c0\u7a7a';
 if(mh.dfT.textContent!==dl)mh.dfT.textContent=dl;
 setSw(mh,mt.aSw);
-if(mh.el.parentNode!==inn){if(inn.firstChild)inn.insertBefore(mh.el,inn.firstChild);else inn.appendChild(mh.el);}
+if(mh.el.parentNode!==inn||inn.firstChild!==mh.el){if(inn.firstChild)inn.insertBefore(mh.el,inn.firstChild);else inn.appendChild(mh.el);}
 sa(mh.sDk,'data-visible',mt.empty?'true':'false');
 if(mh.sDk.hidden!==!mt.empty)mh.sDk.hidden=!mt.empty;
 if(mt.empty){if(mh.sDk.parentNode!==inn)inn.appendChild(mh.sDk);}
@@ -441,7 +442,7 @@ if(typeof n.querySelector!=='function'||n.querySelector(`svg:not([${OW}="1"])`))
 }
 function collectGls(sg,cvs,glOnly){
 const dir=Array.from(doc.querySelectorAll?.('[data-testid="subagent-node"], [data-side-panel-body] [data-testid="subagent-row"], [data-testid="aux-pane-split"] [data-testid="subagent-row"]')||[]);
-const aSp=Array.from(doc.querySelectorAll?.('[data-side-panel-body] [data-testid="status-loading-spinner"], [data-testid="aux-pane-split"] [data-testid="status-loading-spinner"]')||[]);
+const aSp=Array.from(doc.querySelectorAll?.(`[data-side-panel-body] ${SP_S},[data-testid="aux-pane-split"] ${SP_S}`)||[]);
 const rawCand=[],seen=new Set();
 const skip=(n)=>{
 const tag=String(n?.tagName||'').toLowerCase();
@@ -477,7 +478,7 @@ const out=leafOnly(rawCand),cv0=cvs[0]||null;
 const hasFreshConvSub=cvs.some((cv)=>{
 if(!cv?.querySelector)return false;
 if(cv.querySelector(FRESH_SUB))return true;
-for(const el of cv.querySelectorAll?.('[aria-busy="true"],[data-running="true"],[data-testid="status-loading-spinner"]')||[]){
+for(const el of cv.querySelectorAll?.(`[aria-busy="true"],[data-running="true"],${SP_S}`)||[]){
 const r=el.closest?.(CONV_IN);
 if(r&&!gls.has(r)&&!r.closest?.(`[${OW}="1"],${BG_EXCL}`)&&(!sg||sg.isSubagentLaunchRow(r)))return true;
 }
@@ -616,7 +617,7 @@ if(opts?.headerOnly){syncMh(cvs,true);if(hasAct()&&!rafId&&!susp&&!isSuspFn()&&!
 const gOnly=Boolean(opts?.glyphsOnly);
 const polOnly=pPol!==pol&&vs.size>0&&cvs.length===vs.size&&cvs.every((c)=>vs.has(c));
 if(!gOnly)syncMh(cvs,polOnly);
-else if(opts?.turnLayout)for(let i=0;i<cvs.length;i+=1){const vp=cvs[i].querySelector?.('[data-testid="autoscroll-viewport"]')||cvs[i];if(vp)syncTurnLayout(vp,true);}
+else if(opts?.turnLayout)for(let i=0;i<cvs.length;i+=1){const cv=cvs[i],vp=cv.querySelector?.(VP_S),r=vs.get(cv);if(r){if(!vp||(vp.contains&&!vp.contains(r.el)))unView(cv);else if(r.el.parentNode?.firstChild!==r.el)r.el.parentNode?.insertBefore(r.el,r.el.parentNode.firstChild);}syncTurnLayout(vp||cv,true);}
 const res=syncGls(cvs,gOnly);
 if(susp||isSuspFn()){stopRaf();paint(lastTs);}else runRaf();
 return res;
