@@ -326,14 +326,16 @@ test('standalone-shim mounts fallback CSS, asset bridge dedup, theme toggle, QS 
   assert.equal(html.getAttribute('data-ag-borealis-motion'), 'ultra');
   assert.equal(html.getAttribute('data-ag-br-update-dot'), null);
 
-  // Verify standalone style suppresses Prism-only Home/QS shells & renders 5px update dot rule
+  // Verify standalone style suppresses Prism-only Home bar pills & leaves clean 2x2 QS tiles untouched
   const styleEl = env.document.getElementById('ag-br-standalone-style');
   assert.ok(styleEl);
   const css = styleEl.textContent;
   assert.match(css, /borealis-home-quotas-btn/);
   assert.match(css, /borealis-home-overview-btn/);
   assert.match(css, /\.ag-br-ruler-divider:nth-of-type\(-n\+2\)/);
-  assert.match(css, /\[data-qs-key="telemetry"\]/);
+  assert.doesNotMatch(css, /\[data-qs-key="telemetry"\]/);
+  assert.doesNotMatch(css, /\[data-qs-key="silentPower"\]/);
+  assert.match(css, /#ag-br-standalone-update-card/);
   assert.match(css, /data-ag-br-update-dot="1"/);
 
   // Asset bridge deduplicates concurrent requests and revokes cleanly

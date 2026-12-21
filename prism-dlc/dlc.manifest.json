@@ -116,8 +116,8 @@
       "borealis-icons-status.js": "9932d61e40b2377ad6857114625003eec76ca24b7eee26a2a6b4a76fd1ac3e59",
       "borealis-model-fiber.js": "b84220f0fff0e269205359af757ef5988b2bf2a8caf76ea0d2bd78369632e955",
       "borealis-model-picker.js": "f9a14e0e127b2148c2d54a14e0c6cbd66a3e101656dd81bea81ccb409b186755",
-      "borealis-prism-compat.js": "56cff2b5b5a5c241657cc54b1100349022886f9c0494dda558a8ae394a5cae0b",
-      "borealis-quick-settings.js": "ad4a9f03f63775529063d752dcc63fac27010d7281f32966226aaa0a13921b4e",
+      "borealis-prism-compat.js": "945e6773226c95eba421da06b2dc9bf9b3dffc49c08cb9a0ff2261ff5714438e",
+      "borealis-quick-settings.js": "65d801a347196e81d9a41a173250f70d3ae9295d1dd3bd3e3289d49252385986",
       "borealis-session-masthead.js": "faaf532bc7c4fd010e8238ed34755624d4819ab4ad66f386bfd5074d7998d8c5",
       "borealis-styles-composer.css": "f314d8358fee6622d3c1b9e8a8fcdfc2bcf53ec9c57a7fe78c1dba96935f2586",
       "borealis-styles-home.css": "291ecc83e01360b47cbba0c31ad314177c783c7e3c55670f78b99b2eb60b1527",
@@ -125,7 +125,7 @@
       "borealis-styles-islands.css": "86a94de830790f57346d2f5529e141eaf42ce8fc307a1e2170b7a9b6c183c3f5",
       "borealis-styles-living.css": "2db4b20cd712a7c4b7004b9b093596d1dd5e7d321ccb681bdca0777718579236",
       "borealis-styles-motion.css": "9f39a34a4eb5dbb2ec50fd3202552e116c5bddd848154cb3c0a25d12a3a7678b",
-      "borealis-styles-prism-addons.css": "08b7335df9a7fedebba9d56ff4049f5375fb731c12b60fa77db2e87e7dc48015",
+      "borealis-styles-prism-addons.css": "773115f1af21a0e8e9e703d53dd69096ff8665b42c2583594ff0f670425b4ff0",
       "borealis-styles-sidebar.css": "bf785a901698ddef477686b773f84e95f890b768305f775f289f74e641ed7526",
       "borealis-styles-tokens.css": "bb4a1509f7b4897c5aeca11db7fca0e1a6858af249e975ce472934cf98e480d8",
       "borealis-styles-workspace.css": "edc12c33cae7cb366b41169f595ecee4d57b72b9161664df6d60e55d2cd8aeb1",
@@ -141,6 +141,6 @@
     },
     "sigAlg": "ed25519",
     "sigVersion": 2,
-    "signature": "FF7J12FAXMmYn51wEbq/NxuKTNE8g2UoJgdsHrduCiF/yD6l2IQewsjJzx1Q5TxInnkawv8OiB533BCzfQutAA=="
+    "signature": "SsGNJv0E57jLxerWuxqh7HWqQUEllzc5ALsF1HRF4NysWOPb3k0rJZd05trNOCk/KbS5U5ahGr70tnX913TmDQ=="
   }
 }

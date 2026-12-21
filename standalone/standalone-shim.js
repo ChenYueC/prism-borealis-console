@@ -52,8 +52,6 @@ const STANDALONE_CSS = [
   '.ag-br-home-bar>[data-testid="borealis-home-quotas-btn"],.ag-br-home-bar>[data-testid="borealis-home-overview-btn"],.ag-br-home-bar>.ag-br-ruler-divider:nth-of-type(-n+2){display:none!important}',
   '.ag-br-home-bar>.ag-br-ruler-controls{justify-self:center!important;padding:0 2px!important}',
   '#ag-br-qs-popover{',
-  '.ag-br-qs-tile[data-qs-key="telemetry"]{display:none!important}',
-  '.ag-br-qs-tile[data-qs-key="silentPower"]{flex:1 1 100%!important}',
   '#ag-br-standalone-update-card{margin-top:2px;padding:10px 11px;border-radius:14px;background:var(--q4);color:var(--q6);display:flex;flex-direction:column;gap:8px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06);font-family:inherit}',
   '.ag-br-sa-hd,.ag-br-sa-ft{display:flex;align-items:center;justify-content:space-between;gap:8px}',
   '.ag-br-sa-ft{min-height:24px}',
