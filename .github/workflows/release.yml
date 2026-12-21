@@ -1,0 +1,124 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout tag
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verify tag matches package, plugin, and signed DLC versions
+        id: ver
+        shell: bash
+        env:
+          RAW_TAG: ${{ github.ref_name }}
+        run: |
+          node --input-type=module << 'EOF'
+          import fs from 'node:fs';
+          const rawTag = String(process.env.RAW_TAG || '').trim();
+          const tagVer = rawTag.replace(/^v/, '');
+          const pkgVer = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
+          const plugVer = JSON.parse(fs.readFileSync('plugin.json', 'utf8')).version;
+          const dlcVer = JSON.parse(fs.readFileSync('prism-dlc/dlc.manifest.json', 'utf8')).version;
+          if (!/^v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(rawTag)) {
+            throw new Error('Invalid SemVer tag: ' + rawTag);
+          }
+          if (tagVer !== pkgVer || tagVer !== plugVer || tagVer !== dlcVer) {
+            throw new Error(`Version mismatch: tag=${tagVer} package=${pkgVer} plugin=${plugVer} dlc=${dlcVer}`);
+          }
+          const major = Number(tagVer.split('.')[0]);
+          const isPre = major < 1 || tagVer.includes('-');
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${tagVer}\nprerelease=${isPre}\n`);
+          console.log({ rawTag, tagVer, pkgVer, plugVer, dlcVer, prerelease: isPre });
+          EOF
+
+      - name: Run tests and hygiene gate
+        run: npm test
+
+      - name: Build single cross-platform ZIP and checksums
+        shell: bash
+        env:
+          REL_VER: ${{ steps.ver.outputs.version }}
+        run: |
+          npm run pack -- --version "$REL_VER" --json > dist-pack-summary.json
+          cat dist-pack-summary.json
+          node --input-type=module << 'EOF'
+          import crypto from 'node:crypto';
+          import fs from 'node:fs';
+          import path from 'node:path';
+          const s = JSON.parse(fs.readFileSync('dist-pack-summary.json', 'utf8'));
+          if (!s.ok || !(s.bytes > 0) || !fs.existsSync(s.zipPath)) {
+            throw new Error('Pack failed: ' + JSON.stringify(s));
+          }
+          const actual = crypto.createHash('sha256').update(fs.readFileSync(s.zipPath)).digest('hex');
+          if (actual !== s.sha256) throw new Error('SHA-256 mismatch');
+          fs.writeFileSync(path.join(path.dirname(s.zipPath), 'SHA256SUMS.txt'), `${actual}  ${s.zipName}\n`, 'utf8');
+          console.log('Verified checksum:', actual, s.zipName);
+          EOF
+
+      - name: Extract and validate bilingual release notes from CHANGELOG.md
+        shell: bash
+        env:
+          REL_VER: ${{ steps.ver.outputs.version }}
+        run: |
+          node --input-type=module << 'EOF'
+          import fs from 'node:fs';
+          const ver = String(process.env.REL_VER || '').trim();
+          const buf = fs.readFileSync('CHANGELOG.md');
+          if (buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) {
+            throw new Error('CHANGELOG.md must not contain UTF-8 BOM');
+          }
+          const text = buf.toString('utf8').replace(/\r\n/g, '\n');
+          const heading = `## [v${ver}]`;
+          const lines = text.split('\n');
+          const startIdx = lines.findIndex((l) => l === heading || l.startsWith(heading + ' '));
+          if (startIdx < 0) throw new Error(`Missing changelog section for ${heading}`);
+          let endIdx = lines.length;
+          for (let i = startIdx + 1; i < lines.length; i += 1) {
+            if (/^## \[/.test(lines[i])) { endIdx = i; break; }
+          }
+          const body = lines.slice(startIdx + 1, endIdx).join('\n').trim();
+          if (!body) throw new Error('Empty changelog section for ' + heading);
+          const enIdx = body.indexOf('### English Summary');
+          const zhIdx = body.indexOf('### 中文更新摘要');
+          if (!(enIdx > -1 && zhIdx > enIdx)) {
+            throw new Error(`Invalid bilingual section order (enIdx=${enIdx}, zhIdx=${zhIdx})`);
+          }
+          fs.writeFileSync('release-notes.md', body + '\n', 'utf8');
+          console.log({ ok: true, heading, enIdx, zhIdx, bytes: Buffer.byteLength(body, 'utf8') });
+          EOF
+
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VER: ${{ steps.ver.outputs.version }}
+          IS_PRE: ${{ steps.ver.outputs.prerelease }}
+        run: |
+          PRE_FLAG=()
+          if [ "$IS_PRE" = "true" ]; then
+            PRE_FLAG+=(--prerelease)
+          fi
+          gh release create "$TAG" \
+            "dist/borealis-v${VER}.zip" \
+            "dist/borealis-v${VER}.zip.sha256" \
+            "dist/SHA256SUMS.txt" \
+            --title "Borealis ${TAG}" \
+            --notes-file release-notes.md \
+            "${PRE_FLAG[@]}"

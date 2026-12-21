@@ -17,6 +17,7 @@ import {
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const REAL_DLC_DIR = path.join(ROOT_DIR, 'prism-dlc');
+const EXPECTED_DLC_VERSION = JSON.parse(fs.readFileSync(path.join(REAL_DLC_DIR, 'dlc.manifest.json'), 'utf8')).version;
 
 function makeTempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -62,7 +63,7 @@ function signTestManifest(filesObj, version = '1.0.0') {
 test('real prism-dlc passes Ed25519 V2 verification with 45/45 SHA-256 intact', () => {
   const res = verifyDlcDirectory(REAL_DLC_DIR);
   assert.equal(res.ok, true, `expected ok=true, got reason=${res.reason}`);
-  assert.equal(res.version, '0.1.0-beta.1');
+  assert.equal(res.version, EXPECTED_DLC_VERSION);
   assert.equal(res.filesMap.size, 45);
   assert.equal(res.manifest.integrity.sigVersion, 2);
 });

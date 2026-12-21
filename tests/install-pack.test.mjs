@@ -15,6 +15,7 @@ const winLnk = require('../standalone/win-lnk.cjs');
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PACK_SCRIPT = path.join(ROOT_DIR, 'tools', 'pack-release.mjs');
 const INSTALL_SCRIPT = path.join(ROOT_DIR, 'tools', 'install.mjs');
+const EXPECTED_DLC_VERSION = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'prism-dlc', 'dlc.manifest.json'), 'utf8')).version;
 
 function makeTempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -72,7 +73,7 @@ test('pack-release builds single cross-platform ZIP passing both standalone and 
 
     const verified = verifyDlcZipEntries(parsed.entries);
     assert.equal(verified.ok, true, `DLC verification failed: ${verified.reason}`);
-    assert.equal(verified.version, '0.1.0-beta.1');
+    assert.equal(verified.version, EXPECTED_DLC_VERSION);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -97,7 +98,7 @@ test('install.mjs sandbox handles install, old-DLC warning, status, and uninstal
     const instOut = execFileSync(process.execPath, [INSTALL_SCRIPT, '--install', '--target-home', tmp, '--json'], { encoding: 'utf8' });
     const inst = JSON.parse(instOut);
     assert.equal(inst.ok, true);
-    assert.equal(inst.version, '0.1.0-beta.1');
+    assert.equal(inst.version, EXPECTED_DLC_VERSION);
     assert.equal(inst.oldPrismDlcFound, true);
     assert.ok(inst.oldPrismDlcHint.includes('--clean-prism-dlc'));
     assert.ok(fs.existsSync(`${hostCfgPath}.bak`));
@@ -115,7 +116,7 @@ test('install.mjs sandbox handles install, old-DLC warning, status, and uninstal
     const st = JSON.parse(execFileSync(process.execPath, [INSTALL_SCRIPT, '--status', '--target-home', tmp, '--json'], { encoding: 'utf8' }));
     assert.equal(st.installed, true);
     assert.equal(st.enabled, true);
-    assert.equal(st.version, '0.1.0-beta.1');
+    assert.equal(st.version, EXPECTED_DLC_VERSION);
     const instDir = path.join(tmp, '.gemini', 'config', 'plugins', 'prism-borealis-console');
     for (const rel of [
       'themes/borealis-dark.json',

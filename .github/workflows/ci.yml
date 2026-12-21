@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-pack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Run tests and hygiene gate
+        run: npm test
+
+      - name: Build and self-check single release package
+        shell: bash
+        run: |
+          npm run pack -- --json > pack-summary.json
+          cat pack-summary.json
+          node --input-type=module << 'EOF'
+          import fs from 'node:fs';
+          const s = JSON.parse(fs.readFileSync('pack-summary.json', 'utf8'));
+          if (!s.ok || !(s.bytes > 0) || !fs.existsSync(s.zipPath) || fs.statSync(s.zipPath).size !== s.bytes) {
+            throw new Error('Invalid pack output: ' + JSON.stringify(s));
+          }
+          console.log('CI pack check OK:', s.zipName, s.bytes, 'bytes');
+          EOF

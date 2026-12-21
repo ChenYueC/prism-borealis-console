@@ -1,6 +1,6 @@
 {
   "name": "prism-borealis-console",
-  "version": "0.2.0-dev.1",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Borealis dual-mode theme (standalone Antigravity engine + Obsidian Prism signed DLC).",
@@ -8,6 +8,7 @@
   "scripts": {
     "test": "node tests/run-all.mjs",
     "pack": "node tools/pack-release.mjs",
+    "version:bump": "node tools/bump-version.mjs",
     "install-local": "node tools/install.mjs --install",
     "uninstall-local": "node tools/install.mjs --uninstall"
   }

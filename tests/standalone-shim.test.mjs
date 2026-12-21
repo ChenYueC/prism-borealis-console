@@ -7,7 +7,8 @@ import vm from 'node:vm';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const SHIM_PATH = path.resolve(__dirname, '..', 'standalone', 'standalone-shim.js');
+const ROOT_DIR = path.resolve(__dirname, '..');
+const SHIM_PATH = path.resolve(ROOT_DIR, 'standalone', 'standalone-shim.js');
 const SHIM_CODE = fs.readFileSync(SHIM_PATH, 'utf8');
 
 function matchesSelector(el, sel) {
@@ -289,9 +290,10 @@ test('standalone-shim mounts fallback CSS, asset bridge dedup, theme toggle, QS 
   const dispatchedWinEvents = [];
   const dispatchedDocEvents = [];
 
+  const pkgVersion = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8')).version;
   const env = createFakeEnv({
     __agBrStandaloneInit: {
-      version: '0.2.0-dev.1',
+      version: pkgVersion,
       config: {
         borealisHomePreset: 'deep_night',
         themeOverride: 'dark',
@@ -300,7 +302,7 @@ test('standalone-shim mounts fallback CSS, asset bridge dedup, theme toggle, QS 
         language: 'zh-CN',
       },
       updateState: {
-        currentVersion: '0.2.0-dev.1',
+        currentVersion: pkgVersion,
         updateAvailable: false,
       },
     },
