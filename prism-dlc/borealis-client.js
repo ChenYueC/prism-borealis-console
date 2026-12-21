@@ -166,7 +166,7 @@ if((mask&(Z_PL|Z_CP|Z_HOME))||((mask&Z_CV)&&aOrb?.hasActive?.()))aOrb?.syncDom?.
 if(mask&(Z_PL|Z_CP))cAtt?.sync?.();
 if(mask&(Z_PL|Z_CV)){wFx?.sync?.();cFx?.sync?.(polarity,suspended);if(!liv)sLv(doc);}
 else if(mask&(Z_CP|Z_OV))sLR(doc);
-if(mask&(Z_PL|Z_OV|Z_CV))syncMh(!(mask&(Z_PL|Z_CV))?OV_OPT:undefined);
+if(mask&(Z_PL|Z_OV|Z_CV))syncMh((!(mask&(Z_PL|Z_CV))||(!(mask&Z_PL)&&busRouter?.isStreamBurst?.()))?OV_OPT:undefined);
 if(mask===Z_ALL)sTF(doc);
 }
 function fFa(doc){
@@ -218,7 +218,7 @@ pMask|=mask||Z_ALL;
 if(mask===Z_ALL||!sc){pFull=true;pScopes.clear();}
 else if(!pFull)for(const s of Array.isArray(sc)?sc:[sc]){
 if(pScopes.has(s))continue;
-if(pScopes.size>=4){pFull=true;pScopes.clear();break;}
+if(pScopes.size>=12){pFull=true;pScopes.clear();break;}
 pScopes.add(s);
 }
 queuePendingScan(doc);
@@ -319,10 +319,15 @@ return false;
 };
 const o=new root.MutationObserver((muts)=>{
 let mk=0,scNull=false,routeDirty=false;const scs=new Set();
-const addSc=(n)=>{if(scNull)return;const r=clOf(n,SC_SEL)||null;if(scs.has(r))return;if(!r||scs.size>=4){scNull=true;scs.clear();return;}scs.add(r);};
+const addSc=(n)=>{if(scNull)return;const r=clOf(n,SC_SEL)||null;if(scs.has(r))return;if(!r||scs.size>=12){scNull=true;scs.clear();return;}scs.add(r);};
 for(let i=0;i<muts.length;i++){
 const mt=muts[i],t=mt.target,adds=mt.addedNodes,rems=mt.removedNodes;
 if(!t||t.nodeType!==1||clOf(t,IGN_SEL))continue;
+if(mt.type==='attributes'&&t!==de(doc)&&t!==doc.body){
+const an0=mt.attributeName;
+if(an0==='disabled'&&!clOf(t,S_CP))continue;
+if((an0==='data-state'||an0==='aria-expanded')&&!mtOf(t,PAGE_SEL)&&clOf(t,S_POP)&&!clOf(t,S_ST))continue;
+}
 if(t===de(doc)){
 const an=mt.attributeName;
 if(an===AT_BL||an===AT_MOT||an===AT_CM||an===AT_PM||an===AT_FPS||an===AT_BAT||an===AT_CFPS||an===AT_TFPS||an===AT_CBAT){
@@ -385,15 +390,18 @@ if(rems?.length)for(let j=0;j<rems.length&&j<6;j++){const rn=rems[j];if(rn?.node
 if(adds?.length&&uTF(config))for(let j=0;j<adds.length&&j<6;j++){const an=adds[j];if(an?.nodeType===1&&!isIgn(an)&&(mtOf(an,'.xterm')||qsOf(an,'.xterm'))){schedTf(doc);break;}}
 if(clOf(t,S_MENU)&&!clOf(t,S_ST)){if(mt.type==='childList'&&adds?.length)sFa(doc,t);continue;}
 let z=zoneOf(t,doc);
-if(z===Z_CV&&adds?.length&&mtOf(t,CV_ROOT)){
+if(z===Z_CV&&adds?.length){
+busRouter?.noteStreamActivity?.();
+if(mtOf(t,CV_ROOT)){
 for(let j=0;j<adds.length&&j<4;j++)if(mtOf(adds[j],'[data-testid="autoscroll-viewport"]')){routeDirty=true;break;}
+}
 }
 if(adds?.length&&(!z||z===Z_OV||z===Z_SB)){
 const scoped=z;
 for(let j=0;j<adds.length&&j<4;j++){const an=adds[j],rz=rNd(an,scoped);if(!scoped&&!(rz&(Z_CV|Z_HOME))&&!isIgn(an)&&isMenuN(an)){sFa(doc,an);continue;}if(rz&(Z_HOME|Z_CV))routeDirty=true;z|=rz;if(rz&Z_HOME)mHN();}
 }
 if(rems?.length&&lHN(rems)){routeDirty=true;z|=Z_HOME|Z_CV;}
-if(!z){if(mt.attributeName==='disabled')z=Z_CP;else continue;}
+if(!z){if(mt.attributeName==='disabled'&&clOf(t,S_CP))z=Z_CP;else continue;}
 if(mt.type==='childList'){
 if(z===Z_SB&&clOf(t,S_CList)){let sent=false;if(adds?.length){if(adds.length>16){sFa(doc,t);sent=true;}else for(let j=0;j<adds.length;j++)if(!isIgn(adds[j])){sFa(doc,adds[j]);sent=true;}}if(!sent&&rems?.length)for(let j=0;j<rems.length&&j<16;j++)if(!isIgn(rems[j])){sFa(doc,t);sent=true;break;}if(!sent)sFa(doc,t);continue;}
 if(adds?.length&&(z&Z_ST))sRC(doc,undefined,true);
@@ -492,11 +500,12 @@ aOrb=mPk=wFx=cAtt=cFx=homeStage=iSt=iconKit=aHr=pCmp=busRouter=qSet=sMh=cAud=aSt
 if(fFace&&root.document?.fonts?.delete)try{root.document.fonts.delete(fFace);}catch{}
 fFace=null;fDone=false;fLoad=false;root.__agPrismBorealisAssetBridge?.revokeAll?.();
 const doc=root.document;for(const id of[CSS_ID,'ag-br-vt-freeze-style'])doc?.getElementById?.(id)?.remove?.();
-try{for(const n of qa(doc,`[${OWN}="1"]`))n.remove?.();for(const n of qa(doc,'[data-ag-br-home],[data-ag-br-rail],[data-ag-br-vt-freeze]')){ra(n,'data-ag-br-home');ra(n,'data-ag-br-rail');ra(n,AT_VF);}}catch{}
+try{for(const n of qa(doc,`[${OWN}="1"]`))n.remove?.();for(const n of qa(doc,'[data-ag-br-home],[data-ag-br-rail],[data-ag-br-vt-freeze],[data-ag-br-focused],[data-ag-borealis-focused],[data-ag-br-ai-beat]')){for(const a of['data-ag-br-home','data-ag-br-rail',AT_VF,'data-ag-br-focused','data-ag-borealis-focused','data-ag-br-ai-beat'])ra(n,a);}}catch{}
 const h=de(doc);ra(h,'data-ag-theme-id');if(ownPm){ra(h,AT_PM);ownPm=false;}
 try{h?.classList?.remove?.('ag-th-sw');for(const p of['--vt-x','--vt-y','--vt-r'])h?.style?.removeProperty?.(p);}catch{}
 if(h?.attributes)for(const a of Array.from(h.attributes))if(a.name.startsWith('data-ag-borealis-')||a.name.startsWith('data-ag-br-'))h.removeAttribute(a.name);
-for(const k of['__agBrAnchorReveal','__agBrLiving','__agPrismBorealisModules'])try{delete root[k];}catch{}
+try{const vc=root.__agBrVelvetImgCache;if(vc?.clear)vc.clear();}catch{}
+for(const k of['__agBrAnchorReveal','__agBrLiving','__agPrismBorealisModules','__agBrVelvetImgCache'])try{delete root[k];}catch{}
 }
 const api = {
 init: sync, sync, syncConfig: sync, getStatus: () => ({ status: destroyed ? 'destroyed' : status }), getDebugState,

@@ -61,9 +61,11 @@ html[data-ag-theme-id="borealis"]:not(#_):not(#_):not(#_){
 .agy-scroll-bottom,.ag-br-scroll-rail,[data-testid="scrollbar-markers"]{z-index:30}
 
 [data-testid="conversation-navigator"] [data-testid="conversation-navigator-turn"]>span,
-[data-testid="conversation-navigator"] [data-testid="conversation-navigator-group"]>span{transform:translate3d(var(--ag-br-mag-tx,0px),0,0) scale(var(--ag-br-mag-scale,1));transform-origin:left center;transition:transform 200ms var(--ag-br-sp-fast,var(--b-sp)),background-color 140ms var(--b-eo),opacity 140ms var(--b-eo);will-change:transform}
-[data-testid="conversation-navigator"][data-ag-br-mag-active="1"] [data-testid="conversation-navigator-turn"]>span,
-[data-testid="conversation-navigator"][data-ag-br-mag-active="1"] [data-testid="conversation-navigator-group"]>span{transition-duration:75ms,140ms,140ms}
+[data-testid="conversation-navigator"] [data-testid="conversation-navigator-group"]>span{transform:translate3d(var(--ag-br-mag-tx,0px),0,0) scale(var(--ag-br-mag-scale,1));transform-origin:left center;transition:transform 200ms var(--ag-br-sp-fast,var(--b-sp)),background-color 140ms var(--b-eo),opacity 140ms var(--b-eo)}
+[data-testid="conversation-navigator"]:is([data-ag-br-nav-mag="active"],[data-ag-br-mag-active="1"]) [data-testid="conversation-navigator-turn"]>span,
+[data-testid="conversation-navigator"]:is([data-ag-br-nav-mag="active"],[data-ag-br-mag-active="1"]) [data-testid="conversation-navigator-group"]>span{transition-duration:75ms,140ms,140ms;will-change:transform}
+[data-testid="conversation-navigator"][data-ag-br-nav-mag="reset"] [data-testid="conversation-navigator-turn"]>span,
+[data-testid="conversation-navigator"][data-ag-br-nav-mag="reset"] [data-testid="conversation-navigator-group"]>span{will-change:transform}
 
 /* 2. Antigravity 4-Layer Codex Output Tree: quiet L0 main spine + L1 light sub-rail + L2 compact verb/obj + L3 frameless ceramic */
 [data-ag-br-tree-lvl="0"]:not([data-state="closed"],[aria-hidden="true"],[hidden]){border-left:1.5px solid var(--lv-spine)!important;margin-left:8px;padding-left:12px!important;transition:border-color 180ms var(--b-eo)}

@@ -206,7 +206,7 @@ function create(ctx = {}) {
   let waveRaf = 0, wavePaceTmr = 0, waveResumeTmr = 0, waveEnergy = 0, wavePhase = 0.65, lastWaveTick = 0, lastWaveDraw = 0, inWaveStep = false;
   const backYs = new Float64Array(WAVE_PTS), frontYs = new Float64Array(WAVE_PTS);
   let cvRectCache = null, rectCacheAt = 0;
-  let navEl = null, magActive = false, magRaf = 0, magTmr = 0, magY = 0, magX = 0, magItems = [], magYs = [], magCx = 0;
+  let navEl = null, magActive = false, magRaf = 0, magTmr = 0, magY = 0, magX = 0, magItems = [], magYs = [], magCx = 0, navRect = null, navDirty = true, magStyled = new Set();
   const cleanups = [];
   const listen = (t, ev, fn, o) => { if (t?.addEventListener) { t.addEventListener(ev, fn, o); cleanups.push(() => { try { t.removeEventListener(ev, fn, o); } catch {} }); } };
 
@@ -512,34 +512,78 @@ function create(ctx = {}) {
   };
 
   const navItems = (el) => { if (!el) return []; const a = qsa(el, '[data-testid="conversation-navigator-turn"],[data-testid="conversation-navigator-group"]'); if (a.length) return Array.from(a); const b = qsa(el, 'button,a,[role="button"]'); return b.length ? Array.from(b) : Array.from(qsa(el, 'li')); };
-  function cacheNav() {
-    if (!navEl) { magItems = []; magYs = []; return; }
-    magItems = navItems(navEl);
-    const nr = navEl.getBoundingClientRect?.(); magCx = nr ? (nr.left + nr.width * 0.5) : 0;
-    magYs = magItems.map((it) => { const r = it.getBoundingClientRect?.(); return r ? (r.top + r.height * 0.5) : 0; });
+  const MAG_WIN = 160;
+  function cacheNav(force) {
+    if (!navEl) { magItems = []; magYs = []; navRect = null; navDirty = false; return; }
+    const next = navItems(navEl);
+    if (!force && !navDirty && navRect && next.length === magItems.length && (next.length === 0 || (next[0] === magItems[0] && next[next.length - 1] === magItems[magItems.length - 1]))) return;
+    magItems = next;
+    navRect = navEl.getBoundingClientRect?.() || null;
+    magCx = navRect ? (navRect.left + navRect.width * 0.5) : 0;
+    magYs = new Array(magItems.length).fill(NaN);
+    navDirty = false;
   }
   function clearNav(imm) {
     clrT(magTmr); magTmr = 0; if (magRaf) { caf(magRaf); magRaf = 0; }
-    const its = magItems.length ? magItems : navItems(navEl);
-    const drop = () => { for (const it of its) { it?.style?.removeProperty?.('--ag-br-mag-scale'); it?.style?.removeProperty?.('--ag-br-mag-tx'); } if (navEl) ra(navEl, 'data-ag-br-nav-mag'); magActive = false; };
-    if (imm) { drop(); magItems = []; magYs = []; return; }
+    const its = magStyled.size ? Array.from(magStyled) : (magItems.length ? magItems : navItems(navEl));
+    const drop = () => {
+      for (const it of its) { it?.style?.removeProperty?.('--ag-br-mag-scale'); it?.style?.removeProperty?.('--ag-br-mag-tx'); }
+      magStyled.clear();
+      if (navEl) { ra(navEl, 'data-ag-br-nav-mag'); ra(navEl, 'data-ag-br-mag-active'); }
+      magActive = false;
+    };
+    if (imm) { drop(); magItems = []; magYs = []; navRect = null; navDirty = true; return; }
     for (const it of its) { it?.style?.setProperty?.('--ag-br-mag-scale', '1'); it?.style?.setProperty?.('--ag-br-mag-tx', '0px'); }
-    if (navEl) sa(navEl, 'data-ag-br-nav-mag', 'reset');
+    if (navEl) { sa(navEl, 'data-ag-br-nav-mag', 'reset'); sa(navEl, 'data-ag-br-mag-active', '1'); }
     magTmr = setT(() => { magTmr = 0; drop(); }, MAG_RESET_MS);
   }
   function applyNav() {
     magRaf = 0; if (dead || !active || !navEl || tierOf() === 'performance') return;
-    if (!magItems.length) cacheNav();
+    if (navDirty || !magItems.length) cacheNav(false);
+    const n = magItems.length;
+    if (!n) return;
     const dir = magX >= magCx ? 1 : -1, den = 2 * MAG_SIGMA * MAG_SIGMA;
-    for (let i = 0; i < magItems.length; i += 1) {
+    const top = navRect ? navRect.top : 0, h = navRect ? navRect.height : 0;
+    let i0 = 0, i1 = n - 1;
+    if (n > 24 && h > 0) {
+      const frac = Math.max(0, Math.min(1, (magY - top) / h));
+      const est = Math.round(frac * (n - 1));
+      const step = Math.max(2, h / n);
+      const span = Math.min(48, Math.max(10, Math.ceil((MAG_WIN + 16) / step)));
+      i0 = Math.max(0, est - span);
+      i1 = Math.min(n - 1, est + span);
+    }
+    const nextStyled = new Set();
+    const estUniform = n > 64 && h > 0;
+    for (let i = i0; i <= i1; i += 1) {
       const it = magItems[i]; if (!it || it.isConnected === false) continue;
-      const dy = magY - magYs[i], g = Math.exp(-(dy * dy) / den);
+      let cy = magYs[i];
+      if (!Number.isFinite(cy)) {
+        if (estUniform) {
+          cy = top + ((i + 0.5) / n) * h;
+        } else {
+          const r = it.getBoundingClientRect?.();
+          cy = r ? (r.top + r.height * 0.5) : (h > 0 ? top + ((i + 0.5) / n) * h : magY);
+        }
+        magYs[i] = cy;
+      }
+      const dy = magY - cy;
+      if (Math.abs(dy) > MAG_WIN) continue;
+      const g = Math.exp(-(dy * dy) / den);
+      if (g < 0.004) continue;
       it.style?.setProperty?.('--ag-br-mag-scale', (1 + 0.62 * g).toFixed(3));
       it.style?.setProperty?.('--ag-br-mag-tx', `${(dir * 2.5 * g).toFixed(2)}px`);
+      nextStyled.add(it);
     }
-    sa(navEl, 'data-ag-br-nav-mag', 'active'); magActive = true;
+    for (const prev of magStyled) {
+      if (!nextStyled.has(prev)) { prev?.style?.setProperty?.('--ag-br-mag-scale', '1'); prev?.style?.setProperty?.('--ag-br-mag-tx', '0px'); }
+    }
+    magStyled = nextStyled;
+    sa(navEl, 'data-ag-br-nav-mag', 'active');
+    sa(navEl, 'data-ag-br-mag-active', '1');
+    magActive = true;
   }
-  const onNavEv = (ev, recache) => { if (dead || !active || !navEl || tierOf() === 'performance') return; clrT(magTmr); magTmr = 0; if (recache || !magItems.length) cacheNav(); magY = ev.clientY; magX = ev.clientX; if (!magRaf) magRaf = raf(applyNav); };
+  const onNavEv = (ev, recache) => { if (dead || !active || !navEl || tierOf() === 'performance') return; clrT(magTmr); magTmr = 0; if (recache || navDirty || !magItems.length) cacheNav(false); magY = ev.clientY; magX = ev.clientX; if (!magRaf) magRaf = raf(applyNav); };
   const onNavEnter = (ev) => onNavEv(ev, true), onNavMove = (ev) => onNavEv(ev, false), onNavLeave = () => { if (navEl) clearNav(!active); };
   function unbindNav() {
     if (!navEl) return;
@@ -719,6 +763,7 @@ function create(ctx = {}) {
   listen(rHost, 'focus', () => { localBlur = false; reconcile(); });
   listen(rHost, 'resize', () => {
     cvRectCache = null;
+    navDirty = true;
     clrT(dotResizeTmr);
     dotResizeTmr = setT(() => { dotResizeTmr = 0; dotsDirty = true; dotNeedsRedraw = true; ensureDotsScheduled(); }, 180);
   }, { passive: true });

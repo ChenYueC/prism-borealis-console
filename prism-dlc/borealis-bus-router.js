@@ -101,30 +101,58 @@ function mountSubCss(doc, id, text) {
   return true;
 }
 
-function isAuxPaneHidden(el) {
+const SET_LIVE_SEL = '[data-testid="settings-main-scroller"],[data-testid="settings-sidebar"],[role="dialog"]:not(#ag-br-qs-popover,.animate-overview-panel,[data-state="closed"],[aria-hidden="true"]),[role="alertdialog"]:not([data-state="closed"],[aria-hidden="true"]),#ag-br-account-hero,[data-ag-cs-settings-dlg="1"]';
+const STOP_LIVE_SEL = '[data-testid="input-cancel-button"],[data-testid="stop-button"]';
+
+function isElVis(el, isAux) {
+  if (!el || el.isConnected === false) return false;
+  if (!isAux && mtOf(el, '.toast-root,.agy-toast') && el.childElementCount === 0 && !String(el.textContent || '').trim()) return false;
   let cur = el;
   for (let d = 0; cur && d < 8; d += 1, cur = cur.parentElement) {
     const st = cur.style;
-    if (cur.hidden || st?.visibility === 'hidden' || st?.display === 'none' || st?.width === '0px') return true;
+    const ds = cur.getAttribute?.('data-state');
+    if (
+      cur.hidden
+      || cur.hasAttribute?.('hidden')
+      || cur.hasAttribute?.('data-closed')
+      || cur.hasAttribute?.('data-ending-style')
+      || ds === 'closed'
+      || cur.getAttribute?.('aria-hidden') === 'true'
+      || st?.visibility === 'hidden'
+      || st?.display === 'none'
+      || st?.width === '0px'
+      || st?.height === '0px'
+    ) return false;
     const raw = cur.getAttribute?.('style') || '';
-    if (/visibility\s*:\s*hidden|display\s*:\s*none|(?:^|;)\s*width\s*:\s*0(?:px)?\s*(?:;|$)/i.test(raw)) return true;
-    if (d > 0 && cur.getAttribute?.('data-testid') === 'aux-pane-split') break;
+    if (raw && /visibility\s*:\s*hidden|display\s*:\s*none|(?:^|;)\s*(?:width|height)\s*:\s*0(?:px)?\s*(?:;|$)/i.test(raw)) return false;
+    if (isAux && d > 0 && cur.getAttribute?.('data-testid') === 'aux-pane-split') break;
   }
-  return false;
+  if (isF(el.checkVisibility)) {
+    try { if (!el.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true })) return false; } catch {}
+  }
+  if (isF(el.getBoundingClientRect)) {
+    try {
+      const r = el.getBoundingClientRect();
+      if (r && (r.width <= 0 || r.height <= 0)) return false;
+    } catch {}
+  }
+  return true;
 }
 
-function hasLiveAux(doc) {
+function hasLiveMatch(rootNode, sel, isAux) {
   try {
-    const els = doc?.querySelectorAll?.(AUX_LIVE_SEL);
+    const els = rootNode?.querySelectorAll?.(sel);
     if (!els?.length) return false;
     for (let i = 0; i < els.length; i += 1) {
-      const el = els[i];
-      if (!el || el.isConnected === false) continue;
-      if (!isAuxPaneHidden(el)) return true;
+      if (isElVis(els[i], isAux)) return true;
     }
   } catch {}
   return false;
 }
+
+function hasLiveAux(doc) { return hasLiveMatch(doc, AUX_LIVE_SEL, true); }
+function hasLivePop(doc) { return hasLiveMatch(doc, POP_LIVE_SEL, false); }
+function hasLiveSet(doc) { return hasLiveMatch(doc, SET_LIVE_SEL, false); }
 
 function hasLiveListbox(doc) {
   try {
@@ -132,7 +160,7 @@ function hasLiveListbox(doc) {
     if (!lbs?.length) return false;
     for (let i = 0; i < lbs.length; i++) {
       const el = lbs[i];
-      if (el && !el.hidden && (el.childElementCount > 0 || (el.getAttribute?.('data-state') === 'open'))) return true;
+      if (el && (el.childElementCount > 0 || el.getAttribute?.('data-state') === 'open') && isElVis(el, false)) return true;
     }
   } catch {}
   return false;
@@ -154,6 +182,10 @@ function createBusRouter(doc, opts = {}) {
   let tfT = 0;
   let lastAuxAt = 0;
   let lastAuxVal = false;
+  let lastConvMutAt = 0;
+  let burstUntil = 0;
+  let lastStopChkAt = 0;
+  let lastStopVal = false;
   let sheetSource, sheetParts, coreCss;
 
   const de = () => doc?.documentElement || null;
@@ -190,8 +222,8 @@ function createBusRouter(doc, opts = {}) {
       lastAuxAt = t;
       return lastAuxVal;
     }
-    if (k === 'pop') return Boolean(qsOf(doc, POP_LIVE_SEL) || hasLiveListbox(doc));
-    if (k === 'set') return Boolean(qsOf(doc, '[data-testid="settings-main-scroller"],[data-testid="settings-sidebar"],[role="dialog"]:not(#ag-br-qs-popover,.animate-overview-panel,[data-state="closed"],[aria-hidden="true"]),[role="alertdialog"]:not([data-state="closed"],[aria-hidden="true"]),#ag-br-account-hero,[data-ag-cs-settings-dlg="1"]'));
+    if (k === 'pop') return Boolean(hasLivePop(doc) || hasLiveListbox(doc));
+    if (k === 'set') return hasLiveSet(doc);
     return false;
   };
   function scheduleReclaim(k, delayMs = 540, retries = 0) {
@@ -328,8 +360,8 @@ function createBusRouter(doc, opts = {}) {
     const inSbList = Boolean(clOf(node, SB_LIST_SEL));
     const inSb = inSbList || Boolean(clOf(node, '[data-testid="sidebar-split"]'));
     const isSbPop = !inSbList || node.hasAttribute?.('data-base-ui-portal') || node.hasAttribute?.('data-hover-card-popup') || mtOf(node, '[role="menu"],[role="tooltip"],.ag-prism-part-popup');
-    const hitA = Boolean(!inSbList && auxEl && auxEl.disabled && ((mtOf(node, AUX_LIVE_SEL) && !isAuxPaneHidden(node)) || (hasKids && hasLiveAux(node))));
-    const hitP = Boolean(isSbPop && popEl && popEl.disabled && (mtOf(node, POP_LIVE_SEL) || (hasKids && qsOf(node, POP_LIVE_SEL))));
+    const hitA = Boolean(!inSbList && auxEl && auxEl.disabled && ((mtOf(node, AUX_LIVE_SEL) && isElVis(node, true)) || (hasKids && hasLiveAux(node))));
+    const hitP = Boolean(isSbPop && popEl && popEl.disabled && ((mtOf(node, POP_LIVE_SEL) && isElVis(node, false)) || (hasKids && hasLivePop(node))));
     if (!inSbList) lastAuxAt = 0;
     if (hitA) { lastAuxVal = true; lastAuxAt = nowMs(); setSheetEnabled('aux', true); }
     if (hitP) setSheetEnabled('pop', true);
@@ -451,10 +483,23 @@ function createBusRouter(doc, opts = {}) {
     try { return Boolean(getBus()?.isDragResizing?.()); } catch { return false; }
   }
   function isGuarded() { return isDragResizing() || isRouteTransitioning(); }
+  function noteStreamActivity() {
+    const t = nowMs();
+    if (lastConvMutAt > 0 && t - lastConvMutAt < 600) burstUntil = t + 600;
+    lastConvMutAt = t;
+  }
   function isStreamBurst() {
     const h = de();
     if (h?.getAttribute?.('data-ag-cs-stream-active') === '1') return true;
-    try { return Boolean(getBus()?.isStreaming?.()); } catch { return false; }
+    try { if (getBus()?.isStreaming?.()) return true; } catch {}
+    const t = nowMs();
+    if (burstUntil > t) return true;
+    if (t - lastStopChkAt >= 180) {
+      lastStopChkAt = t;
+      const stop = qsOf(doc, STOP_LIVE_SEL);
+      lastStopVal = Boolean(stop && isElVis(stop, false));
+    }
+    return lastStopVal;
   }
   function scheduleStreamBatch(cb, ms = 160) {
     if (dead || !isF(cb)) return;
@@ -542,6 +587,7 @@ function createBusRouter(doc, opts = {}) {
     isDragResizing,
     isGuarded,
     isStreamBurst,
+    noteStreamActivity,
     scheduleStreamBatch,
     applySheets,
     syncSheets,
@@ -574,6 +620,8 @@ function createBusRouter(doc, opts = {}) {
       if (dragTimer) { root.clearTimeout?.(dragTimer); dragTimer = 0; }
       if (streamTimer) { root.clearTimeout?.(streamTimer); streamTimer = 0; }
       if (tfT) { root.clearTimeout?.(tfT); tfT = 0; }
+      lastConvMutAt = burstUntil = lastStopChkAt = 0;
+      lastStopVal = false;
       pT.clear();
       sheetSource = sheetParts = coreCss = undefined;
       for (const k of ['set', 'aux', 'pop']) clearReclaim(k);

@@ -219,17 +219,23 @@ function fb(rel){const b64=String(rel).includes('normal')?VELVET_FALLBACK_B64.no
 return{loadAssetUrl(rel){const alive=isFn(isAlive)?isAlive:()=>true;if(!alive())return new Promise(()=>{});markReq?.(rel);return new Promise((res)=>{const run=(n)=>{if(!alive())return;const rty=()=>{if(!alive())return;if(n<ORB_RETRY_MS.length&&isFn(after))return after(()=>run(n+1),ORB_RETRY_MS[n]);res(fb(rel));};const b=root.__agPrismBorealisAssetBridge;if(!b?.loadAssetObjectUrl)return rty();Promise.resolve().then(()=>b.loadAssetObjectUrl(rel,'borealis')).then((ur)=>{if(alive()){if(ur)res(ur);else rty();}},rty);};run(0);});},revokeFallbacks(){for(const ur of urls){try{root.URL?.revokeObjectURL?.(ur);}catch{}}urls=[];}};
 }
 function createIdleTheaterController(doc,hooks={}){
-let dead=false,bCur=0,sCur=0,beats=0,last=null,gOn=false,gT=0,iv=0,lU=pnow(),lB=lU-4000;
+let dead=false,bCur=0,sCur=0,beats=0,last=null,gOn=false,gT=0,iv=0,lU=pnow(),lB=lU-4000,paused=Boolean(hooks.isSuspended?.());
+const stopIv=()=>{if(iv){root.clearInterval?.(iv);iv=0;}};
+const tick=()=>{if(!dead&&!paused&&!doc?.hidden&&!isOff(hooks)&&!hooks.isBusy?.()){const t=pnow();if(t-lU>=8500&&t-lB>=8500)triggerIdleBeat();}};
+const startIv=()=>{if(!dead&&!paused&&!doc?.hidden&&!iv&&isFn(root.setInterval))iv=root.setInterval(tick,900);};
+const setSuspended=(flag)=>{const nx=Boolean(flag);if(nx===paused&&(!nx===Boolean(iv)||dead))return;paused=nx;if(paused){stopIv();gT=clearT(gT);if(gOn){gOn=false;hooks.orbLookAt?.(null,null);}}else{lU=pnow();startIv();}};
+const onVis=()=>{if(dead)return;if(doc?.hidden)stopIv();else if(!paused)startIv();};
+doc?.addEventListener?.('visibilitychange',onVis,false);
 function yieldActivity(){lU=pnow();if(gOn){gOn=false;gT=clearT(gT);hooks.orbLookAt?.(null,null);}}
 function triggerIdleBeat(exp){
-if(dead||isOff(hooks)||doc?.hidden)return null;
+if(dead||paused||isOff(hooks)||doc?.hidden)return null;
 const b=typeof exp==='number'?((exp%3)+3)%3:(bCur%3);bCur=(b+1)%3;lB=pnow();beats+=1;
 if(b===0){const t=hooks.spinSculpture?.(sCur);sCur=(sCur+1)%4;if(t&&fin(t.screenX)&&fin(t.screenY)){gOn=true;hooks.orbLookAt?.(t.screenX,t.screenY);hooks.orbHappy?.();gT=clearT(gT);gT=setT(()=>{gT=0;if(gOn){gOn=false;if(!dead)hooks.orbLookAt?.(null,null);}},1850);return(last=`sculpture_glance:${t.id||'prop'}`);}}
 if(b===1){hooks.sweepTitle?.(0.92,1.15);return(last='sunlit_wing_sweep');}
 hooks.orbRibbonFlourish?.();return(last='orb_ribbon_flourish');
 }
-if(isFn(root.setInterval))iv=root.setInterval(()=>{if(!dead&&!doc?.hidden&&!isOff(hooks)&&!hooks.isBusy?.()){const t=pnow();if(t-lU>=8500&&t-lB>=8500)triggerIdleBeat();}},900);
-return{yieldActivity,triggerIdleBeat,getStats:()=>({beatCount:beats,lastLabel:last}),destroy(){if(dead)return;dead=true;gT=clearT(gT);if(iv){root.clearInterval?.(iv);iv=0;}}};
+startIv();
+return{yieldActivity,triggerIdleBeat,setSuspended,getStats:()=>({beatCount:beats,lastLabel:last,timerActive:Boolean(iv)}),destroy(){if(dead)return;dead=true;doc?.removeEventListener?.('visibilitychange',onVis,false);gT=clearT(gT);stopIv();}};
 }
 function fillRuler(doc,btn,items,fb){
 if(!btn)return false;

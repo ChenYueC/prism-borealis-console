@@ -35,6 +35,15 @@ if (lHome) root.__agPrismBorealisLastHomeActiveAt = Date.now();
 let tCnt = 0, lMode = 'none', sPill = null, sLbl = null, exitCnt = 0, trRaf = 0, trGen = 0;
 let dDep = 0, aVeil = null, toast = null, tHide = 0, tMorph = 0, bodyObs = null, portalObs = null;
 let aiBeat = 'idle', beatTimer = 0, typeTimer = 0, magEl = null, magRect = null, magRaf = 0, magX = 0, magY = 0;
+let swarmCache = null, swarmCacheAt = 0;
+const nowMs = () => (typeof root.performance?.now === 'function' ? root.performance.now() : Date.now());
+const isStreamBurst = () => {
+  const h = doc?.documentElement;
+  if (h?.getAttribute?.('data-ag-cs-stream-active') === '1') return true;
+  const b = root.__agPrismDomBus || root.__agDomBus;
+  if (b?.isStreaming?.()) return true;
+  return Boolean(qs(doc, '[data-testid="input-cancel-button"],[data-testid="stop-button"]'));
+};
 const rcMap = new WeakMap(), trackedCards = new Set(), activeGhosts = new Set(), obsPortals = new WeakSet();
 const clrT = (t) => { if (t) { clearTimeout(t); tms.delete(t); } return 0; };
 const ghostKindOf = (el) => {
@@ -48,10 +57,17 @@ const ghostKindOf = (el) => {
 const hasNativeExit = (el) => Boolean(el && (el.hasAttribute?.('data-ending-style') || ga(el, 'data-state') === 'closed' || qs(el, '[data-ending-style],[data-state="closed"]')));
 const snapCard = (el, kindOverride, bounds) => {
 if (isDead(el) || typeof el.getBoundingClientRect !== 'function' || ga(el, OW) === '1') return;
+const now = nowMs();
+const prev = rcMap.get(el);
+if (!bounds && prev && prev.at && now - prev.at < 1200) {
+  if (kindOverride && prev.kind !== kindOverride) prev.kind = kindOverride;
+  trackedCards.add(el);
+  return;
+}
 const r = bounds || el.getBoundingClientRect();
 if (!r || r.width <= 12 || r.height <= 12) return;
-const cs = typeof root.getComputedStyle === 'function' ? root.getComputedStyle(el) : null;
-const st = { left: `${rnd(r.left)}px`, top: `${rnd(r.top)}px`, width: `${rnd(r.width)}px`, height: `${rnd(r.height)}px` };
+const cs = prev?.style ? null : (typeof root.getComputedStyle === 'function' ? root.getComputedStyle(el) : null);
+const st = prev?.style ? { ...prev.style, left: `${rnd(r.left)}px`, top: `${rnd(r.top)}px`, width: `${rnd(r.width)}px`, height: `${rnd(r.height)}px` } : { left: `${rnd(r.left)}px`, top: `${rnd(r.top)}px`, width: `${rnd(r.width)}px`, height: `${rnd(r.height)}px` };
 if (cs) {
 if (cs.backgroundColor && cs.backgroundColor !== 'rgba(0, 0, 0, 0)') st.background = cs.backgroundColor;
 if (cs.color) st.color = cs.color;
@@ -60,7 +76,7 @@ if (cs.boxShadow && cs.boxShadow !== 'none') st.boxShadow = cs.boxShadow;
 if (cs.padding) st.padding = cs.padding;
 if (cs.fontFamily) st.fontFamily = cs.fontFamily;
 }
-rcMap.set(el, { style: st, l: r.left, t: r.top, kind: kindOverride || ghostKindOf(el) });
+rcMap.set(el, { style: st, l: r.left, t: r.top, kind: kindOverride || ghostKindOf(el), at: now });
 trackedCards.add(el);
 };
 // Let the browser deliver a batch of post-layout bounds. A direct click still
@@ -195,8 +211,10 @@ if (mods.swarmGlyphs?.hasLiveNativeSpinner && (!n.matches?.('[data-testid="subag
 if (typeof n.querySelector === 'function' && !qs(n, FB_SPIN)) return false;
 return Array.from(qa(n, FB_SPIN)).some((sp) => !isDead(sp) && !sp.hidden && !clOf(sp, `[${OW}="1"],${BG_EXCL}`) && (sp.style?.display !== 'none' || sp.matches?.(SH_SEL) || clOf(sp, SH_SEL)));
 }
-function swarmStats(cEl) {
+function swarmStats(cEl, force) {
 if (!doc?.querySelectorAll) return { v: false, a: 0, t: 0 };
+const now = nowMs();
+if (!force && swarmCache && isStreamBurst() && now - swarmCacheAt < 500) return swarmCache;
 const ns = qa(doc, '[data-testid="subagent-node"],[data-ag-br-swarm-glyph="1"],[data-side-panel-body] [data-testid="subagent-row"],[data-testid="aux-pane-split"] [data-testid="subagent-row"],[data-testid="subagent-tab-content"]'), seen = new Set();
 let a = 0;
 for (let i = 0; i < ns.length; i += 1) {
@@ -230,7 +248,9 @@ if (fbCnt > a) a = fbCnt;
 if (rdxA > a) a = rdxA;
 const hasTrig = Boolean(qs(sc, 'button[aria-label*="Swarm" i], a[href*="swarm"], button[title="Swarm"]') || qs(doc, 'button[title="Swarm"]'));
 const t = Math.max(seen.size, fbCnt, rdxT);
-return { v: t > 0 || a > 0 || hasTrig, a, t };
+swarmCache = { v: t > 0 || a > 0 || hasTrig, a, t };
+swarmCacheAt = now;
+return swarmCache;
 }
 function syncTopbarSwarmPill(hEl, cEl) {
 if (dead || !doc?.querySelector) return;
@@ -423,10 +443,22 @@ if (!t || !b || clOf(t, OVERLAY_IGN_SEL)) return false;
 const ed = t.matches?.(ED_FOCUS_SEL) ? t : clOf(t, ED_FOCUS_SEL);
 return Boolean(ed && b.contains?.(ed) && !clOf(ed, OVERLAY_IGN_SEL));
 };
+const setBoxFocus = (b, on) => {
+  if (!b) return;
+  const sc = qs(b, '.surface-composer');
+  for (const el of [b, sc]) {
+    if (!el) continue;
+    if (on) { sa1(el, 'data-ag-borealis-focused', '1'); sa1(el, 'data-ag-br-focused', '1'); }
+    else { ra(el, 'data-ag-borealis-focused'); ra(el, 'data-ag-br-focused'); }
+  }
+};
 const applyBeat = (next) => {
   if (dead || !doc?.querySelectorAll) return;
   aiBeat = next;
-  for (const bx of qa(doc, BOX_SEL)) if (ga(bx, 'data-ag-br-ai-beat') !== next) sa1(bx, 'data-ag-br-ai-beat', next);
+  for (const bx of qa(doc, BOX_SEL)) {
+    const sc = qs(bx, '.surface-composer');
+    for (const el of [bx, sc]) if (el && ga(el, 'data-ag-br-ai-beat') !== next) sa1(el, 'data-ag-br-ai-beat', next);
+  }
 };
 const syncAiBeat = (cEl) => {
   if (dead || !doc?.querySelector) return;
@@ -523,7 +555,7 @@ const onInp = (ev) => {
   applyBeat('typing');
   typeTimer = setTimeout(() => {
     tms.delete(typeTimer); typeTimer = 0;
-    if (!dead && aiBeat === 'typing' && !qs(doc, `${BOX_SEL}[data-ag-borealis-focused="1"]`)) applyBeat('idle');
+    if (!dead && aiBeat === 'typing' && !qs(doc, `${BOX_SEL}[data-ag-br-focused="1"],${BOX_SEL}[data-ag-borealis-focused="1"]`)) applyBeat('idle');
   }, 1600);
   tms.add(typeTimer);
 };
@@ -536,18 +568,18 @@ if (isComposerTextTarget(ev.target, b)) {
   const commit = () => {
     if (dead || isDead(b)) return;
     const ae = doc?.activeElement;
-    if (ae && ae !== tgt && !isComposerTextTarget(ae, b)) { ra(b, 'data-ag-borealis-focused'); return; }
-    sa1(b, 'data-ag-borealis-focused', '1');
+    if (ae && ae !== tgt && !isComposerTextTarget(ae, b)) { setBoxFocus(b, false); return; }
+    setBoxFocus(b, true);
   };
   if (typeof root.queueMicrotask === 'function' && doc?.activeElement) root.queueMicrotask(commit);
   else commit();
 }
-else if (clOf(ev?.target, OVERLAY_IGN_SEL)) ra(b, 'data-ag-borealis-focused');
+else if (clOf(ev?.target, OVERLAY_IGN_SEL)) setBoxFocus(b, false);
 };
 const onFo = (ev) => {
 const b = boxOf(ev);
 if (b && !isComposerTextTarget(ev.relatedTarget, b)) {
-  ra(b, 'data-ag-borealis-focused');
+  setBoxFocus(b, false);
   if (aiBeat === 'typing') applyBeat('idle');
 }
 };
@@ -687,9 +719,11 @@ if (mods.showBorealisToast === showBorealisToast) delete mods.showBorealisToast;
 if (mods.syncTopbarSwarmPill === syncTopbarSwarmPill) delete mods.syncTopbarSwarmPill;
 for (const n of qa(doc, '.ag-br-drop-overlay')) rm(n);
 ra(doc?.documentElement, 'data-ag-br-view');
-for (const n of qa(doc, '[data-ag-borealis-focused]')) ra(n, 'data-ag-borealis-focused');
+for (const n of qa(doc, '[data-ag-borealis-focused],[data-ag-br-focused]')) { ra(n, 'data-ag-borealis-focused'); ra(n, 'data-ag-br-focused'); }
 for (const n of qa(doc, '[data-ag-br-drag-over]')) ra(n, 'data-ag-br-drag-over');
 for (const n of qa(doc, '[data-ag-br-ai-beat]')) ra(n, 'data-ag-br-ai-beat');
+ra(doc?.documentElement, 'data-ag-br-ai-beat');
+ra(doc?.documentElement, 'data-ag-br-focused');
 for (const n of qa(doc, '[data-flex],[data-push]')) { ra(n, 'data-flex'); ra(n, 'data-push'); }
 for (const n of qa(doc, '.ag-br-chip-exiting')) n.classList?.remove?.('ag-br-chip-exiting');
 for (const n of qa(doc, '.surface-composer')) n.classList?.remove?.('is-br-send-ripple', 'is-fluid-send');

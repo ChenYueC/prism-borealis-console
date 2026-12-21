@@ -195,6 +195,17 @@ function createAssetBridge() {
     return out;
   }
 
+  function decodeBase64ToBlob(b64, mime) {
+    const mt = mime || 'application/octet-stream';
+    const BlobCtor = root.Blob || globalThis.Blob;
+    if (isFn(root.fetch)) {
+      return root.fetch(`data:${mt};base64,${b64}`)
+        .then((r) => { if (!r.ok) throw 0; return r.blob(); })
+        .catch(() => new BlobCtor([decodeBase64ToBytes(b64)], { type: mt }));
+    }
+    return Promise.resolve(new BlobCtor([decodeBase64ToBytes(b64)], { type: mt }));
+  }
+
   function mimeFromPath(relPath) {
     const lo = String(relPath || '').toLowerCase();
     if (lo.endsWith('.webp')) return 'image/webp';
@@ -236,9 +247,11 @@ function createAssetBridge() {
 
     if (errMsg) { waiter.reject(new Error(errMsg)); return; }
     try {
-      const payloadBytes = base64
-        ? decodeBase64ToBytes(base64)
-        : (bytes instanceof Uint8Array ? bytes : (bytes instanceof ArrayBuffer ? new Uint8Array(bytes) : null));
+      if (base64) {
+        decodeBase64ToBlob(base64, mimeType).then(waiter.resolve, () => waiter.reject(new Error('theme_asset_decode_failed')));
+        return;
+      }
+      const payloadBytes = bytes instanceof Uint8Array ? bytes : (bytes instanceof ArrayBuffer ? new Uint8Array(bytes) : null);
       if (!payloadBytes) throw new Error('theme_asset_payload_invalid');
       const BlobCtor = root.Blob || globalThis.Blob;
       waiter.resolve(new BlobCtor([payloadBytes], { type: mimeType || 'application/octet-stream' }));

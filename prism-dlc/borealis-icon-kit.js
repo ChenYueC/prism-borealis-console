@@ -94,62 +94,64 @@ const OV_TAB = mkRx('review|diff|change|审查|变更|diff;file|explorer|文件|
 const NAV_TAB = mkRx('account|profile|账户|帳戶|账号|帳號|user;appearance|theme|外观|外觀|主题|palette;general|常规|常規|通用|sliders;application|\\bapp\\b|应用|應用|app-grid;shortcut|keybind|hotkey|快捷键|快捷鍵|keyboard;notif|通知|bell;model|模型|cpu;env|environment|runtime|环境|環境|env-box;browser|浏览器|瀏覽器|globe;project|workspace|项目|項目|工作区|workspace-box;conversation|chat|session|会话|會話|对话|message-square;feedback|反馈|反饋|bug|report|feedback;editor|编辑器|編輯器|code;privacy|security|perm|隐私|安全|权限|shield;plugin|mcp|ext|插件|plugins;agent|swarm|代理|sparkle;voice|audio|语音|語音|mic;billing|plan|usage|quota|配额|账单|订阅|bolt;import|导入|匯入|download;help|about|support|帮助|关于|help-circle');
 const NAV_SCREENS = Object.freeze({ general: 'sliders', projects: 'workspace-box', agents: 'sparkle', environments: 'env-box', agentaccess: 'shield', app: 'app-grid', appearance: 'palette', shortcuts: 'keyboard', notifications: 'bell', models: 'cpu', credentials: 'shield', customizations: 'sliders', browser: 'globe', developer: 'code', running: 'bolt', 'jetski chat': 'message-square', 'provide feedback': 'feedback', conversations: 'message-square', account: 'user', permissions: 'shield', 'project general': 'sliders', 'project folders': 'folder', 'project agent': 'sparkle', plugins: 'plugins', voice: 'mic', billing: 'bolt', import: 'download', about: 'help-circle' });
 function createIconKitController(doc) {
-let destroyed = false, polarity = 'dark', brandSeq = 1;
-const mBrands = new Map(), mIcons = new Map(), mNavs = new Set(), hidSvgs = new Set();
-const getKit = () => root.__agPrismBorealisKitEngine || null;
-const canMicro = () => isFn(root.DOMParser) && isFn(doc?.importNode);
-const isExcludedHost = (h) => !h || !!h.hidden || !!cl(h, EXCLUDED_HOST_SEL);
-const markWrap = (h, w) => { for (let x = w?.parentElement; x && x !== h; x = x.parentElement) if (!String(x.textContent || '').trim()) sa(x, ICON_WRAP, '1'); };
-const mkWrap = (cls, sz, kid) => {
-const w = doc.createElement('span'); w.className = cls; sa(w, OWNED, '1'); sa(w, 'aria-hidden', 'true');
-if (sz && w.style) { w.style.width = `${sz}px`; w.style.height = `${sz}px`; }
-w.appendChild(kid); return w;
+let destroyed=false,polarity='dark',brandSeq=1,hydratedDoc=false;
+const mBrands=new Map(),mIcons=new Map(),mNavs=new Set(),hidSvgs=new Set(),doneEls=new WeakSet();
+const isStreamBurst=()=>ga(doc?.documentElement,'data-ag-cs-stream-active')==='1'||Boolean((root.__agPrismDomBus||root.__agDomBus)?.isStreaming?.());
+const getKit=()=>root.__agPrismBorealisKitEngine||null;
+const canMicro=()=>isFn(root.DOMParser)&&isFn(doc?.importNode);
+const isExcludedHost=(h)=>!h||!!h.hidden||!!cl(h,EXCLUDED_HOST_SEL);
+const markWrap=(h,w)=>{for(let x=w?.parentElement;x&&x!==h;x=x.parentElement)if(!String(x.textContent||'').trim())sa(x,ICON_WRAP,'1');};
+const mkWrap=(cls,sz,kid)=>{
+const w=doc.createElement('span');w.className=cls;sa(w,OWNED,'1');sa(w,'aria-hidden','true');
+if(sz&&w.style){w.style.width=`${sz}px`;w.style.height=`${sz}px`;}
+w.appendChild(kid);return w;
 };
-const hideSvg = (svg) => { if (!svg) return; if (!g1(svg, HIDDEN_SVG)) sa(svg, HIDDEN_SVG, '1'); sp(svg, 'display', 'none', 'important'); sp(svg, 'visibility', 'hidden', 'important'); hidSvgs.add(svg); };
-const hideOrigSvgs = (host, onlyFirst) => {
-if (!isFn(host?.querySelectorAll)) return null;
-for (const n of qsa(host, '.ag-anim-icon')) rm(n);
-if (host.hasAttribute?.('data-ag-cs-icon-injected')) ra(host, 'data-ag-cs-icon-injected');
-let first = null;
-for (const s of qsa(host, 'svg')) {
-if (g1(s, KIT_SVG) || cl(s, `.ag-br-kit-icon,.ag-br-settings-caret,.ag-br-mp-trig-icon,[${OWNED}="1"]`)) continue;
-hideSvg(s); if (!first) first = s; if (onlyFirst) break;
+const hideSvg=(svg)=>{if(!svg)return;if(!g1(svg,HIDDEN_SVG))sa(svg,HIDDEN_SVG,'1');sp(svg,'display','none','important');sp(svg,'visibility','hidden','important');hidSvgs.add(svg);};
+const hideOrigSvgs=(host,onlyFirst)=>{
+if(!isFn(host?.querySelectorAll))return null;
+for(const n of qsa(host,'.ag-anim-icon'))rm(n);
+if(host.hasAttribute?.('data-ag-cs-icon-injected'))ra(host,'data-ag-cs-icon-injected');
+let first=null;
+for(const s of qsa(host,'svg')){
+if(g1(s,KIT_SVG)||cl(s,`.ag-br-kit-icon,.ag-br-settings-caret,.ag-br-mp-trig-icon,[${OWNED}="1"]`))continue;
+hideSvg(s);if(!first)first=s;if(onlyFirst)break;
 }
 return first;
 };
-const keepVisible = (wrap) => {
-if (!wrap) return;
-for (const n of qsa(wrap, '.ag-anim-icon')) rm(n);
-for (const s of qsa(wrap, `[${KIT_SVG}="1"]`)) { ra(s, 'data-ag-cs-orig-svg'); ra(s, 'hidden'); ok(() => { s.hidden = false; sp(s, 'display', null); }); }
+const keepVisible=(wrap)=>{
+if(!wrap)return;
+for(const n of qsa(wrap,'.ag-anim-icon'))rm(n);
+for(const s of qsa(wrap,`[${KIT_SVG}="1"]`)){ra(s,'data-ag-cs-orig-svg');ra(s,'hidden');ok(()=>{s.hidden=false;sp(s,'display',null);});}
 };
-const hydrateMicroPlate = (node, key) => {
-const oSvg = qs(node, '.v4-micro-layer.is-outline'), fSoft = qs(node, '.v4-micro-layer.is-filled .micro-soft');
-if (!oSvg || !fSoft || qs(oSvg, '.v4-micro-plate') || !isFn(fSoft.cloneNode)) return node;
-const g = ok(() => fSoft.cloneNode(true)); if (!g) return node;
-sa(g, 'class', 'v4-micro-plate'); sa(g, 'opacity', '0.22');
-if (ENGINE_PLATE_TF[key]) sa(g, 'transform', ENGINE_PLATE_TF[key]);
-if (key === 'attach') for (const st of qsa(g, '[stroke-width]')) sa(st, 'stroke-width', '3.5');
-if (oSvg.firstChild) oSvg.insertBefore(g, oSvg.firstChild); else oSvg.appendChild(g);
+const hydrateMicroPlate=(node,key)=>{
+const oSvg=qs(node,'.v4-micro-layer.is-outline'),fSoft=qs(node,'.v4-micro-layer.is-filled .micro-soft');
+if(!oSvg||!fSoft||qs(oSvg,'.v4-micro-plate')||!isFn(fSoft.cloneNode))return node;
+const g=ok(()=>fSoft.cloneNode(true));if(!g)return node;
+sa(g,'class','v4-micro-plate');sa(g,'opacity','0.22');
+if(ENGINE_PLATE_TF[key])sa(g,'transform',ENGINE_PLATE_TF[key]);
+if(key==='attach')for(const st of qsa(g,'[stroke-width]'))sa(st,'stroke-width','3.5');
+if(oSvg.firstChild)oSvg.insertBefore(g,oSvg.firstChild);else oSvg.appendChild(g);
 return node;
 };
-const makeIconNode = (isMicro, key, size) => {
-const kit = getKit();
-if (isMicro && canMicro() && isFn(kit?.createMicroIconDual)) { const m = ok(() => kit.createMicroIconDual(key, size || 16)); if (m) return hydrateMicroPlate(m, key); }
-if (DUAL_GLYPHS[key]) return buildDualSvg(doc, key, size);
-return isFn(kit?.[key]) ? ok(() => kit[key](size || 15)) : null;
+const makeIconNode=(isMicro,key,size)=>{
+const kit=getKit();
+if(isMicro&&canMicro()&&isFn(kit?.createMicroIconDual)){const m=ok(()=>kit.createMicroIconDual(key,size||16));if(m)return hydrateMicroPlate(m,key);}
+if(DUAL_GLYPHS[key])return buildDualSvg(doc,key,size);
+return isFn(kit?.[key])?ok(()=>kit[key](size||15)):null;
 };
-const unmountHost = (host) => {
-const cur = mIcons.get(host); if (!cur) return;
+const unmountHost=(host)=>{
+const cur=mIcons.get(host);if(!cur)return;
+doneEls.delete(host);
 rm(cur.wrap);
-ra(host, cur.mode < 2 ? SWAPPED : LEAD_SWAPPED);
+ra(host,cur.mode<2?SWAPPED:LEAD_SWAPPED);
 mIcons.delete(host);
-for (const w of qsa(host, `[${ICON_WRAP}="1"]`)) ra(w, ICON_WRAP);
-for (const s of qsa(host, `[${HIDDEN_SVG}="1"]`)) { ra(s, HIDDEN_SVG); sp(s, 'display', null); sp(s, 'visibility', null); hidSvgs.delete(s); }
+for(const w of qsa(host,`[${ICON_WRAP}="1"]`))ra(w,ICON_WRAP);
+for(const s of qsa(host,`[${HIDDEN_SVG}="1"]`)){ra(s,HIDDEN_SVG);sp(s,'display',null);sp(s,'visibility',null);hidSvgs.delete(s);}
 };
-const syncProj = (host) => {
-const btn = cl(host, `${T('project-header')},.ag-prism-part-proj-btn`); if (!btn) return;
-const val = ga(btn, 'aria-expanded') === 'true' || ga(btn, 'data-state') === 'open' ? '1' : '0';
-if (ga(host, 'data-ag-br-proj-open') !== val) sa(host, 'data-ag-br-proj-open', val);
+const syncProj=(host)=>{
+const btn=cl(host,`${T('project-header')},.ag-prism-part-proj-btn`);if(!btn)return;
+const val=ga(btn,'aria-expanded')==='true'||ga(btn,'data-state')==='open'?'1':'0';
+if(ga(host,'data-ag-br-proj-open')!==val)sa(host,'data-ag-br-proj-open',val);
 };
 const mountOnHost=(host,isMicro,key,size,mode,lbl)=>{
 mode=mode||0;
@@ -180,6 +182,7 @@ if(cur?.wrap?.parentNode){cur.wrap.parentNode.insertBefore(wrap,cur.wrap);rm(cur
 else{if(cur)rm(cur.wrap);if(first?.parentNode)first.parentNode.insertBefore(wrap,first);else if(host.firstChild)host.insertBefore(wrap,host.firstChild);else host.appendChild(wrap);}
 markWrap(host,wrap);
 mIcons.set(host,{wrap,specKey,mode,childCount:chN(host),origSvg:first,parent:host.parentElement,isProj:key==='folder-arrow',lbl});
+if(key!=='folder-arrow'&&key!=='collapse'&&key!=='expand')doneEls.add(host);
 };
 const syncModelChevron=(scope)=>{
 const trigs=queryScope(scope,T('model-selector-trigger'));
@@ -216,15 +219,20 @@ else{if(cur)rm(cur.wrap);if(orig?.parentNode===btn)btn.insertBefore(wrap,orig);e
 mBrands.set(btn,{wrap,polarity});
 }
 };
-const isFresh = (host, lbl) => {
-const cur = mIcons.get(host); if (!cur || !cur.wrap.parentNode) return false;
-const cLen = chN(host);
-return cLen >= 0 && cur.childCount === cLen && (!cur.origSvg || cur.origSvg.isConnected !== false) && (lbl === undefined || cur.lbl === lbl) && !host.hidden && cur.parent === host.parentElement && !g1(host, NSH) && !g1(host, SAV);
+const isFresh=(host,lbl)=>{
+const cur=mIcons.get(host);if(!cur||!cur.wrap.parentNode)return false;
+const cLen=chN(host);
+if(cLen<0||cur.childCount!==cLen||(lbl!==undefined&&cur.lbl!==lbl)||host.hidden||cur.parent!==host.parentElement)return false;
+if(doneEls.has(host))return true;
+return(!cur.origSvg||cur.origSvg.isConnected!==false)&&!g1(host,NSH)&&!g1(host,SAV);
 };
-const sync = (np, scopeRoot) => {
-if (destroyed || !doc?.querySelectorAll) return;
-polarity = np === 'light' ? 'light' : 'dark';
-const scope = isFn(scopeRoot?.querySelectorAll) ? scopeRoot : doc;
+const sync=(np,scopeRoot)=>{
+if(destroyed||!doc?.querySelectorAll)return;
+const prevPol=polarity;
+polarity=np==='light'?'light':'dark';
+const scope=isFn(scopeRoot?.querySelectorAll)?scopeRoot:doc;
+if(scope===doc&&hydratedDoc&&polarity===prevPol&&isStreamBurst())return;
+if(scope===doc)hydratedDoc=true;
 const inSc = (sel) => (scope === doc ? qsa(doc, sel) : (scope.nodeType === 1 && (ok(() => scope.matches?.(sel)) || cl(scope, sel)) ? [scope] : qsa(scope, sel)));
 if (scope === doc) {
 for (const [k, v] of [...mIcons]) {

@@ -102,29 +102,71 @@ function buildInjectExpr(payload) {
   const cssJson = JSON.stringify(payload.cssText);
   const hashJson = JSON.stringify(payload.codeHash);
   return `(() => {
+    const __c = ${initJson};
+    const __css = ${cssJson};
     window.__agBrStandaloneInjected = true;
-    window.__agBrStandaloneInit = ${initJson};
-    window.__agPrismBorealisCss = ${cssJson};
+    window.__agBrStandaloneInit = __c;
+    window.__agPrismBorealisCss = __css;
     ${payload.jsBundle}
     const api = window.__agPrismThemePack;
     if (!api || typeof api.init !== 'function') return { ok: false, reason: 'pack-mount-failed' };
     api.__borealisCodeHash = ${hashJson};
-    const cfg = Object.assign({}, ${initJson}, { cssText: ${cssJson} });
+    const cfg = Object.assign({}, __c, { cssText: __css });
     api.init(cfg);
     return { ok: true, codeHash: ${hashJson} };
   })()`;
 }
 
-function buildSyncExpr(payload) {
-  const cfgJson = JSON.stringify({ ...payload.configPayload, cssText: payload.cssText });
+function buildSyncExpr(payload, includeCss = false) {
+  const baseCfg = includeCss
+    ? { ...payload.configPayload, cssText: payload.cssText }
+    : { ...payload.configPayload };
+  const cfgJson = JSON.stringify(baseCfg);
   const updJson = JSON.stringify(payload.configPayload.updateStatus || {});
+  const cssAssign = includeCss
+    ? 'window.__agPrismBorealisCss = __c.cssText;'
+    : "if (typeof window.__agPrismBorealisCss === 'string') __c.cssText = window.__agPrismBorealisCss;";
   return `(() => {
-    window.__agBrStandaloneInit = ${cfgJson};
-    try { window.__agBorealisStandalone?.syncConfig?.(${cfgJson}); } catch {}
+    const __c = ${cfgJson};
+    ${cssAssign}
+    window.__agBrStandaloneInit = __c;
+    try { window.__agBorealisStandalone?.syncConfig?.(__c); } catch {}
     try { window.__agBorealisStandalone?.syncUpdateState?.(${updJson}); } catch {}
-    try { window.__agPrismThemePack?.syncConfig?.(${cfgJson}); } catch {}
+    try { window.__agPrismThemePack?.syncConfig?.(__c); } catch {}
     return { ok: true, mode: 'sync' };
   })()`;
+}
+
+function makeSyncSig(payload) {
+  return `${payload.codeHash}\n${JSON.stringify(payload.configPayload || {})}`;
+}
+
+function fileStatSig(filePath) {
+  try {
+    const st = fs.lstatSync(filePath);
+    return `${st.isSymbolicLink() ? 'L' : (st.isFile() ? 'F' : 'O')}:${st.size}:${st.mtimeMs}:${st.ctimeMs}`;
+  } catch {
+    return 'MISSING';
+  }
+}
+
+function readLockPidLite(pidFile) {
+  try {
+    const st = fs.lstatSync(pidFile);
+    if (st.isSymbolicLink() || !st.isFile() || st.size > 4096) return null;
+    const raw = fs.readFileSync(pidFile, 'utf8').trim();
+    if (!raw) return null;
+    if (/^\d+$/.test(raw)) {
+      const pid = Number.parseInt(raw, 10);
+      return pid > 0 ? { pid, token: '', valid: true } : null;
+    }
+    const parsed = JSON.parse(raw);
+    const pid = Number(parsed?.pid);
+    const token = typeof parsed?.token === 'string' ? parsed.token.trim() : '';
+    return Number.isInteger(pid) && pid > 0 ? { pid, token, valid: true } : null;
+  } catch {
+    return null;
+  }
 }
 
 export function createStandaloneDaemon(opts = {}) {
@@ -142,7 +184,36 @@ export function createStandaloneDaemon(opts = {}) {
   let cachedPayload = null;
   let updater = null;
   const prismOpts = opts.isPidAlive ? { ...paths, isPidAlive: opts.isPidAlive } : paths;
+  const prismManifestPath = path.join(paths.prismPluginDir, 'plugin.json');
+  const prismPidPath = path.join(paths.prismPluginDir, '.daemon.pid');
+  const checkPrismPidAlive = typeof opts.isPidAlive === 'function' ? opts.isPidAlive : defaultIsPidAlive;
+  let prismCache = null;
   let assetHandler = createAssetRpcHandler(paths.dlcDir);
+
+  const detectPrismStatusCached = () => {
+    const manifestSig = fileStatSig(prismManifestPath);
+    const hostCfgSig = fileStatSig(paths.hostConfigPath);
+    const pidSig = fileStatSig(prismPidPath);
+    if (
+      prismCache
+      && prismCache.manifestSig === manifestSig
+      && prismCache.hostCfgSig === hostCfgSig
+      && prismCache.pidSig === pidSig
+    ) {
+      if (!prismCache.status.installed || !prismCache.status.enabled || !prismCache.lock) {
+        return prismCache.status;
+      }
+      let aliveNow = false;
+      try { aliveNow = Boolean(checkPrismPidAlive(prismCache.lock.pid, prismCache.lock)); } catch { aliveNow = false; }
+      if (aliveNow === prismCache.status.daemonAlive) return prismCache.status;
+    }
+    const status = detectPrismStatus(prismOpts);
+    const lock = status.installed && status.enabled && pidSig !== 'MISSING'
+      ? readLockPidLite(prismPidPath)
+      : null;
+    prismCache = { manifestSig, hostCfgSig, pidSig, lock, status };
+    return status;
+  };
 
   const getUpdateStatus = () => updater?.getStatus?.() || {};
 
@@ -199,11 +270,14 @@ export function createStandaloneDaemon(opts = {}) {
   const broadcastConfigSync = async () => {
     const payload = loadPayload(false);
     if (!payload.ok) return;
-    const expr = buildSyncExpr(payload);
+    const sig = makeSyncSig(payload);
+    const expr = buildSyncExpr(payload, false);
     await Promise.allSettled(
-      [...sessions.values()].map((s) => (
-        s.closed ? Promise.resolve() : s.send('Runtime.evaluate', { expression: expr, returnByValue: true }, 2500)
-      )),
+      [...sessions.values()].map(async (s) => {
+        if (s.closed || s.__brSyncSig === sig) return;
+        await s.send('Runtime.evaluate', { expression: expr, returnByValue: true }, 2500);
+        s.__brSyncSig = sig;
+      }),
     );
   };
 
@@ -305,12 +379,15 @@ export function createStandaloneDaemon(opts = {}) {
     }
 
     await ensureBindings(session);
+    const syncSig = makeSyncSig(payload);
     if (probe.hasPack && probe.codeHash === payload.codeHash && probe.hasStandalone) {
+      if (session.__brSyncSig === syncSig) return 'unchanged';
       await session.send(
         'Runtime.evaluate',
-        { expression: buildSyncExpr(payload), returnByValue: true },
+        { expression: buildSyncExpr(payload, false), returnByValue: true },
         3500,
       );
+      session.__brSyncSig = syncSig;
       return 'synced';
     }
     await session.send(
@@ -318,6 +395,7 @@ export function createStandaloneDaemon(opts = {}) {
       { expression: buildInjectExpr(payload), returnByValue: true },
       8000,
     );
+    session.__brSyncSig = syncSig;
     return 'injected';
   };
 
@@ -325,7 +403,7 @@ export function createStandaloneDaemon(opts = {}) {
     if (!running || ticking) return;
     ticking = true;
     try {
-      const prism = detectPrismStatus(prismOpts);
+      const prism = detectPrismStatusCached();
       if (prism.active) {
         await enterYield(true);
         return;
@@ -364,7 +442,7 @@ export function createStandaloneDaemon(opts = {}) {
       configPath: paths.configPath,
       statePath: paths.statePath,
       verifyDlcZipEntries,
-      isPrismActive: () => Boolean(detectPrismStatus(prismOpts).active),
+      isPrismActive: () => Boolean(detectPrismStatusCached().active),
       notifyPrismRefresh: () => notifyPrismConfigRefresh(paths),
       onStateChange: (status) => { void broadcastUpdateState(status); },
       onApplied: () => {

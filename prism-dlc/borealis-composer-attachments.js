@@ -63,7 +63,7 @@ catch { return !String(ed.textContent || '').length; }
 }
 function createComposerAttachmentsController(doc, hooks = {}) {
 const isSusp = typeof hooks.isSuspended === 'function' ? hooks.isSuspended : () => false;
-const boxes = new Map(), timers = new Set(), surfs = new Set(), tagged = new Set();
+const boxes = new Map(), timers = new Set(), rafs = new Set(), surfs = new Set(), tagged = new Set();
 let armed = null, dead = false, attachPulseCount = 0, flipCount = 0;
 const disarm = () => { if (armed) { ra(armed, ARM_A); armed = null; } };
 const prune = () => {
@@ -87,9 +87,15 @@ function catchPulse(box) {
 if (dead || isSusp() || !box) return;
 const sc = qs(box, '.surface-composer') || box;
 if (!sc?.classList) return;
-sc.classList.remove('is-fluid-attach'); void sc.offsetWidth; sc.classList.add('is-fluid-attach');
+const had = sc.classList.contains?.('is-fluid-attach');
+sc.classList.remove('is-fluid-attach');
 surfs.add(sc); attachPulseCount += 1;
-const tid = root.setTimeout?.(() => { timers.delete(tid); sc.classList?.remove?.('is-fluid-attach'); surfs.delete(sc); }, 320);
+const apply = () => { if (!dead && sc.isConnected !== false) sc.classList?.add?.('is-fluid-attach'); };
+if (had && typeof root.requestAnimationFrame === 'function') {
+const rid = root.requestAnimationFrame(() => { rafs.delete(rid); apply(); });
+if (rid) rafs.add(rid);
+} else apply();
+const tid = root.setTimeout?.(() => { timers.delete(tid); sc.classList?.remove?.('is-fluid-attach'); surfs.delete(sc); }, 340);
 if (tid) timers.add(tid);
 }
 function runFlip(chips, prevR, nowR) {
@@ -211,6 +217,8 @@ destroy() {
 dead = true; disarm();
 doc?.removeEventListener?.('pointerdown', onPd, true);
 doc?.removeEventListener?.('keydown', onKd, true);
+for (const rid of rafs) root.cancelAnimationFrame?.(rid);
+rafs.clear();
 for (const tid of timers) root.clearTimeout?.(tid);
 timers.clear();
 for (const sc of surfs) sc.classList?.remove?.('is-fluid-attach');

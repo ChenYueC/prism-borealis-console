@@ -136,7 +136,26 @@ function createCelebrateFx(ctx = {}) {
   const dialClicks = [];
   const tagged = new Set(), hotBranch = new Set(), particles = new Map(), bursts = new Set();
   const timers = new Set(), obsMap = new Map(), liveTrack = new Map(), deepNotes = new Set();
-  const doneSeen = new WeakSet(), artSeen = new WeakSet();
+  const doneSeen = new WeakSet(), artSeen = new WeakSet(), settledTree = new WeakSet();
+  const isStreamBurst = () => {
+    if (ga(doc.documentElement, 'data-ag-cs-stream-active') === '1') return true;
+    const b = rObj.__agPrismDomBus || rObj.__agDomBus;
+    return Boolean(b?.isStreaming?.());
+  };
+  const recentCvScopes = (list) => {
+    const out = [];
+    for (let i = 0; i < list.length; i += 1) {
+      const cv = list[i];
+      if (!cv?.querySelectorAll) continue;
+      const tns = qa(cv, '[data-testid="assistant-message"], [data-testid="turn-container"]');
+      if (tns.length > 3) { out.push(tns[tns.length - 2], tns[tns.length - 1]); continue; }
+      const vp = qs(cv, '[data-testid="autoscroll-viewport"]');
+      const kids = vp?.firstElementChild?.children?.length > 4 ? vp.firstElementChild.children : (vp?.children?.length > 4 ? vp.children : null);
+      if (kids && kids.length > 4) out.push(kids[kids.length - 2], kids[kids.length - 1]);
+      else out.push(cv);
+    }
+    return out.length ? out : list;
+  };
   const momentCounts = { complete: 0, send: 0, approve: 0, artifact: 0, like: 0, copy: 0, swarm_flip: 0, empty_shake: 0, clock_hour: 0, clock_easter: 0, deep_think: 0 };
   let treeCounts = { l0: 0, l1: 0, l2: 0, l3: 0, live: 0 };
 
@@ -454,22 +473,26 @@ function createCelebrateFx(ctx = {}) {
   const tagAttr = (el, k, v) => { sa(el, k, v); if (v != null) tagged.add(el); };
 
   const seenBub = new WeakSet();
-  let lastStreamAt = 0, lastCvEl = null, lastCvCid = '', convQuietUntil = 0;
-  function scanTree(cvs) {
+  let lastStreamAt = 0, lastCvEl = null, lastCvCid = '', convQuietUntil = 0, fullTreeHydrated = false;
+  function scanTree(cvs, scopeArg) {
     const list = cvs || qa(doc, CV_SEL);
-    const streaming = Boolean(qs(doc, STR_SEL));
+    const streaming = Boolean(qs(doc, STR_SEL)) || isStreamBurst();
     const counts = { l0: 0, l1: 0, l2: 0, l3: 0, live: 0 };
     const now = Date.now();
     const curCv = list[0] || null, curCid = curCv ? (ga(curCv, 'data-cascade-id') || '') : '';
     if (curCv !== lastCvEl || (curCid && curCid !== lastCvCid)) {
       lastCvEl = curCv; lastCvCid = curCid;
       convQuietUntil = now + 1000;
+      fullTreeHydrated = false;
     }
     if (streaming) lastStreamAt = now;
     const allowArtSweep = !readReduced() && now - hydratedAt >= 900 && now >= convQuietUntil && (streaming || (lastStreamAt > 0 && now - lastStreamAt <= 2000));
+    const tailOnly = fullTreeHydrated && (Boolean(scopeArg) || streaming);
+    const scanRoots = scopeArg?.querySelectorAll ? [scopeArg] : (tailOnly ? recentCvScopes(list) : list);
+    if (!tailOnly && list.length) fullTreeHydrated = true;
 
-    for (let c = 0; c < list.length; c += 1) {
-      const cv = list[c];
+    for (let c = 0; c < scanRoots.length; c += 1) {
+      const cv = scanRoots[c];
       if (!cv?.querySelectorAll) continue;
       const arts = qa(cv, ART_SEL);
       for (let ai = 0; ai < arts.length; ai += 1) {
@@ -484,55 +507,82 @@ function createCelebrateFx(ctx = {}) {
           seenBub.add(lastB); sendArmedAt = 0;
           if (motionLevel === 'ultra' || motionLevel === 'standard') addTransientClass(lastB, 'ag-br-lv-msg-launch', 420);
         }
-      } else {
+      } else if (!tailOnly) {
         for (const b of qa(cv, BUB_SEL)) seenBub.add(b);
       }
 
       const wHeads = qa(cv, '[data-testid="worked-for-collapsible"]');
       for (let i = 0; i < wHeads.length; i += 1) {
         const h = wHeads[i], body = h.nextElementSibling;
+        const bodyOk = body && visEl(body) && ga(h, 'aria-expanded') !== 'false';
+        if (settledTree.has(h) && !liveTrack.has(h) && ga(h, LVH) === '0' && (!body || (bodyOk ? ga(body, LV0) === '0' : !body.hasAttribute?.(LV0)))) {
+          if (bodyOk) counts.l0 += 1;
+          continue;
+        }
         tagAttr(h, LVH, '0');
         ra(h, LVL);
-        const bodyOk = body && visEl(body) && ga(h, 'aria-expanded') !== 'false';
         const live = isRowLive(h) || (bodyOk && isRowLive(body)) || (streaming && i === wHeads.length - 1 && ga(h, 'data-ag-br-thinking-live') === '1');
         if (bodyOk) { tagAttr(body, LV0, '0'); ra(body, LVL); counts.l0 += 1; }
         else if (body) { ra(body, LV0); ra(body, LVL); ra(body, LVB); }
-        if (live) { if (!liveTrack.has(h)) liveTrack.set(h, now); counts.live += 1; }
+        if (live) { settledTree.delete(h); if (!liveTrack.has(h)) liveTrack.set(h, now); counts.live += 1; }
         else if (liveTrack.has(h)) {
           const dt = now - liveTrack.get(h); liveTrack.delete(h);
           if (parseThinkSec(h, dt) >= 15 && !qs(h, '.ag-br-deep-note')) { mountDeepNote(h); momentCounts.deep_think += 1; }
           if (!doneSeen.has(h) && (dt >= 900 || (body && qa(body, L2_SEL).length >= 2))) { doneSeen.add(h); triggerMoment('complete', h); }
+          settledTree.add(h);
+        } else {
+          settledTree.add(h);
         }
       }
 
       for (const th of qa(cv, '[data-testid="thinking-collapsible-trigger"]')) {
+        const tb = th.nextElementSibling;
+        const exp = ga(th, 'aria-expanded') === 'true';
+        if (settledTree.has(th) && !liveTrack.has(th) && (!exp ? (!tb || ga(tb, LV0) !== '3') : (tb && ga(tb, LV0) === '3')) && ga(th, 'data-ag-br-thinking-live') !== '1') {
+          if (exp && tb && ga(tb, LV0) === '3') counts.l3 += 1;
+          continue;
+        }
         const live = isRowLive(th);
-        if (live) { if (!liveTrack.has(th)) liveTrack.set(th, now); }
+        if (live) { settledTree.delete(th); if (!liveTrack.has(th)) liveTrack.set(th, now); }
         else if (liveTrack.has(th)) {
           const dt = now - liveTrack.get(th); liveTrack.delete(th);
           if (parseThinkSec(th, dt) >= 15 && !qs(th, '.ag-br-deep-note')) { mountDeepNote(th); momentCounts.deep_think += 1; }
           if (!doneSeen.has(th) && dt >= 1100 && !cl(th, `[${LV0}="0"]`)) { doneSeen.add(th); triggerMoment('complete', th); }
+          settledTree.add(th);
+        } else {
+          settledTree.add(th);
         }
-        const tb = th.nextElementSibling;
-        const tbOk = tb && visEl(tb) && ga(th, 'aria-expanded') === 'true' && !qs(tb, '[data-testid="tool-group-collapsible"], [data-testid="worked-for-collapsible"]');
+        const tbOk = tb && visEl(tb) && exp && !qs(tb, '[data-testid="tool-group-collapsible"], [data-testid="worked-for-collapsible"]');
         if (tbOk) { tagAttr(tb, LV0, '3'); counts.l3 += 1; }
         else if (tb && ga(tb, LV0) === '3') ra(tb, LV0);
       }
 
       for (const gh of qa(cv, '[data-testid="tool-group-collapsible"]')) {
-        tagAttr(gh, LVH, '1'); ra(gh, LVL);
         const gb = gh.nextElementSibling, gbOk = gb && visEl(gb) && ga(gh, 'aria-expanded') !== 'false';
+        if (settledTree.has(gh) && ga(gh, LVH) === '1' && (!gb || (gbOk ? ga(gb, LV0) === '1' : !gb.hasAttribute?.(LV0)))) {
+          if (gbOk) counts.l1 += 1;
+          continue;
+        }
+        tagAttr(gh, LVH, '1'); ra(gh, LVL);
         if (gbOk) { tagAttr(gb, LV0, '1'); ra(gb, LVL); counts.l1 += 1; }
         else if (gb) { ra(gb, LV0); ra(gb, LVL); ra(gb, LVB); }
+        settledTree.add(gh);
       }
 
       for (const row of qa(cv, L2_SEL)) {
         if (!row || cl(row, `[${OW}="1"], [data-testid="overview-panel"], [data-testid="step-plan"], [data-testid="step-plan-card"]`)) continue;
         if (row.matches?.('[data-testid="worked-for-collapsible"], [data-testid="tool-group-collapsible"], [data-testid="thinking-collapsible-trigger"], [data-testid="step-plan-item"], [data-testid="subagent-node"]')) continue;
+        const det = row.nextElementSibling, exp = ga(row, 'aria-expanded') === 'true';
+        if (settledTree.has(row) && ga(row, LV0) === '2' && ga(row, 'data-ag-br-step-state') !== 'active' && (!exp ? (!det || ga(det, LV0) !== '3') : (det && ga(det, LV0) === '3'))) {
+          counts.l2 += 1;
+          if (exp && det && ga(det, LV0) === '3') counts.l3 += 1;
+          continue;
+        }
         tagAttr(row, LV0, '2'); ra(row, LVL); counts.l2 += 1;
-        if (isRowLive(row)) counts.live += 1;
-        const det = row.nextElementSibling;
-        if (ga(row, 'aria-expanded') === 'true') {
+        const rLive = isRowLive(row);
+        if (rLive) { settledTree.delete(row); counts.live += 1; }
+        else settledTree.add(row);
+        if (exp) {
           if (det && visEl(det) && !det.matches?.(L2_SEL) && !qs(det, '[data-testid="tool-group-collapsible"]')) { tagAttr(det, LV0, '3'); counts.l3 += 1; }
         } else if (det && ga(det, LV0) === '3') {
           ra(det, LV0);
@@ -543,8 +593,10 @@ function createCelebrateFx(ctx = {}) {
         tagAttr(cmd, LV0, '3'); counts.l3 += 1;
       }
     }
-    for (const el of Array.from(tagged)) if (!el || el.isConnected === false) tagged.delete(el);
-    treeCounts = counts;
+    if (!tailOnly) {
+      for (const el of Array.from(tagged)) if (!el || el.isConnected === false) tagged.delete(el);
+      treeCounts = counts;
+    }
   }
 
   const scheduleScan = () => {
@@ -639,7 +691,7 @@ function createCelebrateFx(ctx = {}) {
     if (motionLevel === 'off') { clearHot(); for (const b of bursts) rm(b); bursts.clear(); }
     const cvs = qa(doc, CV_SEL);
     bindObservers(cvs);
-    scanTree(cvs);
+    scanTree(cvs, cfg?.scope);
     syncMastheadParticles();
     syncSwarmOdo();
     scheduleHourChime();

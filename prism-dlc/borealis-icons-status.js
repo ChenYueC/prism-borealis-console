@@ -89,7 +89,7 @@ let deadF=false,pol='dark',sus=false,col=false,rInit=false,lHome=false;
 let lDirty=true,pDirty=true,eng=null,wid=1,rSig='',pKey='',pCss='';
 let rBox=null,mPill=null,mList=null,lRow=null,mRaf=0,pRaf=0,hRaf=0,tipT=0,tipRaf=0,scUntil=0,pLastW=-1,lcK='',lcSb=null,lcTm=null;
 let tipEl=null,tipTxt=null,tipAnc=null,tipM='',tipSv=null,hiEl=null;
-let obsTb=null,hObs=null,tObs=null,lRo=null,lObs=null,oList=null,bObs=null;
+let obsTb=null,hObs=null,tObs=null,lRo=null,lObs=null,oList=null;
 let wExp=true,mColAt=0,keepA=false,foldCool=0,unsubSt=null,subSt=null,lastSbRef=null,lastSpRef=null,lastSp2Ref=null,lastSbOpen=null,lastKdEv=null;
 const Tms={},mCar=new Map(),mAv=new Map(),slots=new Map(),ovMem=new Map(),pIds=new Set();
 const repSp=new Set(),mRows=new Set(),mTms=new Set(),rowIds=new WeakMap(),slotTid=new WeakMap(),lsns=[];
@@ -368,9 +368,9 @@ if(!list?.getBoundingClientRect||(!f&&iDR()))return{m:0};
 const row=c||h?null:qs(list,ACT_ROW);
 if(!row?.getBoundingClientRect)return{m:1,clr:1,imm:!!(c||h)};
 if(!f&&!pDirty&&iNM&&lRo&&lObs&&list===mList&&row===lRow&&pn(mPill)===list&&g1(mPill,VIS)&&pKey)return{m:2};
-const lr=brOf(list),rr=brOf(row);
-if(rr.width<8||rr.height<8||lr.width<20)return{m:1,clr:0,imm:false};
-return{m:3,row,px:Math.round(rr.left-lr.left+(list.scrollLeft||0)),py:Math.round(rr.top-lr.top+(list.scrollTop||0)),pw:Math.round(rr.width),ph:Math.round(rr.height)};
+const lr=brOf(list),rr=brOf(row),sl=list.scrollLeft||0,st=list.scrollTop||0;
+if(!rr||!lr||rr.width<8||rr.height<8||lr.width<20)return{m:1,clr:0,imm:false};
+return{m:3,row,px:Math.round(rr.left-lr.left+sl),py:Math.round(rr.top-lr.top+st),pw:Math.round(rr.width),ph:Math.round(rr.height)};
 };
 const cPl=(list,clr)=>{if(mPill)sa(mPill,VIS,'0');if(list)ra(list,M_RDY);if(clr)lRow=null;pKey='';pLastW=-1;};
 const aPl=(list,s,f)=>{
@@ -496,16 +496,16 @@ const rBt=(full)=>{
 const list=gL(),kp=shK(),nc=iCN(kp),hm=isHome();
 if(nc!==col||hm!==lHome||kp!==keepA)pDirty=true;
 lHome=hm;
+const wrote=Boolean(full||lDirty);
 if(full){pRf();syncSet(gSb(),1);sSt(list);}else if(lDirty){pRf();sSt(list);}
 sRl(list,nc,kp);sCS();
-if(!nc&&!hm&&(pDirty||list!==mList)&&iNM&&isFn(root.requestAnimationFrame)){
+if(!nc&&!hm&&(pDirty||wrote||list!==mList)&&isFn(root.requestAnimationFrame)){
 if(!pRaf)pRaf=raf(()=>{pRaf=0;sPl(false);});
 return;
 }
 aPl(list,rPl(list,nc,hm,false),false);
 };
 const sSy =(ms)=> setT('loc',()=> rBt(false), ms == null ? 16:ms);
-const hasHc =()=>{for(const k of slots.keys())if(k.startsWith('hc:'))return true;return false;};
 const bSt=()=>{
 const st=getSt();if(!st||!isFn(st.subscribe)||(unsubSt&&subSt===st))return;
 if(unsubSt){ok(unsubSt);unsubSt=subSt=null;}
@@ -575,7 +575,6 @@ if(lay){if(iDR())return;const kp=shK();if(kp!==keepA)setKeep(kp);pDirty=true;sSy
 });
 const tb=gTb();
 if(tb!==obsTb){off(tObs);tObs=null;obsTb=tb;if(tb)tObs=mkObs(tb,{attributes:true,attributeFilter:[AEXP]},()=>{const kp=shK();if(kp!==keepA){setKeep(kp);rBt(false);return;}pDirty=true;sSy(0);});}
-if(!bObs&&doc?.body)bObs=mkObs(doc.body,{childList:true},()=>{if(!deadF&&(qs(doc,HC_SEL)||hasHc()))setT('hc',()=>sSt(gL()),16);});
 };
 const sync=(np,ns,ovO=false,sbL=false)=>{
 if(deadF)return;
@@ -592,7 +591,7 @@ if(deadF)return;deadF=true;hideTip();
 for(const k in Tms)if(Tms[k]){root.clearTimeout?.(Tms[k]);Tms[k]=0;}
 for(const r of[mRaf,pRaf,hRaf])caf(r);mRaf=pRaf=hRaf=0;
 if(hiEl){ra(hiEl,WS_HI);hiEl=null;}
-for(const o of[hObs,tObs,bObs])off(o);hObs=tObs=obsTb=bObs=null;dtL();
+for(const o of[hObs,tObs])off(o);hObs=tObs=obsTb=null;dtL();
 for(const[t,ev,fn,cap]of lsns)ok(()=>t.removeEventListener?.(ev,fn,cap));
 lsns.length=0;ok(unsubSt);unsubSt=subSt=lastSbRef=lastSpRef=lastSp2Ref=lastSbOpen=lastKdEv=null;
 ok(()=>eng?.destroy?.());eng=null;
