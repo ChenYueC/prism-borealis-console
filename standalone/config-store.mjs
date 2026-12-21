@@ -13,6 +13,9 @@ export const DEFAULT_CONFIG = Object.freeze({
   borealisHomePreset: 'terracotta',
   themeOverride: 'dark',
   motionLevel: 'standard',
+  performanceMode: 'balanced',
+  targetFps: '60',
+  batterySaver: 'off',
   sidebarCompact: false,
   soundEnabled: true,
   autoUpdate: true,
@@ -33,6 +36,8 @@ const DEFAULT_UPDATE_STATE = Object.freeze({
 
 const PRESET_SET = new Set(ALLOWED_PRESETS);
 const MOTION_SET = new Set(ALLOWED_MOTIONS);
+const PERF_SET = new Set(['quality', 'balanced', 'performance', 'eco']);
+const FPS_SET = new Set(['60', '120', '180', 'native']);
 const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 
 function sanitizeConfig(raw) {
@@ -46,6 +51,17 @@ function sanitizeConfig(raw) {
   const rawMotion = typeof src.motionLevel === 'string' ? src.motionLevel.trim().toLowerCase() : '';
   const motionNorm = rawMotion === 'full' ? 'ultra' : rawMotion === 'reduced' ? 'subtle' : rawMotion;
   const motionLevel = MOTION_SET.has(motionNorm) ? motionNorm : DEFAULT_CONFIG.motionLevel;
+  const rawPerf = typeof src.performanceMode === 'string' ? src.performanceMode.trim().toLowerCase() : '';
+  const performanceMode = PERF_SET.has(rawPerf) ? rawPerf : DEFAULT_CONFIG.performanceMode;
+  const rawFps = src.targetFps == null ? '' : String(src.targetFps).trim().toLowerCase();
+  const targetFps = FPS_SET.has(rawFps) ? rawFps : DEFAULT_CONFIG.targetFps;
+  const rawBat = src.batterySaver;
+  const batNorm = rawBat === true || rawBat === 1 ? 'on'
+    : rawBat === false || rawBat === 0 ? 'off'
+      : (typeof rawBat === 'string' ? rawBat.trim().toLowerCase() : '');
+  const batterySaver = (batNorm === 'on' || batNorm === 'true' || batNorm === '1')
+    ? 'on'
+    : ((batNorm === 'off' || batNorm === 'false' || batNorm === '0') ? 'off' : DEFAULT_CONFIG.batterySaver);
   const repoCand = typeof src.updateRepo === 'string' ? src.updateRepo.trim() : '';
   const updateRepo = REPO_RE.test(repoCand) ? repoCand : DEFAULT_CONFIG.updateRepo;
   const apiBase = typeof src.updateApiBase === 'string' ? src.updateApiBase.trim() : '';
@@ -58,6 +74,9 @@ function sanitizeConfig(raw) {
     borealisHomePreset: preset,
     themeOverride,
     motionLevel,
+    performanceMode,
+    targetFps,
+    batterySaver,
     sidebarCompact: Boolean(src.sidebarCompact),
     soundEnabled: src.soundEnabled !== false,
     autoUpdate: src.autoUpdate !== false,

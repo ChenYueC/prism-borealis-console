@@ -563,6 +563,17 @@ const onDe = (ev) => { if (!hasFiles(ev)) return; const b = boxOf(ev); if (b) { 
 const onDo = (ev) => { if (!hasFiles(ev)) return; const b = boxOf(ev); if (b && ga(b, 'data-ag-br-drag-over') !== '1') { ensureRip(); sa1(b, 'data-ag-br-drag-over', '1'); } };
 const onDl = (ev) => { if (!dDep) return; const b = boxOf(ev); if (!b) return; dDep = Math.max(0, dDep - 1); if (!dDep) ra(b, 'data-ag-br-drag-over'); };
 const onHs = (ev) => { if (dead) return; lSend = Math.max(lSend, Number(ev?.detail?.at) || Date.now()); if (ev?.detail?.box) triggerSendRipple(ev.detail.box); };
+const CHIP_BTN_SEL = '[data-testid="attached-context-pill"] button,[data-testid="input-attachment"] button,[data-ag-attachment-chip="1"] button';
+const PREVIEW_BTN_RE = /preview|open|view|expand|zoom|\u9884\u89c8|\u67e5\u770b|\u653e\u5927/i;
+const REMOVE_BTN_RE = /remove|delete|dismiss|clear|close|\u79fb\u9664|\u5220\u9664|\u53d6\u6d88|\u5173\u95ed/i;
+const isAttachRemoveBtn = (btn) => {
+  if (!btn || btn.nodeType !== 1) return false;
+  if (qs(btn, 'img,video,canvas')) return false;
+  const meta = `${ga(btn, 'aria-label') || ''} ${ga(btn, 'title') || ''} ${ga(btn, 'data-testid') || ''} ${ga(btn, 'data-tooltip-id') || ''}`;
+  if (PREVIEW_BTN_RE.test(meta)) return false;
+  if (REMOVE_BTN_RE.test(meta)) return true;
+  return Boolean(qs(btn, 'svg.lucide-x,svg[data-lucide="x"]'));
+};
 const onNav = (ev) => {
 if (dead) return;
 const t = typeof ev?.target?.closest === 'function' ? ev.target : ev?.target?.parentNode;
@@ -585,10 +596,18 @@ const permBtn = clOf(t, '[data-testid="permissions-selector-trigger"],[data-test
 if (permBtn) pulseCls(permBtn, 'ag-br-perm-pop', 280);
 const regenBtn = clOf(t, '[data-testid*="regenerate" i],[aria-label*="Regenerate" i],[aria-label*="\u91cd\u8bd5"],[aria-label*="\u91cd\u65b0\u751f\u6210"]');
 if (regenBtn) pulseCls(regenBtn, 'ag-br-regen-spin', 420);
-const chipRm = clOf(t, '[data-testid="attached-context-pill"] button,[data-testid="input-attachment"] button,[data-ag-attachment-chip="1"] button');
-if (chipRm) {
+const chipRm = clOf(t, CHIP_BTN_SEL);
+if (chipRm && isAttachRemoveBtn(chipRm)) {
   const ch = clOf(chipRm, '[data-testid="attached-context-pill"],[data-testid="input-attachment"],[data-ag-attachment-chip="1"]');
-  if (ch) { ch.classList?.add?.('ag-br-chip-exiting'); snapCard(ch, 'chip'); }
+  if (ch) {
+    ch.classList?.add?.('ag-br-chip-exiting');
+    snapCard(ch, 'chip');
+    const tid = setTimeout(() => {
+      tms.delete(tid);
+      if (!dead && ch.isConnected !== false) ch.classList?.remove?.('ag-br-chip-exiting');
+    }, 320);
+    tms.add(tid);
+  }
 }
 const fxBtn = clOf(t, `${FLEX_GRP} button, ${FLEX_GRP} a`);
 if (fxBtn) triggerFlexPush(fxBtn);
@@ -672,6 +691,7 @@ for (const n of qa(doc, '[data-ag-borealis-focused]')) ra(n, 'data-ag-borealis-f
 for (const n of qa(doc, '[data-ag-br-drag-over]')) ra(n, 'data-ag-br-drag-over');
 for (const n of qa(doc, '[data-ag-br-ai-beat]')) ra(n, 'data-ag-br-ai-beat');
 for (const n of qa(doc, '[data-flex],[data-push]')) { ra(n, 'data-flex'); ra(n, 'data-push'); }
+for (const n of qa(doc, '.ag-br-chip-exiting')) n.classList?.remove?.('ag-br-chip-exiting');
 for (const n of qa(doc, '.surface-composer')) n.classList?.remove?.('is-br-send-ripple', 'is-fluid-send');
 },
 };

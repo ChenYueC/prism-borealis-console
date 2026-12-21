@@ -60,7 +60,7 @@ color-scheme:dark!important;
 --font-sans:var(--ag-prism-font-sans)!important;--font-mono:var(--ag-prism-font-mono)!important;--editor-font-family:var(--ag-prism-font-mono)!important;--ag-cs-mono-stack:var(--b-mn);--ag-m1:var(--b-mn);
 --content:var(--6)!important;--body-background:var(--6)!important;--color-background:var(--6)!important;
 --sidebar:var(--b-sh)!important;--color-sidebar:var(--b-sh)!important;--shell:var(--b-sh)!important;--shell-canvas:var(--b-sh)!important;--ag-cs-sidebar:var(--b-sh)!important;--ag-prism-winbar-bg:var(--b-sh)!important;
---color-card:var(--3)!important;--onyx-well:var(--4)!important;--onyx-key:var(--b-ok)!important;
+--color-card:var(--3)!important;--onyx-frame:var(--6)!important;--onyx-well:var(--4)!important;--onyx-raised:var(--3)!important;--onyx-selected:var(--b-pa)!important;--onyx-key:var(--b-ok)!important;
 --nux-focus-ring:var(--b-ac)!important;--focus-ring-color:var(--b-ac)!important;
 --sdk-background:var(--6)!important;--sdk-toolbar-bg:var(--b-wb)!important;--sdk-sidebar-bg:var(--b-sh)!important;--sdk-scrollbar-popover-bg:var(--3)!important;
 --vscode-editor-background:var(--6)!important;--vscode-editorGutter-background:var(--6)!important;

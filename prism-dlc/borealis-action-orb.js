@@ -217,11 +217,22 @@ return ed ? String(ed.value !== undefined ? ed.value : (ed.textContent || '')).t
 }
 function createActionOrbController(ctx) {
 const doc = root.document, insts = new Map(), tms = new Set();
-let rafId = 0, lastMs = 0, drawCount = 0, dead = false, lastRunChk = 0, vtPaused = false;
+const FPS_SET = new Set(['60', '120', '180', 'native']);
+let rafId = 0, lastMs = 0, lastDrawMs = 0, drawCount = 0, dead = false, lastRunChk = 0, vtPaused = false;
 const isRedNow = () => {
 const m = ga(doc?.documentElement, 'data-ag-borealis-motion');
 return Boolean(ctx.isReducedMotion?.() || m === 'off' || m === 'reduced');
 };
+const readPolicy = () => {
+const h = doc?.documentElement;
+const rf = String(ga(h, 'data-ag-br-fps') || ga(h, 'data-ag-cs-target-fps') || ga(h, 'data-ag-cs-fps') || '60').trim().toLowerCase();
+const fps = FPS_SET.has(rf) ? rf : '60';
+const bat = ga(h, 'data-ag-br-battery') === 'on' || ga(h, 'data-ag-cs-battery') === 'on';
+const pm = String(ga(h, 'data-ag-cs-perf-mode') || '').trim().toLowerCase();
+const m = String(ga(h, 'data-ag-borealis-motion') || ga(h, 'data-ag-cs-motion') || '').trim().toLowerCase();
+return { fps, bat, eco: bat || pm === 'performance' || pm === 'eco', subtle: m === 'subtle' };
+};
+const wakeS = (s) => { s.rAt = nowMs(); s.pKey = ''; };
 function launchOut(s) {
 if (!s?.sl) return;
 sa1(s.sl, 'data-launch-out', 'true');
@@ -235,13 +246,13 @@ const cv = ce(doc, 'canvas', { class: 'ag-br-orb-canvas' }), c2 = typeof cv.getC
 if (cv.style) { cv.style.width = '54px'; cv.style.height = '38px'; }
 ap(sl, ap(btn, cv, buildGlyphLayer(doc)));
 const s = {
-box, sl, btn, cv, c2, st: 'idle', sr: 'done', saT: 0, pAt: -9999, ph: 4.3,
+box, sl, btn, cv, c2, st: 'idle', sr: 'done', saT: 0, pAt: -9999, ph: 4.3, rAt: nowMs(), dSig: '',
 cur: { ...TARGETS.idle }, isH: Boolean(box.closest?.('.agy-home')), nb: null, hv: [],
 hov: false, prs: false, ld: false, vp: 'idle', rx: 0, ry: 0, tx: 0, ty: 0,
 rc: null, mx: 0, my: 0, mRaf: 0,
 tk: null, tAt: -9999, tCr: false, pa: null, sTm: 0, pKey: '',
 };
-const onEn = () => { s.hov = true; s.pKey = ''; s.rc = btn.getBoundingClientRect?.() || null; sa1(sl, 'data-hovered', 'true'); eLp(); };
+const onEn = () => { s.hov = true; wakeS(s); s.rc = btn.getBoundingClientRect?.() || null; sa1(sl, 'data-hovered', 'true'); eLp(); };
 const applyMv = () => {
 s.mRaf = 0;
 if (dead || !s.hov || s.st === 'idle' || isRedNow()) { s.tx = s.ty = 0; return; }
@@ -249,7 +260,7 @@ const r = s.rc || (s.rc = btn.getBoundingClientRect?.() || null);
 if (!r || !r.width || !r.height) return;
 s.tx = Math.max(-1, Math.min(1, ((s.mx - r.left) / r.width) * 2 - 1)) * 0.16;
 s.ty = Math.max(-1, Math.min(1, ((s.my - r.top) / r.height) * 2 - 1)) * 0.16;
-eLp();
+wakeS(s); eLp();
 };
 const onMv = (ev) => {
 if (s.st === 'idle' || isRedNow()) { s.tx = s.ty = 0; return; }
@@ -259,10 +270,10 @@ else applyMv();
 };
 const onLv = () => {
 if (s.mRaf) { root.cancelAnimationFrame?.(s.mRaf); s.mRaf = 0; }
-s.hov = s.prs = false; s.rc = null; s.tx = s.ty = 0; s.pKey = ''; sa1(sl, 'data-hovered', 'false'); sa1(sl, 'data-pressed', 'false'); eLp();
+s.hov = s.prs = false; s.rc = null; s.tx = s.ty = 0; wakeS(s); sa1(sl, 'data-hovered', 'false'); sa1(sl, 'data-pressed', 'false'); eLp();
 };
-const onDn = () => { if (s.st !== 'idle') { s.prs = true; sa1(sl, 'data-pressed', 'true'); } };
-const onUp = () => { s.prs = false; sa1(sl, 'data-pressed', 'false'); };
+const onDn = () => { if (s.st !== 'idle') { s.prs = true; wakeS(s); sa1(sl, 'data-pressed', 'true'); eLp(); } };
+const onUp = () => { s.prs = false; wakeS(s); sa1(sl, 'data-pressed', 'false'); eLp(); };
 const onCk = (ev) => {
 ev.preventDefault(); ev.stopPropagation();
 const homeNow = Boolean(box.closest?.('.agy-home'));
@@ -276,7 +287,7 @@ const cd = (s.pa && s.pa.isConnected !== false && !s.pa.hidden) ? s.pa : findApp
 if (cd) { cd.scrollIntoView?.({ behavior: 'smooth', block: 'center' }); (cd.matches?.('button, [tabindex]') ? cd : qs(cd, 'button:not([disabled]), [tabindex]'))?.focus?.(); }
 return;
 }
-s.pAt = nowMs();
+s.pAt = nowMs(); wakeS(s);
 if (s.st === 'voice') {
 const vpNow = detectVoice(box), pl = qs(box, VOICE_PILL_SEL);
 if (vpNow === 'idle') {
@@ -330,6 +341,7 @@ const pv = s.st;
 if (pv !== nx) {
 s.pKey = '';
 const now = nowMs(), tk = transKindFor(pv, nx);
+s.rAt = now;
 if (tk) { s.tk = tk; s.tAt = now; s.tCr = now - s.pAt < 450; }
 s.st = nx;
 if ((pv === 'ready' || (pv === 'voice' && vPh && vPh !== 'idle')) && nx === 'running') launchOut(s);
@@ -356,6 +368,8 @@ if (np !== 'idle') sa1(s.sl, 'data-voice-live', '1'); else ra(s.sl, 'data-voice-
 function detSt(s, vpA) {
 const b = s.box, cancel = qs(b, CANCEL_BTN_SEL), hc = isCancelLive(cancel);
 const dr = getDraft(b), hd = dr.length > 0 || hasAttach(b), ld = dr.length >= 150, vp = vpA !== undefined ? vpA : detectVoice(b);
+const dSig = `${dr.length}:${dr.slice(-6)}:${hd ? 1 : 0}`;
+if (s.dSig !== dSig) { s.dSig = dSig; wakeS(s); }
 if (s.ld !== ld) {
 s.ld = ld; s.pKey = '';
 if (ld) { sa1(s.sl, 'data-ag-br-long-draft', '1'); sa1(s.btn, 'data-ag-br-long-draft', '1'); }
@@ -403,33 +417,55 @@ detSt(s, vPh);
 }
 renderOnce(nowMs(), 0); eLp();
 }
-function drawS(s, now, dt, red) {
+function isSettled(s, tgt, now, td) {
+return !(td > 0 && now - s.tAt < td) && !(now - s.pAt >= 0 && now - s.pAt < 360)
+&& Math.abs(s.cur.dm - tgt.dm) <= 0.008 && Math.abs(s.cur.ax - tgt.ax) <= 0.005 && Math.abs(s.cur.sc - tgt.sc) <= 0.005
+&& Math.abs(s.cur.strk - tgt.strk) <= 0.008 && Math.abs(s.cur.pls - tgt.pls) <= 0.008
+&& Math.abs(s.rx - s.tx) <= 0.002 && Math.abs(s.ry - s.ty) <= 0.002;
+}
+function slotMode(s, now, pl) {
+const td = s.tk ? (ORB_TRANSIENT_MS[s.tk] || 0) : 0, tgt = targetFor(s), liveVoice = s.st === 'voice' && s.vp !== 'idle';
+if (s.st === 'running' || s.st === 'steer' || s.st === 'settling' || liveVoice) return 2;
+if (!isSettled(s, tgt, now, td)) return (s.hov || s.prs || (td > 0 && now - s.tAt < td) || (now - s.pAt >= 0 && now - s.pAt < 360)) ? 2 : 1;
+if (s.st === 'idle') return 0;
+if (s.st === 'voice') return s.hov ? (pl.subtle || pl.eco ? 0 : 1) : 0;
+if (s.st === 'ready') {
+if (s.hov || s.prs) return pl.subtle || pl.eco ? 0 : 2;
+return (!pl.subtle && !pl.eco && now - s.rAt < 1100) ? 1 : 0;
+}
+if (s.st === 'waiting') return (pl.subtle || pl.eco) ? 0 : 1;
+return 0;
+}
+const dprNow = () => Math.min(Number(root.devicePixelRatio) || 1, 2);
+const slotKey = (s) => {
+const pr = ctx.getPreset(), pol = s.isH && pr === 'deep_night' ? 'dark' : ctx.getPolarity(), wv = s.st === 'steer' ? '1' : '0';
+return `${s.st}:${pol}:${pr}:${s.isH ? 1 : 0}:${s.ld ? 1 : 0}:${s.hov ? 1 : 0}:${wv}:${dprNow()}`;
+};
+function drawS(s, now, dt, red, pl) {
 if (s.st === 'settling' && now - s.saT >= SETTLE_MS) { setSt(s, 'idle'); detSt(s); }
 const tgt = targetFor(s), isVh = s.st === 'voice' && s.vp === 'idle';
 const dmTau = isVh ? (s.hov ? 112 : 98) : 160;
 const al = red || dt <= 0 ? 1 : 1 - Math.exp(-dt / 160), dmAl = red || dt <= 0 ? 1 : 1 - Math.exp(-dt / dmTau), axAl = red || dt <= 0 ? 1 : 1 - Math.exp(-dt / 115), c = s.cur;
 for (const k in tgt) c[k] += (tgt[k] - c[k]) * (k === 'ax' ? axAl : (k === 'dm' ? dmAl : al));
+const quiet = Boolean(pl && (pl.subtle || pl.eco));
 if (!red) s.ph = (s.ph + (dt / 7200) * TAU * c.sp) % TAU;
 const tr = red ? sampleTransient(null, 0, false, false) : sampleTransient(s.tk, now - s.tAt, s.tCr, s.sr === 'done');
 let pls = 0;
 const pAge = now - s.pAt;
 if (!red && !tr.on && pAge >= 0 && pAge < 280) { const u = pAge / 280; pls = -0.16 * Math.sin(u * Math.PI) * (1 - u * 0.35); }
 const voiceLive = s.st === 'voice' && (s.hov || s.vp !== 'idle');
-const br = !red && s.st === 'running' ? 0.032 * Math.sin(now * 0.0052) : (!red && s.st === 'waiting' ? 0.028 * Math.sin(now * 0.0022) : (!red && voiceLive ? 0.022 * Math.sin(now * 0.0068) : 0));
+const br = !red && s.st === 'running' ? 0.032 * Math.sin(now * 0.0052) : (!red && !quiet && s.st === 'waiting' ? 0.028 * Math.sin(now * 0.0022) : (!red && voiceLive ? 0.022 * Math.sin(now * 0.0068) : 0));
 const eSc = Math.max(0.2, c.sc + tr.so + pls + br), eAx = Math.max(0.94, c.ax + tr.ao), eSq = Math.max(0.7, tr.sq);
-const dpr = Math.min(Number(root.devicePixelRatio) || 1, 2);
+const dpr = dprNow();
 const wv = s.st === 'steer' ? '1' : '0';
 if (ga(s.sl, 'data-orb-wide') !== wv) { sa1(s.sl, 'data-orb-wide', wv); s.rc = null; }
 const cw = 54, ch = 38, pr = ctx.getPreset(), pol = s.isH && pr === 'deep_night' ? 'dark' : ctx.getPolarity();
 const hm = DORMANT_HOME[pol] || DORMANT_HOME.dark, dp = s.isH ? (hm[pr] || hm.terracotta) : (DORMANT_WS[pol] || DORMANT_WS.dark);
 const rA = red || dt <= 0 ? 1 : 1 - Math.exp(-dt / 110);
 s.rx += (s.tx - s.rx) * rA; s.ry += (s.ty - s.ry) * rA;
-const isDormant = s.st === 'idle' || (s.st === 'voice' && !voiceLive);
-const stIdl = isDormant && !tr.on && !(pAge >= 0 && pAge < 360)
-&& Math.abs(c.dm - tgt.dm) <= 0.005 && Math.abs(c.ax - tgt.ax) <= 0.005 && Math.abs(c.sc - tgt.sc) <= 0.005
-&& Math.abs(c.strk - tgt.strk) <= 0.005 && Math.abs(c.pls - tgt.pls) <= 0.005
-&& Math.abs(s.rx) <= 0.002 && Math.abs(s.ry) <= 0.002 && Math.abs(s.tx) <= 0.002 && Math.abs(s.ty) <= 0.002;
-const ik = stIdl ? `${s.st}:${pol}:${pr}:${s.isH ? 1 : 0}:${wv}:${dpr}` : '';
+const td = s.tk ? (ORB_TRANSIENT_MS[s.tk] || 0) : 0;
+const isStatic = slotMode(s, now, pl || readPolicy()) === 0 && isSettled(s, tgt, now, td);
+const ik = isStatic ? slotKey(s) : '';
 if (ik && s.pKey === ik) return;
 const sr = getSharedGl(doc);
 if (!sr || !s.c2) {
@@ -459,28 +495,37 @@ if (s.cv.width !== w || s.cv.height !== h) { s.cv.width = w; s.cv.height = h; }
 s.c2.clearRect(0, 0, w, h); s.c2.drawImage(sr.c, 0, sr.c.height - h, w, h, 0, 0, w, h);
 s.pKey = ik; drawCount += 1;
 }
-function renderOnce(now, dt) { const red = isRedNow(); for (const s of insts.values()) drawS(s, now, dt, red); }
-function needsAnim() {
-if (dead || vtPaused || ctx.isSuspended() || isRedNow() || !insts.size) return false;
-const now = nowMs();
-for (const s of insts.values()) {
-const td = s.tk ? (ORB_TRANSIENT_MS[s.tk] || 0) : 0, act = s.st !== 'idle' && (s.st !== 'voice' || s.hov || s.vp !== 'idle');
-const tgt = targetFor(s);
-if (act || Math.abs(s.cur.dm - tgt.dm) > 0.008 || Math.abs(s.cur.ax - tgt.ax) > 0.004 || Math.abs(s.cur.sc - tgt.sc) > 0.005 || Math.abs(s.cur.strk - tgt.strk) > 0.008 || Math.abs(s.cur.pls - tgt.pls) > 0.008 || (td > 0 && now - s.tAt < td) || Math.abs(s.rx - s.tx) > 0.002 || Math.abs(s.ry - s.ty) > 0.002) return true;
+function renderOnce(now, dt, pl) { const red = isRedNow(), p = pl || readPolicy(); for (const s of insts.values()) drawS(s, now, dt, red, p); }
+function maxSlotMode(now, pl) {
+if (dead || vtPaused || ctx.isSuspended() || isRedNow() || !insts.size) return 0;
+let m = 0;
+for (const s of insts.values()) { const sm = slotMode(s, now, pl); if (sm > m) m = sm; }
+return m;
 }
-return false;
-}
+function needsAnim() { return maxSlotMode(nowMs(), readPolicy()) > 0; }
 function tick(now) {
 rafId = 0; if (dead || vtPaused || ctx.isSuspended() || isRedNow()) return;
-const dt = lastMs ? Math.min(100, Math.max(0, now - lastMs)) : 16; lastMs = now;
+const pl = readPolicy();
 if (now - lastRunChk >= 180) {
 lastRunChk = now;
 for (const s of insts.values()) if (s.st === 'running' || s.st === 'steer') detSt(s);
 }
-renderOnce(now, dt);
-if (needsAnim() && typeof root.requestAnimationFrame === 'function') rafId = raf(tick);
+let mode = maxSlotMode(now, pl);
+if (!mode) {
+if (lastDrawMs) for (const s of insts.values()) if (!s.pKey) s.pKey = slotKey(s);
+return;
 }
-function eLp() { if (rafId || !needsAnim() || typeof root.requestAnimationFrame !== 'function') return; lastMs = nowMs(); rafId = raf(tick); }
+const minStep = pl.eco ? 32.5 : (mode >= 2 && pl.fps !== '60' ? 7.8 : 15.5);
+const elapsed = (lastDrawMs && now >= lastDrawMs) ? (now - lastDrawMs) : minStep;
+if (elapsed >= minStep) {
+const dt = (lastDrawMs && now >= lastDrawMs) ? Math.min(100, Math.max(0, elapsed)) : 16;
+lastDrawMs = now; lastMs = now;
+renderOnce(now, dt, pl);
+mode = maxSlotMode(now, pl);
+}
+if (mode && typeof root.requestAnimationFrame === 'function') rafId = raf(tick);
+}
+function eLp() { if (rafId || !needsAnim() || typeof root.requestAnimationFrame !== 'function') return; lastDrawMs = 0; lastMs = nowMs(); rafId = raf(tick); }
 function pause() { if (rafId) { root.cancelAnimationFrame?.(rafId); rafId = 0; } }
 const onIn = () => syncDom();
 const onVk = (ev) => {
@@ -515,7 +560,7 @@ hasActive: () => { for (const s of insts.values()) if (s.st === 'running' || s.s
 getStateSummary() {
 const states = [], fluid = [];
 for (const s of insts.values()) { states.push(s.st); fluid.push({ st: s.st, hov: s.hov, ld: Boolean(s.ld), dm: +s.cur.dm.toFixed(3), strk: +s.cur.strk.toFixed(3), pls: +s.cur.pls.toFixed(3), sp: +s.cur.sp.toFixed(2) }); }
-return { count: insts.size, states, fluid, drawCount, rafActive: rafId !== 0, vtPaused, glError: sharedGl?.gl ? sharedGl.gl.getError() : 0 };
+return { count: insts.size, states, fluid, drawCount, rafActive: rafId !== 0, vtPaused, policy: readPolicy(), glError: sharedGl?.gl ? sharedGl.gl.getError() : 0 };
 },
 destroy() {
 dead = true; vtPaused = false; pause();

@@ -62,10 +62,10 @@ html[data-ag-theme-id="borealis"]:not(#_):not(#_){
 [role="menu"][data-starting-style],
 [role="listbox"][data-starting-style],
 [data-base-ui-popup][data-starting-style]{opacity:0;transform:translate3d(0,5px,0) scale(.97)}
-[data-base-ui-popup]:not([data-state="closed"]):not([data-ending-style]):not([data-ag-ext-plugin="1"]),
-[data-radix-menu-content]:not([data-state="closed"]):not([data-ending-style]):not([data-ag-ext-plugin="1"]),
-[data-testid="context-menu-popup"]:not([data-state="closed"]):not([data-ending-style]):not([data-ag-ext-plugin="1"]),
-[data-testid="context-menu"]:not([data-state="closed"]):not([data-ending-style]){animation:ag-br-m-ov-in var(--ag-br-std-def-d,220ms) var(--ag-br-std-def) both}
+[data-base-ui-popup]:not([data-state="closed"]):not([data-closed]):not([data-ending-style]):not([data-ag-ext-plugin="1"]),
+[data-radix-menu-content]:not([data-state="closed"]):not([data-closed]):not([data-ending-style]):not([data-ag-ext-plugin="1"]),
+[data-testid="context-menu-popup"]:not([data-state="closed"]):not([data-closed]):not([data-ending-style]):not([data-ag-ext-plugin="1"]),
+[data-testid="context-menu"]:not([data-state="closed"]):not([data-closed]):not([data-ending-style]){animation:ag-br-m-ov-in var(--ag-br-std-def-d,220ms) var(--ag-br-std-def) both}
 [role="menu"][data-ending-style],
 [role="menu"][data-state="closed"],
 [role="listbox"][data-ending-style],
@@ -88,7 +88,7 @@ html[data-ag-theme-id="borealis"]:not(#_):not(#_){
 [data-testid="overview-panel-host"] .animate-overview-panel[data-state="closed"],
 [data-testid="overview-panel-host"] [data-ag-cs-overview-shell="1"][data-ending-style],
 [data-testid="overview-panel-host"] [data-ag-cs-overview-shell="1"][data-state="closed"]{animation:ag-br-m-dlg-out var(--ag-br-exit-def,135ms) var(--ag-br-exit-ease) forwards!important;pointer-events:none!important}
-[role="tooltip"][data-base-ui-popup]:not([data-state="closed"]):not([data-ending-style]),.compact-tooltip:not([data-state="closed"]):not([data-ending-style]){animation:ag-br-m-tip-in var(--ag-br-ef-fast-d,140ms) var(--ag-br-ef-fast) both}
+[role="tooltip"][data-base-ui-popup]:not([data-state="closed"]):not([data-closed]):not([data-ending-style]),.compact-tooltip:not([data-state="closed"]):not([data-closed]):not([data-ending-style]){animation:ag-br-m-tip-in var(--ag-br-ef-fast-d,140ms) var(--ag-br-ef-fast) both}
 [role="tooltip"][data-ending-style],
 [role="tooltip"][data-state="closed"]{animation:ag-br-m-tip-out var(--ag-br-exit-fast,105ms) var(--ag-br-exit-ease) forwards!important;pointer-events:none!important}
 .ag-br-exit-ghost{position:fixed!important;margin:0!important;pointer-events:none!important;user-select:none!important;z-index:2147482895;will-change:transform,opacity;transform-origin:50% 100%;animation:ag-br-m-ov-out var(--ag-br-exit-def,130ms) var(--ag-br-exit-ease) forwards}

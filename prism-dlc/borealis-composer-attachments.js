@@ -12,6 +12,21 @@ const ga = (e, k) => e?.getAttribute?.(k);
 const sa = (e, k, v) => e?.setAttribute?.(k, String(v));
 const ra = (e, k) => { try { e?.removeAttribute?.(k); } catch {} };
 const sameChips = (a, b) => Boolean(a && b && a.length === b.length && a.every((x, i) => x === b[i]));
+const PREVIEW_BTN_RE = /preview|open|view|expand|zoom|\u9884\u89c8|\u67e5\u770b|\u653e\u5927/i;
+const REMOVE_BTN_RE = /remove|delete|dismiss|clear|close|\u79fb\u9664|\u5220\u9664|\u53d6\u6d88|\u5173\u95ed/i;
+function isAttachRemoveBtn(btn) {
+if (!btn || btn.nodeType !== 1) return false;
+if (qs(btn, 'img,video,canvas')) return false;
+const meta = `${ga(btn, 'aria-label') || ''} ${ga(btn, 'title') || ''} ${ga(btn, 'data-testid') || ''} ${ga(btn, 'data-tooltip-id') || ''}`;
+if (PREVIEW_BTN_RE.test(meta)) return false;
+if (REMOVE_BTN_RE.test(meta)) return true;
+return Boolean(qs(btn, 'svg.lucide-x,svg[data-lucide="x"]'));
+}
+function findAttachRemoveBtn(chip) {
+const btns = qa(chip, 'button');
+for (let i = 0; i < btns.length; i += 1) if (isAttachRemoveBtn(btns[i])) return btns[i];
+return null;
+}
 function classifyChip(c) {
 if (!c) return 'code';
 const tid = String(ga(c, 'data-testid') || ''), txt = String(c.textContent || '').trim(), low = txt.toLowerCase();
@@ -175,7 +190,7 @@ if (armed === last) {
 disarm();
 const e = boxes.get(b);
 if (e) { e.c = cs; e.r = snapRects(cs); }
-const rmB = qs(last, 'button');
+const rmB = findAttachRemoveBtn(last);
 if (rmB) { ev.preventDefault?.(); ev.stopPropagation?.(); rmB.click(); }
 return;
 }

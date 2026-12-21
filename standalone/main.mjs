@@ -149,24 +149,40 @@ export function createStandaloneDaemon(opts = {}) {
   const loadPayload = (forceRebuild = false) => {
     const cfg = readStandaloneConfig(paths.configPath);
     const upd = getUpdateStatus();
+    const cfgPatch = {
+      borealisHomePreset: cfg.borealisHomePreset,
+      themeOverride: cfg.themeOverride,
+      motionLevel: cfg.motionLevel,
+      performanceMode: cfg.performanceMode,
+      targetFps: cfg.targetFps,
+      batterySaver: cfg.batterySaver,
+      sidebarCompact: cfg.sidebarCompact,
+      soundEnabled: cfg.soundEnabled,
+      autoUpdate: cfg.autoUpdate,
+      updateStatus: upd,
+    };
     if (!forceRebuild && cachedPayload?.ok) {
       return {
         ...cachedPayload,
         configPayload: {
           ...cachedPayload.configPayload,
-          borealisHomePreset: cfg.borealisHomePreset,
-          themeOverride: cfg.themeOverride,
-          motionLevel: cfg.motionLevel,
-          sidebarCompact: cfg.sidebarCompact,
-          soundEnabled: cfg.soundEnabled,
-          autoUpdate: cfg.autoUpdate,
-          updateStatus: upd,
+          ...cfgPatch,
         },
       };
     }
     const shimJs = readShimSource(paths.pluginDir);
     const built = buildStandalonePayload(paths.dlcDir, shimJs, cfg, upd, opts);
-    if (built.ok) cachedPayload = built;
+    if (built.ok) {
+      const merged = {
+        ...built,
+        configPayload: {
+          ...built.configPayload,
+          ...cfgPatch,
+        },
+      };
+      cachedPayload = merged;
+      return merged;
+    }
     return built;
   };
 
