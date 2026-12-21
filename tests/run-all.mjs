@@ -73,15 +73,61 @@ function checkRepoHygiene() {
     errors.push(`prism-dlc verifyDlcDirectory failed: ${dlcCheck.reason}`);
   }
 
-  // Ensure no private playbook/memory docs ever entered repo
+  // Ensure no private playbook/memory docs or paths ever entered repo
   const forbiddenNames = [
-    'antigravity-theme-porting-playbook.md',
-    'maintainer-taste-profile.md',
-    'todo-ledger.md',
+    ['antigravity-theme-porting', 'playbook.md'].join('-'),
+    ['borealis-design', 'charter.md'].join('-'),
+    ['borealis', 'ops'].join('-'),
+    ['maintainer-taste', 'profile.md'].join('-'),
+    ['todo', 'ledger.md'].join('-'),
+  ];
+  const forbiddenContentPatterns = [
+    new RegExp(['\\.antigravity', 'custom'].join('-'), 'i'),
+    new RegExp(['borealis-design', 'charter'].join('-'), 'i'),
+    new RegExp(['antigravity-theme-porting', 'playbook'].join('-'), 'i'),
+    new RegExp(['maintainer-taste', 'profile'].join('-'), 'i'),
+    new RegExp(`\\b${['borealis', 'ops'].join('-')}\\b`, 'i'),
   ];
   for (const name of forbiddenNames) {
     if (fs.existsSync(path.join(ROOT_DIR, name)) || fs.existsSync(path.join(ROOT_DIR, 'docs', name))) {
       errors.push(`Private memory/doc leaked into repo: ${name}`);
+    }
+  }
+  const dirCheck = (dir) => {
+    if (!fs.existsSync(dir)) return;
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      const abs = path.join(dir, ent.name);
+      if (forbiddenNames.includes(ent.name.toLowerCase())) {
+        errors.push(`Forbidden private entry leaked into repo: ${path.relative(ROOT_DIR, abs).replace(/\\/g, '/')}`);
+      }
+      if (ent.isDirectory() && ent.name !== '.git' && ent.name !== 'node_modules' && ent.name !== 'dist') {
+        dirCheck(abs);
+      }
+    }
+  };
+  dirCheck(ROOT_DIR);
+  const scanRoots = [
+    ...['standalone', 'tools', 'tests', '.github', 'themes', 'assets/native-theme'].map((d) => path.join(ROOT_DIR, d)),
+    path.join(ROOT_DIR, 'README.md'),
+    path.join(ROOT_DIR, 'README.zh-CN.md'),
+  ];
+  for (const target of scanRoots) {
+    if (!fs.existsSync(target)) continue;
+    const files = fs.statSync(target).isDirectory() ? walkFiles(target) : [target];
+    for (const abs of files) {
+      if (path.resolve(abs) === __filename) continue;
+      if (!/\.(?:mjs|cjs|js|css|json|md|yml|yaml|sh|cmd|svg)$/i.test(abs)) continue;
+      const rel = path.relative(ROOT_DIR, abs).replace(/\\/g, '/');
+      const base = path.basename(abs).toLowerCase();
+      if (forbiddenNames.includes(base)) {
+        errors.push(`Forbidden private file leaked into repo: ${rel}`);
+      }
+      const txt = fs.readFileSync(abs, 'utf8');
+      for (const re of forbiddenContentPatterns) {
+        if (re.test(txt)) {
+          errors.push(`Forbidden private reference matched (${re.source}) in ${rel}`);
+        }
+      }
     }
   }
   return errors;
