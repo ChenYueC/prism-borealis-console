@@ -134,13 +134,13 @@
       "borealis-workspace-fx.js": "0cde13181f6c09bdc7efa3e90d71d01d9c3a7c4fb1d1f1e762366dec01bdb350",
       "covers/borealis-dark.webp": "b54b8f3bac5d8b729f20e0dec9c6f7aaefe3ac120ba2fe10f8b23af6ef3d43c6",
       "covers/borealis-light.webp": "9f9503e36d93555c387532f8d28600c2db61e91527a7ee3693b6d718a58e0eb9",
-      "engines/borealis-fluid-stage.bundle.js": "89bd95dacdf32be227a9e90f417c43bc1133f2b6937135513c18b86e93578a30",
+      "engines/borealis-fluid-stage.bundle.js": "f2c805a180a32bf328b58172d156ebcdb7767c6d0cded06a62403bd89d7db766",
       "engines/borealis-kit-status.bundle.js": "8fd98510378b05f9693f2e869b710e4f4f1e025cb0eadeabf3596e66be9bd7dc",
       "engines/borealis-orb-v7.bundle.js": "4fc2d5d2c60f508b8b1ca4e4d57201ebbeaf5c180c832f609b7baa389be9c3eb",
       "engines/borealis-props-3d.bundle.js": "072f0591c824acb46580ee413f8e8bb1753922071079b08d74876d6969a29d50"
     },
     "sigAlg": "ed25519",
     "sigVersion": 2,
-    "signature": "XzbLb88I5EyupzP0RNRO3Rgu201TleMF8QMf4oeBSvEoG+Gs3ovPies25Y987zRUDcE2oPgYRapbRKEzpaj9BA=="
+    "signature": "e3dY33BjR1IbrcvaYfj1I3i713sA4l2eh4CpFEFFSSHrd4trBEe+1ARtGK5TvXDVEIQZRAj42Q6zdOME46Z9BA=="
   }
 }
