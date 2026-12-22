@@ -328,7 +328,8 @@ posRaf = root.requestAnimationFrame(() => { posRaf = 0; if (!dead && isOpen && p
 };
 const syncTrig = () => { const b = ancEl && !isDead(ancEl) ? ancEl : qs(doc, TRIGGER_SEL); if (b) { if (isOpen) sa(b, SETTINGS_OPEN, '1'); else ra(b, SETTINGS_OPEN); } };
 const open = (tr) => { if (!dead) { if (cssT) { ok(() => root.clearTimeout?.(cssT)); cssT = 0; } ensureStyle(); if (stEl) stEl.disabled = false; if (tr) ancEl = tr; const preR = (ancEl && !isDead(ancEl) ? ancEl : qs(doc, TRIGGER_SEL))?.getBoundingClientRect?.(); ensureDom(); isOpen = true; mountScrim(); renderState(); reposition(preR, true); syncTrig(); } };
-const close = (imm) => { if (!isOpen && !popEl && !scrEl) return; isOpen = false; drag = false; ptr = null; clrPos(); if (popEl) { sa(popEl, 'data-open', 'false'); sa(popEl, 'aria-hidden', 'true'); } unmountScrim(Boolean(imm)); syncTrig(); if (cssT) { ok(() => root.clearTimeout?.(cssT)); cssT = 0; } if (stEl) { if (imm || !isFn(root.setTimeout)) stEl.disabled = true; else cssT = root.setTimeout(() => { cssT = 0; if (!dead && !isOpen && stEl) stEl.disabled = true; }, 320); } };
+const dropPop = () => { if (popEl) { rm(popEl); popEl = null; } accAv = accImg = accCore = accName = accSub = accBd = slEl = slLvl = fullLbl = slLblT = palLbl = palName = null; stopBtns.clear(); tileRefs.clear(); swRefs.clear(); };
+const close = (imm) => { if (!isOpen && !popEl && !scrEl) return; isOpen = false; drag = false; ptr = null; clrPos(); if (popEl) { sa(popEl, 'data-open', 'false'); sa(popEl, 'aria-hidden', 'true'); } unmountScrim(Boolean(imm)); syncTrig(); if (cssT) { ok(() => root.clearTimeout?.(cssT)); cssT = 0; } if (imm || !isFn(root.setTimeout)) { dropPop(); if (stEl) stEl.disabled = true; } else { cssT = root.setTimeout(() => { cssT = 0; if (!dead && !isOpen) { dropPop(); if (stEl) stEl.disabled = true; } }, 320); } };
 const toggle = (tr) => { if (isOpen) close(); else open(tr); };
 const setupListeners = () => {
 if (lsns.length || !doc?.addEventListener) return;
@@ -354,9 +355,8 @@ const destroy = () => {
 if (dead) return;
 dead = true; if (cssT) { ok(() => root.clearTimeout?.(cssT)); cssT = 0; } close(true); dropScrim(); clrNav();
 for (const [t, ev, fn, cap] of lsns) ok(() => t.removeEventListener?.(ev, fn, cap));
-lsns.length = 0; if (motObs) { ok(() => motObs.disconnect?.()); motObs = null; } rm(popEl); rm(stEl);
-popEl = stEl = ancEl = accAv = accImg = accCore = accName = accSub = accBd = slEl = slLvl = fullLbl = slLblT = palLbl = palName = null;
-stopBtns.clear(); tileRefs.clear(); swRefs.clear();
+lsns.length = 0; if (motObs) { ok(() => motObs.disconnect?.()); motObs = null; } dropPop(); rm(stEl);
+stEl = ancEl = null;
 sp(de(doc), '--v4-reading-scale', null); ra(de(doc), SCALE_ATTR);
 };
 applyScale(scVal); setupListeners(); ensureStyle();
