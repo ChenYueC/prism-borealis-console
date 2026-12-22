@@ -59,18 +59,21 @@ const wsName=h=>S((qs(h,`${T('project-header-label')},.${PP}proj-name`)||h)?.tex
 const iRD=(h,d,s,f)=>d||s||f()||ga(h,BR_MOT)==='off'||ga(h,BR_MOT)==='reduced'||ga(h,CS_MOT)==='off'||ga(h,CS_PM)==='performance'||ga(h,CS_PM)==='eco'||(!g1(h,CS_IGRM)&&ga(h,BR_MOT)!=='full'&&!RM_RE.test(S(ga(h,CS_MOT)))&&!!ok(()=>isFn(root.matchMedia)&&root.matchMedia('(prefers-reduced-motion: reduce)').matches));
 const wsId=h=>{for(let c=h,d=0;d<7&&c;d+=1,c=pOf(c)){for(const k of WS_ATTRS){const v=cleanId(ga(c,k));if(v)return v;}if(ga(c,TID)==='conversation-list-sidebar')break;}return'';};
 const inEx=(el,stop)=>{for(let c=el;c&&c!==stop;c=pOf(c))if(g1(c,OWNED)||hasC(c,SLOT_CLS)||hasC(c,'agy-row-actions')||hasC(c,'ag-br-kit-icon'))return true;return false;};
+const isNav=el=>!!el&&(S(el.tagName).toLowerCase()==='a'||ga(el,'href')!==null||S(ga(el,'role')).toLowerCase()==='link');
+const isProt=el=>isNav(el)||!!qs(el,'a[href]');
 function dWt(row){
 let kind='';const nodes=[];
 if(g1(row,PP_Q)||ga(row,DST_A)==='question')kind='question';
 if(g1(row,PP_W)||g1(row,PP_A)||ga(row,DST_A)==='approval'||ga(row,AG_ST)==='waiting')kind='approval';
 for(const el of qsa(row,WAIT_Q)){
-if(!el||g1(el,KIT_SVG)||g1(el,OWNED)||inEx(el,row))continue;
-const cls=S(ga(el,'class')||el.className),sig=`${ga(el,TID)||''} ${ga(el,AL)||''} ${ga(el,'title')||''} ${ga(el,AG_ST)||''} ${ga(el,DST_A)||''}`;
+if(!el||g1(el,KIT_SVG)||g1(el,OWNED)||isNav(el)||inEx(el,row))continue;
+const tag=S(el.tagName).toLowerCase(),al=S(ga(el,AL)),tt=S(ga(el,'title')),tid=S(ga(el,TID)),ag=S(ga(el,AG_ST)),ds=S(ga(el,DST_A)),tx0=tag!=='svg'&&!tid&&!ag&&!ds&&!hasC(el,'ag-prism-sb-amber')?S(el.textContent).trim():'';
+const cls=S(ga(el,'class')||el.className),sig=`${tid} ${tx0&&al.trim()===tx0?'':al} ${tx0&&tt.trim()===tx0?'':tt} ${ag} ${ds}`;
 const hit=/lucide-(?:circle-help|help-circle|message-circle-question)\b/i.test(cls)||W_QUES.test(sig)?'question':(hasC(el,'ag-prism-sb-amber')||/lucide-(?:shield-alert|shield-question|hand|bell-ring|alert-circle)\b/i.test(cls)||W_APPR.test(sig)?'approval':'');
-if(!hit)continue;
+if(!hit||qs(el,'a[href]'))continue;
 if(hit==='approval'||!kind)kind=hit;
 const p=el.parentElement;
-nodes.push(S(el.tagName).toLowerCase()==='svg'&&p&&p!==row&&!S(p.textContent).trim()&&!inEx(p,row)?p:el);
+nodes.push(tag==='svg'&&p&&p!==row&&!isProt(p)&&!S(p.textContent).trim()&&!inEx(p,row)?p:el);
 }
 return{kind,nodes};
 }
@@ -108,7 +111,8 @@ const isHome=()=>g1(de(),BR_HOME),isRed=()=>iRD(de(),deadF,sus,isSuspFn);
 const iNM=isFn(root.MutationObserver)&&/\[native code\]/.test(S(root.MutationObserver));
 const iCN=kp=>{const h=de();if(!h)return false;if(g1(h,CS_COL))return true;if(kp)return false;const sb=getSb(getSt());if(isB(sb?.isOpen)&&!iAM())return !sb.isOpen;return gf(gTb(),AEXP);};
 const mkObs=(el,o,fn)=>(isFn(root.MutationObserver)&&el?ok(()=>{const x=new root.MutationObserver(fn);x.observe(el,o);return x;}):null);
-const hideSp=el=>{if(!el)return;s1(el,REP_SP,1);sp(el,'display','none','important');repSp.add(el);};
+const hideSp=el=>{if(!el||isProt(el))return;s1(el,REP_SP,1);sp(el,'display','none','important');repSp.add(el);};
+const unhideSp=el=>{if(!el||!g1(el,REP_SP)||cl(el,SET_SEL))return;ra(el,REP_SP);sp(el,'display',null);repSp.delete(el);};
 const setT=(k,fn,ms,f)=>{if(deadF||(!f&&Tms[k]))return;if(Tms[k])root.clearTimeout?.(Tms[k]);if(!isFn(root.setTimeout)){Tms[k]=0;fn();return;}let dn=0;const id=root.setTimeout(()=>{dn=1;Tms[k]=0;if(!deadF)fn();},ms);Tms[k]=dn?0:id;};
 const tx=(e,v)=>{if(e)e.textContent=v;};
 const pRf=()=>{
@@ -157,82 +161,82 @@ app(btn,caret);mCar.set(btn,caret);
 }
 }
 };
-const sCS =()=>{
-if(!mCar.size || !doc)return;
-const open = gt(doc.getElementById?.('ag-br-qs-popover'), 'data-open')|| !!qs(doc, SET_DLG);
-for(const btn of mCar.keys())s1(btn, SET_OP, open || gt(btn, AEXP)|| ga(btn, DST)=== 'open');
+const sCS=()=>{
+if(!mCar.size||!doc)return;
+const open=gt(doc.getElementById?.('ag-br-qs-popover'),'data-open')||!!qs(doc,SET_DLG);
+for(const btn of mCar.keys())s1(btn,SET_OP,open||gt(btn,AEXP)||ga(btn,DST)==='open');
 };
-const rowTid =(el, pfx)=>{
-const cid = ga(el, 'data-cascade-id')|| ga(el, 'data-conversation-id')|| ga(el, 'data-conv-id');
+const rowTid=(el,pfx)=>{
+const cid=ga(el,'data-cascade-id')||ga(el,'data-conversation-id')||ga(el,'data-conv-id');
 if(cid)return `${pfx}:${cid}`;
-let id = rowIds.get(el);if(!id){id = `${pfx}:w${wid++}`;rowIds.set(el, id);}
+let id=rowIds.get(el);if(!id){id=`${pfx}:w${wid++}`;rowIds.set(el,id);}
 return id;
 };
-const sRA =(row, st)=>{
+const sRA=(row,st)=>{
 if(!row?.setAttribute)return;
-if(st && st !== 'idle'){
-sa(row, ROW_ACT, '1');mRows.add(row);
-for(const el of qsa(row, `span,time,.${PP}pin`)){
-if(!el || g1(el, ROW_TM)|| inEx(el, row)|| cl(el, '.agy-row-shortcut-badge'))continue;
-if(hasC(el, `${PP}pin`)|| hasC(el, `${PP}conv-time`)){sa(el, ROW_TM, '1');mTms.add(el);continue;}
-if(el.children?.length > 0)continue;
-const t = S(el.textContent).trim();
-if(t && t.length <= 18 && TIME_RE.test(t)){sa(el, ROW_TM, '1');mTms.add(el);}
+if(st&&st!=='idle'){
+sa(row,ROW_ACT,'1');mRows.add(row);
+for(const el of qsa(row,`span,time,.${PP}pin`)){
+if(!el||g1(el,ROW_TM)||inEx(el,row)||cl(el,'.agy-row-shortcut-badge'))continue;
+if(hasC(el,`${PP}pin`)||hasC(el,`${PP}conv-time`)){sa(el,ROW_TM,'1');mTms.add(el);continue;}
+if(el.children?.length>0)continue;
+const t=S(el.textContent).trim();
+if(t&&t.length<=18&&TIME_RE.test(t)){sa(el,ROW_TM,'1');mTms.add(el);}
 }
-}else{s1(row, ROW_ACT, 0);mRows.delete(row);}
+}else{s1(row,ROW_ACT,0);mRows.delete(row);}
 };
-const unreg =(e, tid, rec)=>{
-const r = rec || slots.get(tid)|| null;
-ok(()=>{if(e?.unregisterThread)e.unregisterThread(tid);else if(e){e.setThreadState?.(tid, 'idle');const x = e.entries?.get?.(tid);if(x){ok(()=> e.clearSettleTimer?.(x));x.canvas = x.ctx = x.slotEl = null;e.entries.delete(tid);}e.syncRafLoop?.();}});
-if(r?.slot){if(tipAnc === r.slot)hideTip();rm(r.slot);}
-if(r?.host)sRA(r.host, 'idle');
+const unreg=(e,tid,rec)=>{
+const r=rec||slots.get(tid)||null;
+ok(()=>{if(e?.unregisterThread)e.unregisterThread(tid);else if(e){e.setThreadState?.(tid,'idle');const x=e.entries?.get?.(tid);if(x){ok(()=>e.clearSettleTimer?.(x));x.canvas=x.ctx=x.slotEl=null;e.entries.delete(tid);}e.syncRafLoop?.();}});
+if(r?.slot){if(tipAnc===r.slot)hideTip();rm(r.slot);}
 slots.delete(tid);
+if(r?.host){sRA(r.host,'idle');if(!dead(r.host)){const keep=n=>{for(const o of slots.values())if(o?.host&&(o.host===n||o.host.contains?.(n)))return true;return false;};if(!keep(r.host)){unhideSp(r.host);for(const x of qsa(r.host,`[${REP_SP}="1"]`))if(!keep(x))unhideSp(x);}}}
 };
-const ensureEng =()=>{
-if(eng || deadF)return eng;
-const kit = kitOf();if(!isFn(kit?.SidebarStatusEngine))return null;
-eng = ok(()=> new kit.SidebarStatusEngine({
-theme:pol, isReducedMotion:isRed,
+const ensureEng=()=>{
+if(eng||deadF)return eng;
+const kit=kitOf();if(!isFn(kit?.SidebarStatusEngine))return null;
+eng=ok(()=>new kit.SidebarStatusEngine({
+theme:pol,isReducedMotion:isRed,
 onSettleComplete(tid){
-if(deadF || !eng)return;
-const rec = slots.get(tid);
-if(!rec || dead(rec.host)|| isSel(rec.host))return unreg(eng, tid, rec);
-eng.setThreadState(tid, 'done-unread');rec.state = 'done-unread';sRA(rec.host, 'done-unread');
+if(deadF||!eng)return;
+const rec=slots.get(tid);
+if(!rec||dead(rec.host)||isSel(rec.host))return unreg(eng,tid,rec);
+eng.setThreadState(tid,'done-unread');rec.state='done-unread';sRA(rec.host,'done-unread');
 },
 }));
-ok(()=> eng?.refreshReducedMotion?.());
+ok(()=>eng?.refreshReducedMotion?.());
 return eng;
 };
-const hideNat =(host, kept, wn)=>{
-const ex = `${EX_S},.agy-row-actions`;
-for(const s of qsa(host, `${NAT_SP},.${PP}spinner,.ag-prism-sb-spin,${NAT_DOT}`))if(s && s !== kept && !cl(s, ex))hideSp(s);
-for(const d of qsa(host, '.bg-emerald-500,.bg-green-500,.bg-amber-500'))if(d && d !== kept && !S(d.textContent).trim()&& !cl(d, ex))hideSp(d);
-if(wn)for(const n of wn)if(n && n !== kept)hideSp(n);
+const hideNat=(host,kept,wn)=>{
+const ex=`${EX_S},.agy-row-actions`;
+for(const s of qsa(host,`${NAT_SP},.${PP}spinner,.ag-prism-sb-spin,${NAT_DOT}`))if(s&&s!==kept&&!cl(s,ex))hideSp(s);
+for(const d of qsa(host,'.bg-emerald-500,.bg-green-500,.bg-amber-500'))if(d&&d!==kept&&!S(d.textContent).trim()&&!cl(d,ex))hideSp(d);
+if(wn)for(const n of wn)if(n&&n!==kept)hideSp(n);
 };
-const ensureSlot =(tid, host, spEl, e, wn)=>{
-let rec = slots.get(tid);
-if(!rec || !rec.slot || rec.host !== host){
-if(rec?.slot){if(tipAnc === rec.slot)hideTip();rm(rec.slot);}
-const slot = mk(doc, 'span', SLOT_CLS,{[TID]:'borealis-status-badge',[DST]:'idle',[AHID]:'true'}, 1);
-const mem = S(tid).startsWith('ov:') ? ovMem.get(tid) : null;
-const t0 = mem && nowMs() - mem.at < 600000 ? mem.t0 : nowMs();
-if (mem) ovMem.delete(tid);
-rec ={host, slot, state:'idle', t0};
-slots.set(tid, rec);slotTid.set(slot, tid);e.registerThread(tid, slot, 'idle');
+const ensureSlot=(tid,host,spEl,e,wn)=>{
+let rec=slots.get(tid);
+if(!rec||!rec.slot||rec.host!==host){
+if(rec?.slot){if(tipAnc===rec.slot)hideTip();rm(rec.slot);}
+const slot=mk(doc,'span',SLOT_CLS,{[TID]:'borealis-status-badge',[DST]:'idle',[AHID]:'true'},1);
+const mem=S(tid).startsWith('ov:')?ovMem.get(tid):null;
+const t0=mem&&nowMs()- mem.at<600000?mem.t0:nowMs();
+if(mem)ovMem.delete(tid);
+rec={host,slot,state:'idle',t0};
+slots.set(tid,rec);slotTid.set(slot,tid);e.registerThread(tid,slot,'idle');
 }
-const anc = pn(spEl)? spEl:(pn(wn?.[0])? wn[0]:null);
-if(anc){hideSp(anc);hideNat(host, anc, wn);if(pn(rec.slot)!== pn(anc))pn(anc).insertBefore(rec.slot, anc);}
-else{hideNat(host, null, wn);const last = host.lastElementChild, tg = qs(host, `.${PP}conv-meta`)||(last && S(last.className).includes('shrink-0')? last:host);if(pn(rec.slot)!== tg)app(tg, rec.slot);}
+const anc=pn(spEl)?spEl:(pn(wn?.[0])?wn[0]:null);
+if(anc){hideSp(anc);hideNat(host,anc,wn);if(pn(rec.slot)!==pn(anc))pn(anc).insertBefore(rec.slot,anc);}
+else{hideNat(host,null,wn);const last=host.lastElementChild,tg=qs(host,`.${PP}conv-meta`)||(last&&S(last.className).includes('shrink-0')?last:host);if(pn(rec.slot)!==tg)app(tg,rec.slot);}
 return rec;
 };
-const applyStatus =(tid, row, spEl, e, fl)=>{
-const w = dWt(row), prev = e.getThreadState(tid), des = iSt(row, spEl, prev, fl, w);
-if(des === 'idle'){if(slots.has(tid)|| e.entries?.has?.(tid))unreg(e, tid, slots.get(tid));return sRA(row, 'idle');}
-const rec = ensureSlot(tid, row, spEl, e, w.nodes);
-let fs = prev;
-if(des === 'begin-settle'){e.beginSettle(tid, prev === 'task' ? 'task':'thinking');fs = 'settling';}
-else if(des !== 'keep-settling' && des !== prev){e.setThreadState(tid, des);fs = des;if(des === 'thinking' || des === 'task')rec.t0 = nowMs();}
-rec.state = fs;sRA(row, fs);
+const applyStatus=(tid,row,spEl,e,fl)=>{
+const w=dWt(row),prev=e.getThreadState(tid),des=iSt(row,spEl,prev,fl,w);
+if(des==='idle'){if(slots.has(tid)||e.entries?.has?.(tid))unreg(e,tid,slots.get(tid));return sRA(row,'idle');}
+const rec=ensureSlot(tid,row,spEl,e,w.nodes);
+let fs=prev;
+if(des==='begin-settle'){e.beginSettle(tid,prev==='task'?'task':'thinking');fs='settling';}
+else if(des!=='keep-settling'&&des!==prev){e.setThreadState(tid,des);fs=des;if(des==='thinking'||des==='task')rec.t0=nowMs();}
+rec.state=fs;sRA(row,fs);
 };
 const sSt=(list)=>{
 const e=ensureEng();if(!e||!doc?.querySelectorAll)return;
@@ -308,20 +312,20 @@ const lbl=st&&st!=='idle'?fmtLbl(st,nowMs()-(rec?.t0||nowMs()),isZh(doc)):'';
 if(!lbl)return hideTip();
 sa(tipEl,DST,st);if(tipTxt)tipTxt.textContent=lbl;
 };
-const showTip =(anc, mode)=>{
-if(deadF || !anc?.getBoundingClientRect || !doc?.body ||(mode !== 'rail' && ga(anc, DST)=== 'idle'))return;
+const showTip=(anc,mode)=>{
+if(deadF||!anc?.getBoundingClientRect||!doc?.body||(mode!=='rail'&&ga(anc,DST)==='idle'))return;
 const r=brOf(anc);if(!r)return;
 if(tipRaf){caf(tipRaf);tipRaf=0;}
-if(tipSv && tipSv[0]!== anc){sa(tipSv[0], 'title', tipSv[1]);tipSv = null;}
-if(mode === 'rail' && !tipSv && anc.hasAttribute?.('title')){const t = ga(anc, 'title');if(t !== null){tipSv =[anc, t];ra(anc, 'title');}}
+if(tipSv&&tipSv[0]!==anc){sa(tipSv[0],'title',tipSv[1]);tipSv=null;}
+if(mode==='rail'&&!tipSv&&anc.hasAttribute?.('title')){const t=ga(anc,'title');if(t!==null){tipSv=[anc,t];ra(anc,'title');}}
 if(!tipEl||!tipEl.isConnected){tipTxt=mk(doc,'span');tipEl=app(mk(doc,'div','ag-br-status-tooltip',{role:'tooltip',[VIS]:'0'},1),mk(doc,'span','ag-br-status-tooltip-dot'),tipTxt);s1(tipEl,HM_A,isHome());doc.body.appendChild(tipEl);}
-tipAnc = anc;tipM = mode || 'status';updTip();if(!tipAnc)return;
+tipAnc=anc;tipM=mode||'status';updTip();if(!tipAnc)return;
 const th=26,w0=root.innerWidth||1280,vh=root.innerHeight||800,est=Math.min(280,Math.max(72,S(tipTxt?.textContent).length*7+30));
 const place=(tw)=>{let lf=r.right+10;if(lf+tw+10>w0)lf=Math.max(8,r.left-tw-10);tipEl.style.left=`${Math.round(lf)}px`;tipEl.style.top=`${Math.round(Math.max(8,Math.min(vh-th-8,r.top+(r.height-th)/2)))}px`;};
 place(est);
 if(r.right+280>w0&&isFn(root.requestAnimationFrame))tipRaf=raf(()=>{tipRaf=0;if(deadF||!tipEl||tipAnc!==anc)return;const rw=brOf(tipEl)?.width;if(rw>20&&Math.abs(rw-est)>6)place(rw);});
-sa(tipEl, VIS, '1');if(tipT){root.clearInterval?.(tipT);tipT = 0;}
-if(tipM === 'status'){const st = ga(anc, DST);if((st === 'thinking' || st === 'task')&& isFn(root.setInterval)&& !isRed())tipT = root.setInterval(updTip, 200);}
+sa(tipEl,VIS,'1');if(tipT){root.clearInterval?.(tipT);tipT=0;}
+if(tipM==='status'){const st=ga(anc,DST);if((st==='thinking'||st==='task')&&isFn(root.setInterval)&&!isRed())tipT=root.setInterval(updTip,200);}
 };
 const onScroll=()=>{scUntil=nowMs()+150;if(tipAnc)hideTip();};
 const iDR=()=>g1(de(),CS_RES)||!!root.__agPrismDomBus?.isDragResizing?.();
@@ -440,56 +444,56 @@ out.push({id,name,norm,active,tier});
 }
 return out;
 };
-const eWs =(id, norm)=>{
-wExp = true;mColAt = 0;
-const html = de(), tb = gTb();ra(html, CS_COL);
+const eWs=(id,norm)=>{
+wExp=true;mColAt=0;
+const html=de(),tb=gTb();ra(html,CS_COL);
 if(iAM()&&dispSb(true))sSy(0);
 else if(gf(tb,AEXP))ok(()=>tb.click());
 sSy(20);
 setT('exp',()=>{
-const hs = wsHdrs(gL()), live =(id && hs.find((h)=> wsId(h)=== id))|| hs.find((h)=> wsName(h).toLowerCase()=== norm)|| null;
+const hs=wsHdrs(gL()),live=(id&&hs.find((h)=>wsId(h)===id))||hs.find((h)=>wsName(h).toLowerCase()===norm)||null;
 if(dead(live))return;
-const sec = cl(live, `.${PP}section[data-collapsed="true"]`);
-if(sec)ok(()=> qs(sec, `.${PP}sec-toggle`)?.click?.());
-if(gf(live, AEXP))ok(()=> live.click());
-ok(()=> live.scrollIntoView?.({block:'nearest', behavior:isRed()? 'auto':'smooth'}));
-if(hiEl && hiEl !== live)ra(hiEl, WS_HI);
-hiEl = live;sa(live, WS_HI, '1');
-if(isFn(root.setTimeout))setT('hi',()=>{if(hiEl)ra(hiEl, WS_HI);hiEl = null;}, 700, 1);
-}, 95, 1);
+const sec=cl(live,`.${PP}section[data-collapsed="true"]`);
+if(sec)ok(()=>qs(sec,`.${PP}sec-toggle`)?.click?.());
+if(gf(live,AEXP))ok(()=>live.click());
+ok(()=>live.scrollIntoView?.({block:'nearest',behavior:isRed()?'auto':'smooth'}));
+if(hiEl&&hiEl!==live)ra(hiEl,WS_HI);
+hiEl=live;sa(live,WS_HI,'1');
+if(isFn(root.setTimeout))setT('hi',()=>{if(hiEl)ra(hiEl,WS_HI);hiEl=null;},700,1);
+},95,1);
 };
-const sRl =(la, na, kp)=>{
-const html = de();if(!html)return;
-const keep = typeof kp === 'boolean' ? kp:shK();
+const sRl=(la,na,kp)=>{
+const html=de();if(!html)return;
+const keep=typeof kp==='boolean'?kp:shK();
 setKeep(keep);
-const next = typeof na === 'boolean' ? na:iCN(keep);
-if(!rInit){rInit = true;wExp = !next;}
-const chg = next !== col;
-if(chg && !next)wExp = true;
+const next=typeof na==='boolean'?na:iCN(keep);
+if(!rInit){rInit=true;wExp=!next;}
+const chg=next!==col;
+if(chg&&!next)wExp=true;
 col=next;s1(html,COL_A,next);sLc(next,isHome());
 if(chg){
-pDirty = true;hideTip();
-const dt ={expanded:!next, collapsed:next};
+pDirty=true;hideTip();
+const dt={expanded:!next,collapsed:next};
 ok(()=>{if(isFn(root.CustomEvent))root.dispatchEvent?.(new root.CustomEvent('ag-borealis-sidebar-toggle',{detail:dt}));root.__agPrismBorealis?.onSidebarToggle?.(dt);});
 }
-const list = la !== undefined ? la:gL();if(!list)return;
-if(!rBox || pn(rBox)!== list){rm(rBox);rBox = mk(doc, 'div', `${RL}monograms`,{role:'list'}, 1);app(list, rBox);rSig = '';}
+const list=la!==undefined?la:gL();if(!list)return;
+if(!rBox||pn(rBox)!==list){rm(rBox);rBox=mk(doc,'div',`${RL}monograms`,{role:'list'},1);app(list,rBox);rSig='';}
 if(!next)return;
-const wsList = cWs(list), sig = wsList.map((w)=> `${w.id || w.norm}:${w.name}:${w.active ? 1:0}:${w.tier}`).join('|');
-if(sig === rSig)return;
-rSig = sig;
+const wsList=cWs(list),sig=wsList.map((w)=>`${w.id||w.norm}:${w.name}:${w.active?1:0}:${w.tier}`).join('|');
+if(sig===rSig)return;
+rSig=sig;
 while(rBox.firstChild)rBox.removeChild(rBox.firstChild);
 if(!wsList.length)return;
-app(rBox, mk(doc, 'div', `${RL}divider`,{[AHID]:'true'}));
-const kit = kitOf();
+app(rBox,mk(doc,'div',`${RL}divider`,{[AHID]:'true'}));
+const kit=kitOf();
 for(const ws of wsList){
-const btn = mk(doc, 'button', `${RL}mono-btn`,{role:'listitem',[R_TIP]:ws.name,[R_TIER]:ws.tier,[AL]:ws.name});
-btn.type = 'button';if(ws.id)sa(btn, 'data-project-id', ws.id);if(ws.active)sa(btn, DACT, '1');
-const f = ok(()=> kit?.iconWorkspaceFolder?.(16));
-if(f){tagKit(f);app(btn, f);}else tx(btn, ws.name.slice(0, 1).toUpperCase());
-if(ws.tier !== 'none')app(btn, mk(doc, 'span', `${RL}status-dot`,{'data-tier':ws.tier,[AHID]:'true'}));
-btn.addEventListener('click',()=>{hideTip();eWs(ws.id, ws.norm);});
-app(rBox, btn);
+const btn=mk(doc,'button',`${RL}mono-btn`,{role:'listitem',[R_TIP]:ws.name,[R_TIER]:ws.tier,[AL]:ws.name});
+btn.type='button';if(ws.id)sa(btn,'data-project-id',ws.id);if(ws.active)sa(btn,DACT,'1');
+const f=ok(()=>kit?.iconWorkspaceFolder?.(16));
+if(f){tagKit(f);app(btn,f);}else tx(btn,ws.name.slice(0,1).toUpperCase());
+if(ws.tier!=='none')app(btn,mk(doc,'span',`${RL}status-dot`,{'data-tier':ws.tier,[AHID]:'true'}));
+btn.addEventListener('click',()=>{hideTip();eWs(ws.id,ws.norm);});
+app(rBox,btn);
 }
 };
 const rBt=(full)=>{
@@ -604,9 +608,9 @@ clrM(mCar,SET_OP);clrM(mAv,SET_AV,v=>v.wrap);clrM(slots,null,v=>v.slot);
 clrS(mRows,ROW_ACT);clrS(mTms,ROW_TM);clrS(repSp,REP_SP,'display');
 };
 return{
-sync, setSuspended, destroy,
-getDebugState:()=>({polarity:pol, suspended:sus, isCollapsed:col, userWantedExp:wExp, auxKeepActive:keepA, storeBound:!!unsubSt, mountedCaretCount:mCar.size, mountedAvatarCount:mAv.size, statusSlotCount:slots.size, engineEntryCount:eng?.entries?.size ?? 0, mercuryReady:g1(mList, M_RDY), rafActive:!!eng?.isRafActive?.()}),
+sync,setSuspended,destroy,
+getDebugState:()=>({polarity:pol,suspended:sus,isCollapsed:col,userWantedExp:wExp,auxKeepActive:keepA,storeBound:!!unsubSt,mountedCaretCount:mCar.size,mountedAvatarCount:mAv.size,statusSlotCount:slots.size,engineEntryCount:eng?.entries?.size??0,mercuryReady:g1(mList,M_RDY),rafActive:!!eng?.isRafActive?.()}),
 };
 }
-mods.createIconsStatusController = createIconsStatusController;
-})(typeof window !== 'undefined' ? window:globalThis);
+mods.createIconsStatusController=createIconsStatusController;
+})(typeof window!=='undefined'?window:globalThis);
