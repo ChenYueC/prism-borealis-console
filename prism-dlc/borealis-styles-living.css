@@ -171,3 +171,7 @@ html[data-ag-theme-id="borealis"] [data-testid="aux-pane-split"] > div:last-chil
     content-visibility: hidden;
   }
 }
+
+/* Keep maximized side-panel tabs clickable when an overlaid main header sits underneath (#522 parity). */
+html[data-ag-theme-id="borealis"] [data-split-overlaid="true"] :is([data-main-content-header],[data-main-content-header]>div,[data-main-content-header] [style*="app-region: drag" i],[data-main-content-header] [style*="app-region:drag" i]){-webkit-app-region:none!important;app-region:none!important}
+html[data-ag-theme-id="borealis"] :is(.agy-aux-tab,[data-testid="side-panel-tab-strip-scroller"],[data-testid="side-panel-custom-extra-header"],[data-testid="side-panel-custom-trailing-tabs"]){-webkit-app-region:no-drag!important;app-region:no-drag!important}
