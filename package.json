@@ -1,6 +1,6 @@
 {
   "name": "prism-borealis-console",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "type": "module",
   "description": "Borealis dual-mode theme (standalone Antigravity engine + Obsidian Prism signed DLC).",

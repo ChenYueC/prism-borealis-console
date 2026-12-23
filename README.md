@@ -16,7 +16,7 @@
 
 ## Install & Auto-Update
 
-Borealis (`theme-borealis` `v0.2.1`) ships as a **single unified cross-platform package** containing both the standalone Antigravity runner and the signed [`prism-dlc/`](./prism-dlc/) payload:
+Borealis (`theme-borealis` `v0.2.2`) ships as a **single unified cross-platform package** containing both the standalone Antigravity runner and the signed [`prism-dlc/`](./prism-dlc/) payload:
 
 ### Option A · Standalone Edition (No Obsidian Prism Required)
 1. Download `borealis-v0.2.0.zip` from GitHub Releases and extract it locally.

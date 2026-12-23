@@ -1,5 +1,31 @@
 # Changelog
 
+## [v0.2.2] - 2026-12-23
+
+### English Summary
+
+**Visual Polish & Community Documentation**
+- **Ceramic Quota Reference Tick Adaptation (`.pv-qmark`)**: Added Borealis ceramic visual styling for expected-remaining quota reference ticks rendered inside `#context-card .pv-qrow .pv-qbar` (no calculation logic bundled in Borealis). Fixed track clipping by changing `.pv-qbar` to `overflow: visible !important` (keeping `.pv-qs` pill corners rounded at `999px`), replaced the blurry drop shadow with a crisp zero-blur ceramic seam ring (`box-shadow: 0 0 0 1.25px`), and tuned 3-state palette accents across all 4×2 studios (`on_track` primary ink, `slow` calm secondary ink, `fast` amber/coral with warn-bar collision avoidance).
+- **Community Contributor Infrastructure**: Added bilingual [`docs/CONTRIBUTORS.md`](./docs/CONTRIBUTORS.md) and [`CONTRIBUTING.md`](./CONTRIBUTING.md), and linked contributor credits from `README.md` and `README.zh-CN.md` (covering per-file `40,960 B` budgets, pure ASCII CSS / `0 :has(` rules, and how Ed25519 V2 re-signing preserves original Git `Author` attribution).
+
+**Community Issue & PR Fixes**
+- `#17` (PR `#20`, thanks to `@ChenYueC`): Excluded `[role="switch"]` from the higher-specificity `.bg-primary` primary-button rule so checked Settings switches preserve their `var(--b-ac)` accent track, and reset `translate: none !important` on switch thumbs so Tailwind v4's `translate-x-[24px]` no longer stacks additively with `transform: translate3d(...)`.
+- `#18` (PR `#20`, thanks to `@ChenYueC`): Added `usage: 'bolt'` to `NAV_SCREENS` for the Antigravity `v2.43.0` Settings sidebar `Usage` item, and zeroed `.ag-br-kit-lead { margin-right: 0 !important }` inside Settings navigation so icon spacing no longer doubles alongside `gap: 10px !important`.
+- `#19` (PR `#20`, thanks to `@ChenYueC`): Excluded `[data-testid="media-modal"]` from opaque `div[role="dialog"]` card-surface rules so fullscreen image previews stay transparent over the backdrop, and excluded `[data-closed]` from `BR_POP` dialog/backdrop rules so lazy stylesheet reclamation never aborts Base UI's close transition mid-flight.
+
+---
+
+### 中文更新摘要
+
+**视觉打磨与社区基建**
+- **配额参考刻度线（`.pv-qmark`）素烧视觉适配**：针对 `#context-card .pv-qrow .pv-qbar` 内渲染的配额应余参考刻度线补齐 Borealis 素烧前端样式（Borealis 本身不内置计算逻辑）。将 `.pv-qbar` 从 `overflow: hidden` 改为 `overflow: visible !important` 解除上下 `2px` 刻针裁切（`.pv-qs` 保持 `999px` 圆角不漏方角），用零模糊硬边陶瓷切缝环（`box-shadow: 0 0 0 1.25px`）替代原版模糊黑影，并按深浅双极 × 4 画室校齐三态配色（`on_track` 主墨、`slow` 沉静次墨、`fast` 柔琥珀/珊瑚且随暖陶画室与告警条自动避色防撞）。
+- **社区贡献者运营基建**：新增中英双语 [`docs/CONTRIBUTORS.md`](./docs/CONTRIBUTORS.md) 与 [`CONTRIBUTING.md`](./CONTRIBUTING.md)，并在 `README.md` / `README.zh-CN.md` 顶部与底部补齐贡献者致谢区（明确 `40,960 B` 单文件预算、纯 ASCII CSS / `0 :has(` 规范及保留原作者 Git `Author` 署名的 V2 重签流程）。
+
+**社区 Issue 与 PR 修复**
+- `#17`（PR `#20`，感谢 `@ChenYueC`）：主按钮规则 `.bg-primary` 排除 `[role="switch"]`，恢复开启态开关的 `var(--b-ac)` 强调色轨道；滑块补齐 `translate: none !important`，消除 Tailwind v4 `translate-x-[24px]` 与 `transform: translate3d(...)` 叠加导致白色滑块飞出右侧的问题。
+- `#18`（PR `#20`，感谢 `@ChenYueC`）：在 `NAV_SCREENS` 补录 Antigravity `v2.43.0` 设置侧栏新增的 `usage: 'bolt'` 图标映射，并将设置侧栏内 `.ag-br-kit-lead` 的 `margin-right` 归零，消除与按钮 `gap: 10px !important` 叠加造成的双倍间距错位。
+- `#19`（PR `#20`，感谢 `@ChenYueC`）：常驻表与 `BR_POP` 表的 `div[role="dialog"]` 规则排除 `[data-testid="media-modal"]`，恢复全屏图片预览透明底；`BR_POP` 弹窗与遮罩规则补排 `[data-closed]`，防止懒回收中途掐断 Base UI 退场动画导致二次打开无法关闭。
+
 ## [v0.2.1] - 2026-12-23
 
 ### English Summary
