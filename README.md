@@ -4,7 +4,7 @@
 
 **Official Ceramic & WebGL2 Aurora Theme for Google Antigravity / Obsidian Prism**
 
-[**English**](./README.md) · [**简体中文**](./README.zh-CN.md) · [**Changelog**](./CHANGELOG.md) · [**Obsidian Prism**](https://github.com/RMvdesi/obsidian-prism) · [**License (GPL-3.0)**](./LICENSE)
+[**English**](./README.md) · [**简体中文**](./README.zh-CN.md) · [**Changelog**](./CHANGELOG.md) · [**Contributors**](./docs/CONTRIBUTORS.md) · [**Contributing**](./CONTRIBUTING.md) · [**Obsidian Prism**](https://github.com/RMvdesi/obsidian-prism) · [**License (GPL-3.0)**](./LICENSE)
 
 ![Borealis Dual-Polarity Home Stage & Living M3E Morphing Clocks](./assets/renders/hero-borealis-home.png)
 
@@ -85,6 +85,13 @@ Borealis (`theme-borealis` `v0.2.1`) ships as a **single unified cross-platform 
 - **License**: Released under the **GNU General Public License v3.0 (`GPL-3.0-only`)**. See [`LICENSE`](./LICENSE) for full terms.
 - **Typography**: **Google Sans Flex** is licensed under the [SIL Open Font License 1.1](https://openfontlicense.org/).
 - **Lighting & Surface Maps**: Studio HDRI lighting environments ([Poly Haven](https://polyhaven.com/)) and PBR micro-pile surface maps ([ambientCG](https://ambientcg.com/)) are used under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+
+## Contributors
+
+Every refinement of **Borealis** is shaped by our community — from surgical Pull Requests and thorough regression tests to clear root-cause diagnostics and visual feedback.
+
+- **Code Contributors & Issue Reporters**: See the full bilingual hall of fame in [`docs/CONTRIBUTORS.md`](./docs/CONTRIBUTORS.md).
+- **Want to Contribute?**: Please read [`CONTRIBUTING.md`](./CONTRIBUTING.md) for local checks (`npm test`), the `40,960 B` per-file budget, pure ASCII CSS / `0 :has(` rules, and how Ed25519 V2 re-signing preserves your original Git `Author` attribution.
 
 ## Support & Sponsorship
 

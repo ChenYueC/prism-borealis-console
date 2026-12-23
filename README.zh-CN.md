@@ -4,7 +4,7 @@
 
 **Google Antigravity / Obsidian Prism 官方陶瓷质感 × WebGL2 极光主题**
 
-[**English**](./README.md) · [**简体中文**](./README.zh-CN.md) · [**更新日志**](./CHANGELOG.md) · [**Obsidian Prism**](https://github.com/RMvdesi/obsidian-prism) · [**开源协议 (GPL-3.0)**](./LICENSE)
+[**English**](./README.md) · [**简体中文**](./README.zh-CN.md) · [**更新日志**](./CHANGELOG.md) · [**贡献者**](./docs/CONTRIBUTORS.md) · [**参与贡献**](./CONTRIBUTING.md) · [**Obsidian Prism**](https://github.com/RMvdesi/obsidian-prism) · [**开源协议 (GPL-3.0)**](./LICENSE)
 
 ![Borealis 双极陶瓷首页与活体 M3E 变形时钟预览](./assets/renders/hero-borealis-home.png)
 
@@ -85,6 +85,13 @@ Borealis（`theme-borealis` `v0.2.1`）以 **唯一跨平台整包** 形式分�
 - **开源协议**：本项目遵循 **GNU General Public License v3.0（`GPL-3.0-only`）**，详见 [`LICENSE`](./LICENSE)。
 - **字体**：**Google Sans Flex** 遵循 [SIL Open Font License 1.1](https://openfontlicense.org/)。
 - **环境光与材质贴图**：棚拍 HDRI 环境光（[Poly Haven](https://polyhaven.com/)）与 PBR 微绒表面贴图（[ambientCG](https://ambientcg.com/)）均遵循 [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/)。
+
+## 致谢与贡献者
+
+**Borealis** 的每一次打磨都离不开社区伙伴的热情参与——无论是精准的 Pull Request 与回归测试，还是清晰的根因定位与体验反馈。
+
+- **社区贡献者完整名录**：详见中英双语致谢页 [`docs/CONTRIBUTORS.md`](./docs/CONTRIBUTORS.md)。
+- **欢迎参与贡献**：请阅读 [`CONTRIBUTING.md`](./CONTRIBUTING.md) 了解 `npm test` 自检、`40,960 B` 单文件预算、纯 ASCII CSS 与 `0 :has(` 规范，以及维护者如何在保留原作者 Git `Author` 署名的前提下统一完成 Ed25519 V2 重签。
 
 ## 支持与赞助
 
