@@ -166,6 +166,23 @@ function hasLiveListbox(doc) {
   return false;
 }
 
+const POP_EXIT_SEL = '[role="menu"][data-ending-style],[role="listbox"][data-ending-style],[data-base-ui-popup][data-ending-style],[role="tooltip"][data-ending-style],[role="dialog"][data-ending-style],[data-testid="context-menu-popup"][data-ending-style],[data-testid="context-menu-submenu-popup"][data-ending-style]';
+function hasRunningPopExit(doc) {
+  try {
+    const els = doc?.querySelectorAll?.(POP_EXIT_SEL);
+    if (!els?.length) return false;
+    for (let i = 0; i < els.length; i += 1) {
+      const el = els[i];
+      if (!el || !isF(el.getAnimations)) continue;
+      const anims = el.getAnimations();
+      for (let j = 0; j < anims.length; j += 1) {
+        if (anims[j]?.playState === 'running') return true;
+      }
+    }
+  } catch {}
+  return false;
+}
+
 function createBusRouter(doc, opts = {}) {
   let dead = false;
   let routeUntil = 0;
@@ -222,7 +239,7 @@ function createBusRouter(doc, opts = {}) {
       lastAuxAt = t;
       return lastAuxVal;
     }
-    if (k === 'pop') return Boolean(hasLivePop(doc) || hasLiveListbox(doc));
+    if (k === 'pop') return Boolean(hasLivePop(doc) || hasLiveListbox(doc) || hasRunningPopExit(doc));
     if (k === 'set') return hasLiveSet(doc);
     return false;
   };
@@ -242,6 +259,7 @@ function createBusRouter(doc, opts = {}) {
       const live = isSheetLive(k);
       setSheetEnabled(k, live);
       if (live && retries > 0) scheduleReclaim(k, 420, retries - 1);
+      else if (live && k === 'pop' && hasRunningPopExit(doc)) scheduleReclaim(k, 220, 0);
     }, wait);
   }
   function warmSheet(k, ms = 520, retries = 0) {
@@ -295,10 +313,12 @@ function createBusRouter(doc, opts = {}) {
     for (const k of ['set', 'aux', 'pop']) {
       if (!hasSheet[k]) continue;
       const hint = hints && hints[k] === true;
-      const on = hint || t < keepUntil[k] || isSheetLive(k);
+      const liveNow = isSheetLive(k);
+      const on = hint || t < keepUntil[k] || liveNow;
       setSheetEnabled(k, on);
-      if (on && !rcT[k] && t < keepUntil[k] && !isSheetLive(k)) {
-        scheduleReclaim(k, Math.max(60, Math.min(560, keepUntil[k] - t + 20)));
+      if (on && !rcT[k]) {
+        if (t < keepUntil[k] && !liveNow) scheduleReclaim(k, Math.max(60, Math.min(560, keepUntil[k] - t + 20)));
+        else if (k === 'pop' && liveNow && hasRunningPopExit(d)) scheduleReclaim(k, 220, 0);
       }
     }
   }
