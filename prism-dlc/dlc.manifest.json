@@ -112,7 +112,7 @@
       "borealis-home-popovers.js": "9e659495dddf7017bc072af0e84433de8041ed364f5cd444a6ccf2bb0adece86",
       "borealis-home-stage.js": "43a130dab20ff5285b7bfb4516bbc3c7ba01dacab7c9070e82326fbe221456c3",
       "borealis-home-theater.js": "39280d5cb30ce0c6840b41ff8f97f02bafbd60837b3ce836199baaede58f326d",
-      "borealis-icon-kit.js": "30f5ccb21c38413ca099269c8bc35ab6f3627afba0095409af782182c8467260",
+      "borealis-icon-kit.js": "5cbc07b4a0cb3d10830e49720462231960e3716143d99ab59ae398e2ed4e720a",
       "borealis-icons-status.js": "18cd66e4826859e4be022d014df9e4c16e0263a8e4b34240ece964cb48e10367",
       "borealis-model-fiber.js": "b84220f0fff0e269205359af757ef5988b2bf2a8caf76ea0d2bd78369632e955",
       "borealis-model-picker.js": "f9a14e0e127b2148c2d54a14e0c6cbd66a3e101656dd81bea81ccb409b186755",
@@ -121,7 +121,7 @@
       "borealis-session-masthead.js": "45e50f1ca8de2fa0e09306f50aa206e06ee0fd4e336f57e9be8c3bce548f0ffd",
       "borealis-styles-composer.css": "5f54c62a3b1d312f515d170084d7edb284cc58f9b79fc4fba461cc6cb784aa33",
       "borealis-styles-home.css": "75bbf2e5786c3bcbdcadf6b1cd102e32066938dbfaafa72d07597a5d2d6eea18",
-      "borealis-styles-host-native.css": "bf5bb6706e9c18b48af5014d5e9391ce653ef114351e98c41f7a91084d265aa7",
+      "borealis-styles-host-native.css": "9afb29bc5cb44a812996f9789e93f5b628da2cf0fa39e0d63e5e30752c985218",
       "borealis-styles-islands.css": "86a94de830790f57346d2f5529e141eaf42ce8fc307a1e2170b7a9b6c183c3f5",
       "borealis-styles-living.css": "1e0a9f9f4480939fce363b3276ededd897c5d71588f369aa4f02c4d867f125b5",
       "borealis-styles-motion.css": "9f39a34a4eb5dbb2ec50fd3202552e116c5bddd848154cb3c0a25d12a3a7678b",
@@ -141,6 +141,6 @@
     },
     "sigAlg": "ed25519",
     "sigVersion": 2,
-    "signature": "fB1mT7UoLo2tLwYzNQM4pEOU6Tm39CxSc7Og7TapqAp4kUtMxizcAl5zt6RBQLRJ76r84nm2lh1DhXpxu+BWDA=="
+    "signature": "YVnH41Mwrwabm9jLdlHA1pTQgXP6f03M1mFqYsq1YRKaA/xdxdHhToIHEJs0iL9mu5ZRj08etwlMv32cxfuyBw=="
   }
 }
