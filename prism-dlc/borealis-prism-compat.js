@@ -168,8 +168,9 @@ for(let i=0;i<PK.length;i+=1)o[PK[i]]=`#${v[i]}`;
 const ov=OV_M[`${L?1:0}${MK[pr]||''}`];
 if(ov){const vs=ov.split(' ');for(let i=0;i<OV_K.length;i+=1)o[OV_K[i]]=`#${vs[i]}`;o.as=o.ac+(L?'1c':'26');o.pa=o.ac+(L?'29':'33');if(!L)o.pk=o.hi;}
 const r=(a)=>L?`,0 0 0 1px ${g(a)}`:'';
+const at=L?'#a45b08':o.am,ci=L?'#c42b3a':o.cr;
 return Object.assign(o,{
-at:L?'#a45b08':o.am,ci:L?'#c42b3a':o.cr,ai:L&&pr==='terracotta'?'#b3511d':o.ac,
+at,ci,ai:L&&pr==='terracotta'?'#b3511d':o.ac,qf:pr==='terracotta'?ci:at,
 cb:L?o.sh:o.cv,cp:L?o.cv:o.sf,tr:L?o.hi:o.sf,
 k3:L?`0 20px 46px -12px ${g(.17)},0 4px 14px -2px ${g(.08)}`:`0 22px 50px -12px ${g(.64)},0 5px 14px -2px ${g(.34)}`,
 is:L?'0 2px 12px -4px #18191c11,0 1px 3px #18191c09':'0 2px 10px #0000003d,0 1px 2px #00000029',
@@ -213,7 +214,7 @@ return imp(p,
 '$Qqtabs,$Qpace,$Gseg,$Gact-btn{$b^cp;$q$n}$Qqtabs{$p2px~;:is(button,$Qqtab){$q$v$c^i2;$n&:is($Y,$Z,[data-active="1"],.$T){$b^pk;$c^i1;$s^e1;$j600$!}}}'+
 '$Gseg{$p3px~;~t2px~;$Y{$b^pk;$c^i1;$s^e1;$j600$!}}.track,$Qtrk{$h8px~;$p0~;$b^cb;$q$O$n$a~z}$Qth{$b^i3;$o.5~;$n}'+
 '$Qseg{background-image:~z$n&[$I0"]{$b^ac}&[$I1"]{$b^s1}&[$I2"]{$bvar(--br-s2)$!}}$Vleg-dots $Vld:nth-child(1) i{$b^ac}$Vleg-dots $Vld:nth-child(2) i{$b^s1}$7{$bvar(--br-s2)$!}$Qbw$J1"] $Qseg[$I2"]{$b^am}$Qbw$J2"] $Qseg[$I2"]{$b^cr}'+
-'$Qqrow{$Qqlbl{$c^i2;~a10.5px~;$j500$!}$Qqval{$c^i1;~a10.5px~;$j560$!}$Qqbar{$h7px~;$b^tr;$q$O$n$Qqs{$h100%~;$b^ac;$q$n$kwidth .32s $l$!}}&$J1"]{$Qqbar{$b^ms}$Qqs{$b^am}}&$J2"]{$Qqbar{$b^cs}$Qqs{$b^cr}}}.track>i{$b^ac;$q$n}'+
+'$Qqrow{$Qqlbl{$c^i2;~a10.5px~;$j500$!}$Qqval{$c^i1;~a10.5px~;$j560$!}$Qqbar{$F$h7px~;$b^tr;$q~o$n$Qqs{$h100%~;$b^ac;$q$n$kwidth .32s $l$!}$Qqmark{~j~x-2px~;~w-2px~;$w2px~;~r-1px~;$d$q$b^i1;$s0 0 0 1.25px ^cb;$o1~;$Mz-index:3~;&[data-pace-trend="slow"]{$b^i2}&[data-pace-trend="fast"]{$b^qf}}}&$J1"]{$Qqbar{$b^ms;$Qqmark[data-pace-trend="fast"]{$b^ci}}$Qqs{$b^am}}&$J2"]{$Qqbar{$b^cs;$Qqmark[data-pace-trend="fast"]{$b^i1}}$Qqs{$b^cr}}}.track>i{$b^ac;$q$n}'+
 '$Qpace{$c^i2}$Qpace[data-pace="ok"],$Gst[data-tone="ok"]{$b^ob;$c^oi}$Qpace[data-pace="tight"],$Gst[data-tone="warn"]{$b^ms;$c^at}$Qpace[data-pace="low"],$Gst[data-tone="err"]{$b^cs;$c^ci}$Qqtask{$b^cp;$z$p5px 10px~;$c^i2;$n}#context-note{$c^i3;~q8px$!}}'+
 '.card .heading{$m0 0 10px~;$p0~;~a12px~;$j600~;$c^i1;$d}:is($Vgear-btn,$Qcmp,.ud-tab){$xjustify-content:center~;$h24px~;$b^cb;$doutline:0~;$q$c^i2;$n$a~z$k~i$!}'+
 '$Vgear-btn{$w24px~;$p0$!}:is($Vgear-btn,.ud-tab)~n,.ud-tab$Z{$b^hv;$c^i1}$Qcmp{$p0 9px~;$b^ms;$c^at;&~n{$b^hv;$c^i1}}'+
