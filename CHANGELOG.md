@@ -1,5 +1,35 @@
 # Changelog
 
+## [v0.2.1] - 2026-12-23
+
+### English Summary
+
+**Fixes & Polish**
+- **Seamless 5h Quota Wave Animation**: Replaced the mismatched `60`-unit period and compressed trailing segment in the Home quota popover's 5h wavy progress SVG (`borealis-fluid-stage.bundle.js`) with exact `2 × 80`-unit periodic cubic Bezier curves (`crest` and `sheen`, `viewBox="0 0 160 20"`), eliminating the abrupt phase jump and trailing distortion on every loop.
+- **Maximized Side-Panel Header Clickability**: Cleared overlaid `[data-main-content-header]` `app-region: drag` rules under `[data-split-overlaid="true"]` and explicitly set `no-drag` on side-panel tab controls so maximized side-panel tabs stay reliably clickable in both standalone mode and paired environments (preserving non-maximized header drag zones).
+
+**Community Issue & PR Fixes**
+- `#10` (PR `#14`, thanks to `@lxd1313`): Protected navigation links (`<a>`, `[href]`, `role="link"`) from being misclassified as status icons when conversation titles contain approval/waiting keywords, stripped redundant matching `aria-label`/`title` text, prevented `<svg>` parent promotion onto anchors, and safely restored hidden status nodes on idle while keeping settings button icons protected.
+- `#11` (PR `#15`, thanks to `@lxd1313`): Excluded `.agy-live-dock-slot` and `[data-testid="live-docked"]` from inline-pill rules and scoped the `30px` height lock on `[data-testid="voice-live-pill"]` to idle states only (`height: auto; min-height: 30px` while recording, paused, or transcribing) so multi-line live captions no longer cover controls.
+- `#12` (PR `#15`, thanks to `@lxd1313`): Unmounted `#ag-br-qs-popover` from `document.body` upon close (after exit transition) and destroy before disabling its stylesheet, preventing an invisible/unstyled `role="dialog"` from blocking built-in side-panel browser clicks.
+- `#13` (PR `#15`, thanks to `@lxd1313`): Excluded `[data-closed]` from `AUX_LIVE_SEL`, added a standalone `[data-closed]` hidden/no-pointer-events rule outside `:not([data-closed])` for `.aux-drawer-popup` and `.aux-drawer-backdrop`, and extended browser-hole passthrough to `[data-has-browser-hole="true"]` while disabling `[data-bh-spb]` transitions.
+- `#16`: Moved all 6 native Home onboarding/tip/card-deck selectors into the always-on Home hide rule and guarded the direct-child flex rule so native prompts never overlap Borealis inspiration pills on idle Home views (while keeping DOM text intact for capsule extraction).
+
+---
+
+### 中文更新摘要
+
+**修复与打磨**
+- **首页 5h 配额流体波浪无缝循环**：将 Home 配额弹窗「大 5h」流体波浪进度条 SVG（`borealis-fluid-stage.bundle.js`）中原先周期不闭合且末尾截断的路径重写为严格的 `2 × 80` 整周期三次贝塞尔曲线（`crest` 与 `sheen`，`viewBox="0 0 160 20"`），彻底消除循环衔接处的相位硬跳变与歪尾变形。
+- **侧栏全屏最大化顶栏标签可点击**：在 `[data-split-overlaid="true"]` 下清除被覆盖主标题栏 `[data-main-content-header]` 的 `app-region: drag`，并为侧栏标签栏显式设置 `no-drag`，确保独立运行与联动模式下最大化后的顶部标签稳定可点（不影响非最大化顶栏与专用拖拽留白）。
+
+**社区 Issue 与 PR 修复**
+- `#10`（PR `#14`，感谢 `@lxd1313`）：保护侧栏导航链接（`<a>`、`[href]`、`role="link"`），避免会话标题含「确认 / 等待 / 审批」等关键词时整行被误判为状态图标并隐藏；忽略与文本内容相同的冗余 `aria-label`/`title`，阻止 `<svg>` 向上提升误藏锚点，并在空闲释放时安全恢复被隐藏节点（保留设置按钮图标保护）。
+- `#11`（PR `#15`，感谢 `@lxd1313`）：将 `.agy-live-dock-slot` 与 `[data-testid="live-docked"]` 移出内联胶囊样式规则，并仅在空闲态锁定 `[data-testid="voice-live-pill"]` 为 `30px` 高（录音/暂停/转写态解锁 `height: auto; min-height: 30px`），解决多行实时字幕覆盖控制按钮导致无法点击的问题。
+- `#12`（PR `#15`，感谢 `@lxd1313`）：快捷设置弹窗（`#ag-br-qs-popover`）关闭完成退出动画后及销毁时先从 `body` 彻底卸载再禁用样式表，杜绝残留隐藏/无样式 `role="dialog"` 阻断侧边栏内置浏览器点击。
+- `#13`（PR `#15`，感谢 `@lxd1313`）：`AUX_LIVE_SEL` 排除 `[data-closed]`，在 `:not([data-closed])` 之外补写独立的 `[data-closed]` 透明禁用点击规则，并将内置浏览器挖洞透传扩展到 `[data-has-browser-hole="true"]` 且关闭 `[data-bh-spb]` 过渡动画。
+- `#16`：将 6 组原生主页提示条 / 引导卡片 / 卡组选择器移入常态主页隐藏规则并补齐直系子级排除防护，解决常态主页（未开配额弹窗）下原生提示与 Borealis 灵感胶囊重叠（同时保留 DOM 文本供灵感胶囊提取）。
+
 ## [v0.2.0] - 2026-12-22
 
 ### English Summary

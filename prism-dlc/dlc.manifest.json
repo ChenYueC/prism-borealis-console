@@ -4,7 +4,7 @@
   "parentModule": "appearance",
   "themeId": "borealis",
   "name": "Borealis",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "compat": {
     "minPrismVersion": "1.1.0-beta.5"
   },
@@ -123,7 +123,7 @@
       "borealis-styles-home.css": "75bbf2e5786c3bcbdcadf6b1cd102e32066938dbfaafa72d07597a5d2d6eea18",
       "borealis-styles-host-native.css": "bf5bb6706e9c18b48af5014d5e9391ce653ef114351e98c41f7a91084d265aa7",
       "borealis-styles-islands.css": "86a94de830790f57346d2f5529e141eaf42ce8fc307a1e2170b7a9b6c183c3f5",
-      "borealis-styles-living.css": "ec9d389c1ce9baca41ce39f5ee18b582dbdb42fd29fadef741e3ff99ea3d40cf",
+      "borealis-styles-living.css": "1e0a9f9f4480939fce363b3276ededd897c5d71588f369aa4f02c4d867f125b5",
       "borealis-styles-motion.css": "9f39a34a4eb5dbb2ec50fd3202552e116c5bddd848154cb3c0a25d12a3a7678b",
       "borealis-styles-prism-addons.css": "d636b872a56cee2f09b3caef5af7c24eba8fd72a887a7badaf73661044fb9193",
       "borealis-styles-sidebar.css": "9544041435dbef1cffda5fe2edcfa567cf2a6d01c9bae76040d8c1f13e5f02c9",
@@ -141,6 +141,6 @@
     },
     "sigAlg": "ed25519",
     "sigVersion": 2,
-    "signature": "e3dY33BjR1IbrcvaYfj1I3i713sA4l2eh4CpFEFFSSHrd4trBEe+1ARtGK5TvXDVEIQZRAj42Q6zdOME46Z9BA=="
+    "signature": "fB1mT7UoLo2tLwYzNQM4pEOU6Tm39CxSc7Og7TapqAp4kUtMxizcAl5zt6RBQLRJ76r84nm2lh1DhXpxu+BWDA=="
   }
 }

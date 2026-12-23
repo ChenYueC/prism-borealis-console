@@ -16,7 +16,7 @@
 
 ## 安装与自动更新
 
-Borealis（`theme-borealis` `v0.2.0`）以 **唯一跨平台整包** 形式分发，同时内置独立运行壳与经签名的 [`prism-dlc/`](./prism-dlc/) 载荷：
+Borealis（`theme-borealis` `v0.2.1`）以 **唯一跨平台整包** 形式分发，同时内置独立运行壳与经签名的 [`prism-dlc/`](./prism-dlc/) 载荷：
 
 ### 方式一 · 独立运行（无需安装 Obsidian Prism）
 1. 从 GitHub Releases 下载 `borealis-v0.2.0.zip` 并解压到本地目录。
