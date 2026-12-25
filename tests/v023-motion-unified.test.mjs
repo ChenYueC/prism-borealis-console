@@ -402,7 +402,7 @@ test('v2 motion: 6 action kinds + waiting/error classification in user-profile.j
   }
 });
 
-test('v2 motion: 6-shape 920ms lively solid glyphs and same-row wavy rail clamp/blur/0fps guards', () => {
+test('v2 motion: 6-shape 680ms M3E spring continuous glyphs (60fps/0ms freeze) and same-row wavy rail clamp/blur/0fps guards', () => {
   const sgJs = readDlc('borealis-swarm-glyphs.js');
   const wsCss = readDlc('borealis-styles-workspace.css');
   assert.equal(/Math\.min\(\s*160/.test(sgJs), false, 'swarm-glyphs.js must drop 160px wavy rail hard clamp');
@@ -426,13 +426,15 @@ test('v2 motion: 6-shape 920ms lively solid glyphs and same-row wavy rail clamp/
       assert.equal(/Burst|Scallop|Clover8|Bun/i.test(sh), false, `${g} must exclude banned shape ${sh}`);
     }
   }
-  const fMorph = sm.sampleGroupFrame('explore', 400, 24, false);
-  const fRest = sm.sampleGroupFrame('explore', 820, 24, false);
-  const fNext = sm.sampleGroupFrame('explore', 940, 24, false);
-  assert.equal(fMorph.resting, false, '400ms must be mid-morph within 780ms active window');
-  assert.equal(fRest.resting, true, '820ms must be resting before 920ms beat');
-  assert.equal(fNext.fromShape, 'Square', '940ms must advance into beat 1 (920ms/beat)');
-  assert.ok(fNext.rotationDeg > fMorph.rotationDeg, 'continuous lively rotation must advance across beats');
+  assert.equal(sm.PETAL_BEAT_MS, 680);
+  assert.ok(sm.m3eSpring(0.278) > 1.08);
+  const fPeak = sm.sampleGroupFrame('explore', 278, 24, false);
+  const fTail = sm.sampleGroupFrame('explore', 620, 24, false);
+  const fNext = sm.sampleGroupFrame('explore', 700, 24, false);
+  assert.equal(fTail.resting, false);
+  assert.ok(fPeak.localProgress > 1.08);
+  assert.equal(fNext.fromShape, 'Square');
+  assert.ok(fNext.rotationDeg > fPeak.rotationDeg);
 
   const morph = sm.createMorphSvg(doc, 'explore', 16);
   assert.equal(morph.svg.className, 'ag-br-petal-morph-svg');
@@ -467,6 +469,7 @@ test('v2 motion: 6-shape 920ms lively solid glyphs and same-row wavy rail clamp/
   host.appendChild(morph.svg);
   doc.body.appendChild(host);
   assert.equal(sm.register('row-1', host, morph.path, 'explore', doc, 24), true);
+  assert.equal(sm.getDebugState(doc).targetFps, 60);
 
   const railWide = new MiniEl('div', {}, 'v4-wavy-rail');
   railWide.clientWidth = 360;

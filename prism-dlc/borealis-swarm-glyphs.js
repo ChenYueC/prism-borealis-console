@@ -325,7 +325,16 @@ agent:Object.freeze(['Clover4Leaf','Diamond','Cookie6Sided','Oval','Circle','Squ
 const SB_SHAPES_B=Object.freeze(['Pentagon','Cookie6Sided','Oval','Clover4Leaf','Pill']);
 const SB_SHAPES_A=Object.freeze(['Clover4Leaf','Oval','Pentagon','Square','Cookie6Sided']);
 const SB_SHAPES=SB_SHAPES_A;
-const PETAL_BEAT_MS=920,PETAL_ACTIVE_MS=780,SB_BEAT_B=2400,SB_BEAT_A=2000,WAVY_ENTER_MS=460,WAVY_FLATTEN_MS=320,WAVY_EXIT_MS=480;
+const PETAL_BEAT_MS=680,SB_BEAT_B=2400,SB_BEAT_A=2000,WAVY_ENTER_MS=460,WAVY_FLATTEN_MS=320,WAVY_EXIT_MS=480;
+const M3E_W=Math.sqrt(200),M3E_Z=0.6,M3E_WD=M3E_W*Math.sqrt(1-M3E_Z*M3E_Z),M3E_ZR=M3E_Z/Math.sqrt(1-M3E_Z*M3E_Z);
+const m3eRaw=(t)=>1-Math.exp(-M3E_Z*M3E_W*t)*(Math.cos(M3E_WD*t)+M3E_ZR*Math.sin(M3E_WD*t));
+const M3E_T=PETAL_BEAT_MS/1000,M3E_END=m3eRaw(M3E_T);
+function m3eSpring(tSec){
+const t=Number(tSec)||0;
+if(t<=0)return 0;
+if(t>=M3E_T)return 1;
+return m3eRaw(t)/M3E_END;
+}
 const FALLBACK_MORPH_D='M8 2.2A5.8 5.8 0 1 1 7.99 2.2Z';
 const FALLBACK_CLOVER4_24='M12,4.28C14.45,2.4 17.52,2.6 19.46,4.54C21.4,6.48 21.6,9.55 19.72,12C21.6,14.45 21.4,17.52 19.46,19.46C17.52,21.4 14.45,21.6 12,19.72C9.55,21.6 6.48,21.4 4.54,19.46C2.6,17.52 2.4,14.45 4.28,12C2.4,9.55 2.6,6.48 4.54,4.54C6.48,2.6 9.55,2.4 12,4.28Z';
 const FALLBACK_HALO_64='M32,11.4C38.5,6.4 46.7,6.9 51.9,12.1C57.1,17.3 57.6,25.5 52.6,32C57.6,38.5 57.1,46.7 51.9,51.9C46.7,57.1 38.5,57.6 32,52.6C25.5,57.6 17.3,57.1 12.1,51.9C6.9,46.7 6.4,38.5 11.4,32C6.4,25.5 6.9,17.3 12.1,12.1C17.3,6.9 25.5,6.4 32,11.4Z';
@@ -335,15 +344,15 @@ const g=ACTION_MORPH_GROUPS[group]?group:'explore',shapes=ACTION_MORPH_GROUPS[g]
 const fbD=sz===24?FALLBACK_CLOVER4_24:FALLBACK_MORPH_D;
 if(reduced||!ke||typeof ke.getMorphPathD!=='function'){
 let d='';if(typeof ke?.getStaticShapePathD==='function')try{d=ke.getStaticShapePathD(shapes[0],sz);}catch{}
-return{group:g,pathD:d||fbD,rotationDeg:0,resting:true,fromShape:shapes[0],toShape:shapes[0],localProgress:0};
+return{group:g,pathD:d||fbD,rotationDeg:0,scale:1,resting:true,fromShape:shapes[0],toShape:shapes[0],localProgress:0,timeFrac:0};
 }
 const t=Math.max(0,Number(elapsedMs)||0),beats=Math.floor(t/PETAL_BEAT_MS),loc=t-beats*PETAL_BEAT_MS;
-const n=shapes.length,idx=((beats%n)+n)%n,fromShape=shapes[idx],toShape=shapes[(idx+1)%n],resting=loc>=PETAL_ACTIVE_MS;
-const kAct=Number(ke.CALM_ACTIVE_MS)||720;
-const localProgress=resting?1:(typeof ke.calmBeatProgress==='function'?ke.calmBeatProgress((loc/PETAL_ACTIVE_MS)*kAct):smoothstep(0,PETAL_ACTIVE_MS,loc));
+const n=shapes.length,idx=((beats%n)+n)%n,fromShape=shapes[idx],toShape=shapes[(idx+1)%n];
+const tf=loc/PETAL_BEAT_MS,sf=m3eSpring(loc/1000),mp=Math.min(1,Math.max(0,sf));
+const sc=1+(sf-1)*Math.sin(Math.PI*Math.min(1,tf*1.45))*0.085+Math.max(0,sf-1)*0.40;
 let pathD='';
-try{pathD=resting&&typeof ke.getStaticShapePathD==='function'?ke.getStaticShapePathD(toShape,sz):ke.getMorphPathD(fromShape,toShape,localProgress,sz);}catch{}
-return{group:g,pathD:pathD||fbD,rotationDeg:((beats*45)+(resting?45:localProgress*45)+(t*0.018))%360,resting,fromShape,toShape,localProgress};
+try{pathD=ke.getMorphPathD(fromShape,toShape,mp,sz);}catch{}
+return{group:g,pathD:pathD||fbD,rotationDeg:((beats*140)+(50*tf)+(90*sf))%360,scale:sc,resting:false,fromShape,toShape,localProgress:sf,timeFrac:tf};
 }
 function createDonePetalSvg(doc,size=15){
 const d=doc||root.document,sz=Number(size)||15,ke=root.__agPrismBorealisKitEngine;
@@ -388,12 +397,13 @@ try{return Boolean(typeof root.matchMedia==='function'&&root.matchMedia('(prefer
 const isSbHid=(b)=>Boolean(!b||b.isConnected===false||b.hidden||ga(b,'data-visible')==='false'||ga(b,'aria-hidden')==='true'||b.style?.display==='none');
 const sbLive=(r,d)=>Boolean(isStream(d)&&!isBlur(d)&&!isStatic(d)&&!isHidden(d)&&r.visible&&!isSbHid(r.btn)&&!r.hovered&&!r.focused);
 const sbShape64=(name)=>{const ke=root.__agPrismBorealisKitEngine;if(typeof ke?.getStaticShapePathD==='function')try{return ke.getStaticShapePathD(name,64)||FALLBACK_HALO_64;}catch{}return FALLBACK_HALO_64;};
-const paintHaloLayer=(ke,el,shapes,beatMs,tMs,rotRate,dx,dy,prev)=>{
-const n=shapes.length,u=tMs/beatMs,idx=((Math.floor(u)%n)+n)%n,p=0.5-0.5*Math.cos(Math.PI*(u-Math.floor(u)));
+const paintHaloLayer=(ke,el,shapes,beatMs,tMs,rotRate,dx,dy,ph,prev)=>{
+const n=shapes.length,u=tMs/beatMs,idx=((Math.floor(u)%n)+n)%n,f=u-Math.floor(u),p=f*f*f*(f*(f*6-15)+10);
 let pd='';if(typeof ke?.getMorphPathD==='function')try{pd=ke.getMorphPathD(shapes[idx],shapes[(idx+1)%n],p,64);}catch{}
 pd=pd||sbShape64(shapes[0]);
 if(pd!==prev.d){el.setAttribute('d',pd);prev.d=pd;}
-const rot=(((tMs/1000)*rotRate)%360+360)%360,tr=`translate(${dx.toFixed(2)} ${dy.toFixed(2)}) rotate(${rot.toFixed(2)} 32 32)`;
+const rot=(((tMs/1000)*rotRate)%360+360)%360,sc=1+0.032*Math.sin(tMs*0.0021+ph);
+const tr=`translate(${(32+dx).toFixed(2)} ${(32+dy).toFixed(2)}) rotate(${rot.toFixed(2)}) scale(${sc.toFixed(4)}) translate(-32 -32)`;
 if(tr!==prev.tr){el.setAttribute('transform',tr);prev.tr=tr;}
 };
 const syncSbHalos=(d)=>{for(const r of sbs.values()){if(r.btn?.isConnected===false)continue;const hv=sbLive(r,d)?'1':'0';if(ga(r.btn,'data-ag-br-sb-halo')!==hv)r.btn.setAttribute('data-ag-br-sb-halo',hv);}};
@@ -452,7 +462,7 @@ const stepFrame=(ts)=>{
 const d=getDoc();
 if(!hasAny()||isHidden(d)){flushExitingWavies();syncSbHalos(d);stopRaf();groupCalcsLastFrame=0;return false;}
 if(isStatic(d)){flushExitingWavies();stopRaf();groupCalcsLastFrame=0;for(const e of entries.values())paintStatic(e);setWavyAct(false);syncSbHalos(d);return false;}
-const tNow=typeof ts==='number'&&Number.isFinite(ts)?ts:nowMs(),bl=isBlur(d),fMin=bl?(1000/24):(1000/30);
+const tNow=typeof ts==='number'&&Number.isFinite(ts)?ts:nowMs(),bl=isBlur(d),fMin=bl?(1000/24):(1000/60);
 if(lastFrameMs&&(tNow-lastFrameMs)<(fMin-1.5))return true;
 const dt=prevStepMs?Math.max(1,Math.min(80,tNow-prevStepMs)):16;
 lastFrameMs=tNow;prevStepMs=tNow;if(!startMs)startMs=tNow;
@@ -464,7 +474,7 @@ if(!e.visible)continue;live+=1;
 const ck=`${e.group}:${e.size}`;let fr=cache[ck];
 if(!fr){fr=sampleGroupFrame(e.group,elapsed,e.size,false);cache[ck]=fr;calcs+=1;}
 if(fr.pathD!==e.lastD){e.path.setAttribute('d',fr.pathD);e.lastD=fr.pathD;}
-const half=e.size*0.5,rot=`rotate(${fr.rotationDeg.toFixed(1)} ${half} ${half})`;
+const half=e.size*0.5,rot=`translate(${half} ${half}) rotate(${fr.rotationDeg.toFixed(2)}) scale(${(fr.scale||1).toFixed(4)}) translate(${-half} ${-half})`;
 if(rot!==e.lastRot){e.path.setAttribute('transform',rot);e.lastRot=rot;}
 }
 for(const[id,w]of Array.from(wavies.entries())){
@@ -484,8 +494,8 @@ if(!btn||btn.isConnected===false){unregisterScrollBottom(btn);continue;}
 if(sbLive(r,d)){
 if(ga(btn,'data-ag-br-sb-halo')!=='1')btn.setAttribute('data-ag-br-sb-halo','1');
 r.phaseMs+=dt;const tm=r.phaseMs;
-paintHaloLayer(ke,r.pathB,SB_SHAPES_B,SB_BEAT_B,tm,18,1.75*Math.sin(tm*0.0015),1.5*Math.cos(tm*0.0012),r.lb);
-paintHaloLayer(ke,r.pathA,SB_SHAPES_A,SB_BEAT_A,tm,-14,-1.5*Math.cos(tm*0.0018),1.7*Math.sin(tm*0.0014),r.la);
+paintHaloLayer(ke,r.pathB,SB_SHAPES_B,SB_BEAT_B,tm,18,1.75*Math.sin(tm*0.0015),1.5*Math.cos(tm*0.0012),0,r.lb);
+paintHaloLayer(ke,r.pathA,SB_SHAPES_A,SB_BEAT_A,tm,-14,-1.5*Math.cos(tm*0.0018),1.7*Math.sin(tm*0.0014),2.6,r.la);
 live+=1;
 }else if(ga(btn,'data-ag-br-sb-halo')!=='0'){
 btn.setAttribute('data-ag-br-sb-halo','0');
@@ -612,10 +622,10 @@ entries.clear();wavies.clear();sbs.clear();elToRef.clear();unbindDoc();startMs=0
 }
 function getDebugState(doc){
 const d=getDoc(doc),hid=isHidden(d),stat=isStatic(d),bl=isBlur(d),wk=countWork(d);
-const act=entries.size+(bl?0:wavies.size)+wk.sbAct,fps=(!act||hid||stat||wk.total<=0)?0:(bl?24:30);
+const act=entries.size+(bl?0:wavies.size)+wk.sbAct,fps=(!act||hid||stat||wk.total<=0)?0:(bl?24:60);
 return{activeCount:act,visibleCount:wk.total,rafActive:Boolean(rafId),targetFps:fps,frameMinMs:fps?Number((1000/fps).toFixed(2)):0,isBlur:bl,isStatic:stat,isHidden:hid,groupCalcsLastFrame,wavyCount:wavies.size,scrollBottomCount:sbs.size};
 }
-return{PURE_PETAL_SHAPES,ACTION_MORPH_GROUPS,SB_SHAPES,SB_SHAPES_A,SB_SHAPES_B,sampleGroupFrame,createMorphSvg,createDonePetalSvg,register,unregister,registerWavy,exitWavy,unregisterWavy,syncScrollBottom,unregisterScrollBottom,pruneScrollBottoms,syncMotion:syncLoop,stepFrame,getDebugState,destroy};
+return{PURE_PETAL_SHAPES,ACTION_MORPH_GROUPS,SB_SHAPES,SB_SHAPES_A,SB_SHAPES_B,PETAL_BEAT_MS,m3eSpring,sampleGroupFrame,createMorphSvg,createDonePetalSvg,register,unregister,registerWavy,exitWavy,unregisterWavy,syncScrollBottom,unregisterScrollBottom,pruneScrollBottoms,syncMotion:syncLoop,stepFrame,getDebugState,destroy};
 }
 const stepMorph=createStepMorphScheduler();
 mods.stepMorph=stepMorph;

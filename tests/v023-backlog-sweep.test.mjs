@@ -373,7 +373,8 @@ test('A2: structured status source, stepMorph 4 groups/24fps blur/0fps unregiste
   const morph = sm.createMorphSvg(doc, 'explore', 16);
   host.appendChild(morph.svg);
   assert.equal(sm.register('row-1', host, morph.path, 'explore', doc, 16), true);
-  assert.equal(sm.getDebugState(doc).targetFps, 30);
+  assert.equal(sm.getDebugState(doc).targetFps, 60);
+  assert.equal(sm.getDebugState(doc).frameMinMs, Number((1000 / 60).toFixed(2)));
 
   doc.documentElement.setAttribute('data-ag-cs-win-blur', '1');
   sm.syncMotion();

@@ -650,3 +650,65 @@ test('finale: 15px action icon parity with --df-ink and quiet-step dimming for b
   assert.ok(lvCss.includes('[data-ag-br-tool-capsule="1"]:is(:hover,:focus-visible,[aria-expanded="true"]) .ag-br-tool-icon[data-step-phase="done"]{--sc-a:var(--b-i1);opacity:1}'), 'hover/focus/expanded lifts icon back to --b-i1 opacity:1');
   assert.ok(lvCss.includes('[data-ag-br-same-run="cont"]:is(:hover,:focus-visible,[aria-expanded="true"]) .ag-br-tool-icon[data-step-phase="done"]:not([data-ag-br-anneal="1"]) .ag-br-sculpt-svg{opacity:1;transform:scale(1)'), 'cont hover/focus/expanded restores hidden icon');
 });
+
+test('finale: thinking petal M3E analytical spring (0ms freeze, +9.5% overshoot, dual-track 140deg/beat, 60fps fg / 24fps blur) and smooth dual halo', () => {
+  const clock = { now: 0 };
+  const doc = makeDoc();
+  const { win, ctx } = makeRuntime(doc, clock);
+  vm.runInContext(readDlc('engines/borealis-kit-status.bundle.js'), ctx, { filename: 'borealis-kit-status.bundle.js' });
+  vm.runInContext(readDlc('borealis-swarm-glyphs.js'), ctx, { filename: 'borealis-swarm-glyphs.js' });
+
+  const sm = win.__agPrismBorealisModules.stepMorph;
+  assert.equal(sm.PETAL_BEAT_MS, 680);
+  assert.equal(sm.m3eSpring(0), 0);
+  assert.equal(sm.m3eSpring(0.68), 1);
+  const peakS = sm.m3eSpring(0.278);
+  assert.ok(peakS > 1.08 && peakS < 1.12, `m3eSpring peak must overshoot ~9.5%, got ${peakS}`);
+
+  const fLaunch = sm.sampleGroupFrame('explore', 70, 24, false);
+  const fPeak = sm.sampleGroupFrame('explore', 278, 24, false);
+  const fEnd0 = sm.sampleGroupFrame('explore', 679.99, 24, false);
+  const fBeg1 = sm.sampleGroupFrame('explore', 680, 24, false);
+  assert.ok(fLaunch.scale < 1 && fLaunch.scale >= 0.96, `launch gather scale out of range: ${fLaunch.scale}`);
+  assert.ok(fPeak.scale > 1.03 && fPeak.scale <= 1.06, `crest bloom scale out of range: ${fPeak.scale}`);
+  assert.ok(Math.abs(fBeg1.rotationDeg - fEnd0.rotationDeg) < 0.2, `beat boundary rotation discontinuity: ${fEnd0.rotationDeg} -> ${fBeg1.rotationDeg}`);
+
+  let prevRot = -1;
+  for (let ms = 0; ms <= 660; ms += 20) {
+    const f = sm.sampleGroupFrame('explore', ms, 24, false);
+    assert.equal(f.resting, false, `0ms dead-stop freeze required at ${ms}ms`);
+    assert.ok(f.rotationDeg > prevRot, `dual-track rotation must remain strictly forward at ${ms}ms`);
+    prevRot = f.rotationDeg;
+  }
+
+  const host = new MiniEl('span');
+  const morph = sm.createMorphSvg(doc, 'explore', 16);
+  host.appendChild(morph.svg);
+  doc.body.appendChild(host);
+  assert.equal(sm.register('sp-1', host, morph.path, 'explore', doc, 24), true);
+  assert.equal(sm.getDebugState(doc).targetFps, 60);
+  assert.equal(sm.getDebugState(doc).frameMinMs, 16.67);
+
+  sm.stepFrame(100);
+  sm.stepFrame(378);
+  const tr = String(morph.path.getAttribute('transform') || '');
+  assert.match(tr, /^translate\(12 12\) rotate\(\d+\.\d{2}\) scale\(\d+\.\d{4}\) translate\(-12 -12\)$/, `center-locked transform required, got ${tr}`);
+
+  // Streaming scroll-bottom dual halo uses smootherstep + alternating counter-breath scale
+  doc.documentElement.setAttribute('data-ag-cs-stream-active', '1');
+  const sbBtn = new MiniEl('button', {}, 'agy-scroll-bottom');
+  doc.body.appendChild(sbBtn);
+  assert.equal(sm.syncScrollBottom(sbBtn, doc), true);
+  sm.stepFrame(500);
+  sm.stepFrame(620);
+  const haloBTr = String(sbBtn.querySelector('.ag-br-sb-halo-b')?.getAttribute('transform') || '');
+  const haloATr = String(sbBtn.querySelector('.ag-br-sb-halo-a')?.getAttribute('transform') || '');
+  assert.match(haloBTr, /^translate\(-?\d+\.\d{2} -?\d+\.\d{2}\) rotate\(\d+\.\d{2}\) scale\(\d+\.\d{4}\) translate\(-32 -32\)$/);
+  assert.match(haloATr, /^translate\(-?\d+\.\d{2} -?\d+\.\d{2}\) rotate\(\d+\.\d{2}\) scale\(\d+\.\d{4}\) translate\(-32 -32\)$/);
+
+  doc.documentElement.setAttribute('data-ag-cs-win-blur', '1');
+  sm.syncMotion();
+  assert.equal(sm.getDebugState(doc).targetFps, 24);
+  doc.documentElement.removeAttribute('data-ag-cs-win-blur');
+  sm.destroy();
+});
