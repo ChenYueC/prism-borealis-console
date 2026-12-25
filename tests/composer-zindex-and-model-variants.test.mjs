@@ -264,12 +264,12 @@ test('composer stacking fix removes card z-index trap and lifts composer via dat
   const compCss = readDlc('borealis-styles-composer.css');
   const livingCss = readDlc('borealis-styles-living.css');
 
-  // Base .surface-composer-card rule must no longer trap descendants at z-index:1.
-  assert.match(compCss, /\.surface-composer-card\{position:relative;background:var\(--b-sf\)!important;/);
+  // Base .surface-composer-card rule must override host Tailwind z-[1] with z-index:auto!important.
+  assert.match(compCss, /\.surface-composer-card\{position:relative;z-index:auto!important;background:var\(--b-sf\)!important;/);
   assert.ok(!/\.surface-composer-card\{position:relative;z-index:1;/.test(compCss));
 
-  // Lifting rule uses lightweight JS-synced attribute, never :has(.
-  assert.ok(compCss.includes('.surface-composer[data-ag-br-pv-open="1"],[data-testid="agent-input-box"][data-ag-br-pv-open="1"]{z-index:9999!important}'));
+  // Lifting rule uses lightweight JS-synced attribute, never :has(, and covers composer, footer, and input-box.
+  assert.ok(compCss.includes('.surface-composer[data-ag-br-pv-open="1"],.surface-composer[data-ag-br-pv-open="1"] .agy-composer-footer,[data-testid="agent-input-box"][data-ag-br-pv-open="1"]{z-index:9999!important}'));
 
   // Effort rail compact spacing activates only for 5-6 visible tiers, leaving hidden segments at padding:0.
   assert.ok(compCss.includes('.ag-br-mp-effort-stage[data-many="1"] .ag-br-mp-effort-seg:not([data-visible="false"]){padding:0 4px;font-size:11px}'));

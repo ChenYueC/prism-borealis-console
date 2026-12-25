@@ -122,7 +122,7 @@
       "borealis-prism-compat.js": "842f6f40c6abdda0544f6cb7114a356a8d16803ee867d184f24751b3b4258219",
       "borealis-quick-settings.js": "49e00985ecf7e13d8077926f75659ca75b2a0dabbc39af087f9dbe319d5c44b4",
       "borealis-session-masthead.js": "7103df53d46c47f64bca5bbd587c0b301bd56ace35ba2607cb95281bcb2bec19",
-      "borealis-styles-composer.css": "58af7bbb28d52bfa38a4e4bd0275b3dd20891c04b799ebbf2eaf7fe0419d5163",
+      "borealis-styles-composer.css": "4684aebc50481a9b7b355a6480032f278f64a99b3929eaf2abf5dd08b8e23d7f",
       "borealis-styles-home.css": "8428c5f931861068c4f0080ca3ab2dc5d31650fc143c5127133bea05e908a3e3",
       "borealis-styles-host-native.css": "da55f9ac985ff1e0cc4d21d5147780737d9a3d17c41fd77aa0803f834b6b2989",
       "borealis-styles-islands.css": "a94fd315604ebf984d2f4272eff1e66ee880d35df5553ea7ae7ca51394b73936",
@@ -144,6 +144,6 @@
     },
     "sigAlg": "ed25519",
     "sigVersion": 2,
-    "signature": "j1L5n2OztLX0jMvTQwBnFgDC7rXy61Jt+O+JpmTlFrwGVsJrnbZxnK2fuwW/oxWpn+PInAi8x/O7UUIjSUuWAw=="
+    "signature": "qCOSzpVY4Nr67wYDUgL5Yw4pmZsaOQy0jV32rs/iM+MnZ7tD5qnAE+cA8gC/lgy3oij8SOhJP9x+C/zZFSnjDQ=="
   }
 }
