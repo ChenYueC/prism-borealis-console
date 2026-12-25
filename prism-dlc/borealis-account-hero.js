@@ -205,6 +205,9 @@ const days = Math.floor(hrs / 24), rh = hrs % 24;
 return zh ? `${days}d ${rh}h 后刷新` : `Resets in ${days}d ${rh}h`;
 };
 const clampPct = (v) => { const n = Number(v); return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : null; };
+const nPos = (v) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : null; };
+const nFin = (v) => { const n = v == null || v === '' ? NaN : Number(v); return Number.isFinite(n) ? n : null; };
+const nPt = (v) => { const s = String(v || ''); return s === 'steady' ? 'on_track' : s; };
 const normPool = (p, zh) => {
 if (!p || typeof p !== 'object') return null;
 const p5 = clampPct(p.pct5h ?? p.fiveHourPct ?? p.pct ?? p.remainingPct);
@@ -212,7 +215,7 @@ const pW = clampPct(p.pctWeek ?? p.weeklyPct);
 if (p5 === null && pW === null) return null;
 const e5 = String(p.eta5h || p.fiveHourReset || '').trim() || fmtEta(p.resetMs5h ?? p.resetMs, zh);
 const eW = String(p.etaWeek || p.weeklyReset || '').trim() || fmtEta(p.resetMsWeek, zh);
-return { pct5h: p5 ?? pW, eta5h: e5, pctWeek: pW, etaWeek: eW };
+return { pct5h: p5 ?? pW, eta5h: e5, pctWeek: pW, etaWeek: eW, etaMs: nPos(p.etaMs ?? p.etaMs5h), expPct: nFin(p.expPct ?? p.expPct5h), paceTrend: nPt(p.paceTrend ?? p.paceTrend5h), pace: String((p.pace ?? p.pace5h) || '') };
 };
 function readStoreQuotas(doc, zh) {
 const st = safe(() => mods.userProfile?.getCachedStore?.(doc)?.getState?.());
@@ -227,7 +230,8 @@ if (!qi || !Number.isFinite(Number(qi.remainingFraction))) continue;
 const nm = String(c.label || c.modelOrAlias?.model || c.model || '');
 const frac = Math.max(0, Math.min(1, Number(qi.remainingFraction)));
 const ms = qi.resetTime ? (Date.parse(qi.resetTime) - now) : 0;
-if (/gemini|neon|hydrogen|argon|helium|flash|carbon/i.test(nm)) buckets.gemini.push({ pct: Math.round(frac * 100), ms });
+const mp = mods.modelFiber?.classifyModelMeta?.(nm, false)?.pool;
+if (mp === 'gemini' || /gemini|neon|hydrogen|argon|helium|flash|carbon/i.test(nm)) buckets.gemini.push({ pct: Math.round(frac * 100), ms });
 else if (/(?:claude|sonnet|opus|haiku|gpt|oss)/i.test(nm)) buckets.partner.push({ pct: Math.round(frac * 100), ms });
 }
 const pick = (arr) => {

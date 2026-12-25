@@ -46,6 +46,7 @@ export function resolvePaths(opts = {}) {
     opts.prismOldDlcDir || path.join(geminiDir, 'antigravity', 'sidecar_data', 'obsidian-prism', 'dlc', PACK_ID),
   );
   const hostConfigPath = path.resolve(opts.hostConfigPath || path.join(configRoot, 'config.json'));
+  const pluginsConfigPath = path.resolve(opts.pluginsConfigPath || path.join(configRoot, 'plugins.json'));
   const dataDir = path.resolve(
     opts.dataDir || path.join(geminiDir, 'antigravity', 'sidecar_data', PLUGIN_ID),
   );
@@ -65,6 +66,7 @@ export function resolvePaths(opts = {}) {
     prismBundleCachePath,
     prismOldDlcDir,
     hostConfigPath,
+    pluginsConfigPath,
     dataDir,
     configPath,
     statePath,

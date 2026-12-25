@@ -51,46 +51,69 @@ function readDaemonLock(pidFile) {
   }
 }
 
+const PRISM_IDS = Object.freeze(['obsidian-prism', 'antigravity-prism']);
+
+function readPluginEntry(cfg, id) {
+  if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) return null;
+  const nested = cfg.plugins && typeof cfg.plugins === 'object' && !Array.isArray(cfg.plugins)
+    ? cfg.plugins[id]
+    : undefined;
+  if (nested && typeof nested === 'object' && !Array.isArray(nested)) return nested;
+  const direct = cfg[id];
+  if (direct && typeof direct === 'object' && !Array.isArray(direct)) return direct;
+  return null;
+}
+
+function resolveEnabledState(hostCfg, pluginsCfg) {
+  const obsEntries = [readPluginEntry(hostCfg, 'obsidian-prism'), readPluginEntry(pluginsCfg, 'obsidian-prism')].filter(Boolean);
+  for (const e of obsEntries) {
+    if (e.enabled === false) return { enabled: false, explicitEnabled: false };
+  }
+  for (const e of obsEntries) {
+    if (e.enabled === true) return { enabled: true, explicitEnabled: true };
+  }
+  const legacyEntries = [readPluginEntry(hostCfg, 'antigravity-prism'), readPluginEntry(pluginsCfg, 'antigravity-prism')].filter(Boolean);
+  for (const e of legacyEntries) {
+    if (e.enabled === false) return { enabled: false, explicitEnabled: false };
+  }
+  for (const e of legacyEntries) {
+    if (e.enabled === true) return { enabled: true, explicitEnabled: true };
+  }
+  return { enabled: true, explicitEnabled: false };
+}
+
 export function detectPrismStatus(opts = {}) {
   const paths = resolvePaths(opts);
   const prismManifestPath = path.join(paths.prismPluginDir, 'plugin.json');
-  const installed = (() => {
-    try {
-      const st = fs.lstatSync(prismManifestPath);
-      return !st.isSymbolicLink() && st.isFile();
-    } catch {
-      return false;
-    }
-  })();
+  const manifest = readRegularJsonSync(prismManifestPath);
+  const validName = !manifest?.name || PRISM_IDS.includes(String(manifest.name).trim());
+  const installed = Boolean(manifest && validName);
 
   if (!installed) {
     return {
       installed: false,
       enabled: false,
+      explicitEnabled: false,
       daemonAlive: false,
       active: false,
+      shouldYield: false,
       pid: 0,
       reason: 'not-installed',
     };
   }
 
   const hostCfg = readRegularJsonSync(paths.hostConfigPath);
-  let enabled = true;
-  if (hostCfg?.plugins?.['obsidian-prism']?.enabled === false) {
-    enabled = false;
-  } else if (
-    hostCfg?.plugins?.['antigravity-prism']?.enabled === false
-    && !hostCfg?.plugins?.['obsidian-prism']
-  ) {
-    enabled = false;
-  }
+  const pluginsCfg = readRegularJsonSync(paths.pluginsConfigPath);
+  const { enabled, explicitEnabled } = resolveEnabledState(hostCfg, pluginsCfg);
 
   if (!enabled) {
     return {
       installed: true,
       enabled: false,
+      explicitEnabled: false,
       daemonAlive: false,
       active: false,
+      shouldYield: false,
       pid: 0,
       reason: 'disabled-in-host-config',
     };
@@ -110,8 +133,10 @@ export function detectPrismStatus(opts = {}) {
   return {
     installed: true,
     enabled: true,
+    explicitEnabled,
     daemonAlive,
     active: daemonAlive,
+    shouldYield: Boolean(daemonAlive || explicitEnabled),
     pid: daemonAlive ? lock.pid : 0,
     reason: daemonAlive ? 'daemon-alive' : (lock.valid ? 'pid-not-alive' : 'no-pid-lock'),
   };

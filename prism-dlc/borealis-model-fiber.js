@@ -2,8 +2,10 @@
 'use strict';
 if (!root) return;
 const mods = (root.__agPrismBorealisModules = root.__agPrismBorealisModules || {});
-const EFFORT_ORDER = ['low', 'medium', 'high', 'xhigh'];
-const EFFORT_LABELS = { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'XHigh' };
+const EFFORT_ORDER = ['low', 'medium', 'high', 'xhigh', 'ultra', 'max'];
+const EFFORT_LABELS = { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'XHigh', ultra: 'Ultra', max: 'Max' };
+const GEMINI_EL_RE = /(?:^|[^a-z])(?:gemini|google|flash|orchestrator|model_placeholder_m\d+|canary|palm|bard|hydrogen|helium|lithium|beryllium|boron|carbon|nitrogen|oxygen|fluorine|neon|sodium|magnesium|aluminium|aluminum|silicon|phosphorus|sulfur|chlorine|argon|potassium|calcium|scandium|titanium|vanadium|chromium|manganese|iron|cobalt|nickel|copper|zinc|gallium|germanium|arsenic|selenium|bromine|krypton|rubidium|strontium|yttrium|zirconium|niobium|molybdenum|technetium|ruthenium|rhodium|palladium|silver|cadmium|indium|tin|antimony|tellurium|iodine|xenon|caesium|cesium|barium|lanthanum|hafnium|tantalum|tungsten|rhenium|osmium|iridium|platinum|gold|mercury|thallium|lead|bismuth|polonium|astatine|radon|francium|radium|actinium|rutherfordium|dubnium|seaborgium|bohrium|hassium|meitnerium|darmstadtium|roentgenium|copernicium|nihonium|flerovium|moscovium|livermorium|tennessine|oganesson)(?:$|[^a-z])/;
+const isBrandUltra = (label) => /^\s*gemini(?:\s+\d+(?:\.\d+)*)?\s+ultra\s*$/i.test(String(label || ''));
 const POOL_TITLES = {
 gemini: { title: 'Gemini 池', tone: 'cobalt' },
 partner: { title: 'Claude / GPT 池', tone: 'sage' },
@@ -24,13 +26,15 @@ const s = lc(name);
 if (isOrch || s.includes('orchestrator')) return { pool: 'gemini', icon: 'orch' };
 if (/claude|anthropic|opus|sonnet|haiku/.test(s)) return { pool: 'partner', icon: 'claude' };
 if (/gpt|codex|openai/.test(s)) return { pool: 'partner', icon: 'gpt' };
-if (/gemini|neon|hydrogen|argon|helium|flash|carbon/.test(s)) return { pool: 'gemini', icon: 'gemini' };
+if (GEMINI_EL_RE.test(s)) return { pool: 'gemini', icon: 'gemini' };
 return { pool: 'other', icon: 'gemini' };
 }
 function normEf(raw) {
 const s = tr(raw).toLowerCase();
 if (!s) return '';
-if (/^(?:xhigh|extra(?:[\s_]?high)?|max)$/.test(s)) return 'xhigh';
+if (s === 'max') return 'max';
+if (s === 'ultra') return 'ultra';
+if (/^(?:xhigh|extra(?:[\s_-]?high)?)$/.test(s)) return 'xhigh';
 if (s === 'high') return 'high';
 if (/^(?:medium|med|normal|standard)$/.test(s)) return 'medium';
 if (/^(?:low|min(?:imal)?)$/.test(s)) return 'low';
@@ -41,12 +45,15 @@ const d = normEf(exp);
 if (d) return d;
 const raw = String(label || ''), m = raw.match(/\(([^)]+)\)\s*$/);
 if (m) { const k = normEf(m[1].toLowerCase().replace(/\s+thinking$/i, '').trim()); if (k) return k; }
-const t = raw.match(/\s+(extra\s+high|xhigh|extra|max|high|medium|med|low|minimal)(?:\s+thinking)?\s*$/i);
+if (isBrandUltra(raw)) return '';
+const t = raw.match(/\s+(extra\s+high|xhigh|extra|ultra|max|high|medium|med|low|minimal)(?:\s+thinking)?\s*$/i);
 return t ? normEf(t[1]) : '';
 }
-const stripEf = (label) => cl(String(label || '')
-.replace(/\s*\((?:low|minimal|medium|med|high|extra|extra\s+high|xhigh|max)(?:\s+thinking)?\)\s*$/i, '')
-.replace(/\s+(?:extra\s+high|xhigh|high|medium|low|minimal)(?:\s+thinking)?\s*$/i, ''));
+const stripEf = (label) => {
+const noParen = cl(String(label || '').replace(/\s*\((?:low|minimal|medium|med|high|extra|extra\s+high|xhigh|ultra|max)(?:\s+thinking)?\)\s*$/i, ''));
+if (isBrandUltra(noParen)) return noParen;
+return cl(noParen.replace(/\s+(?:extra\s+high|xhigh|ultra|max|high|medium|low|minimal)(?:\s+thinking)?\s*$/i, ''));
+};
 const isOrchOpt = (o) => {
 if (!o) return false;
 if (typeof o === 'string') return /\borchestrator\b|编排|调度器/i.test(o);
@@ -66,18 +73,15 @@ if (base) add(base, ef, o);
 }
 if (!isMap(rawIdx)) return out;
 rawIdx.forEach((inner, rawKey) => {
-let derived = '';
-const entries = [];
 const visit = (o, ek) => {
 if (!isObj(o)) return;
-if (!derived && typeof o.label === 'string') derived = stripEf(o.label);
 const nk = normEf(ek) || parseEf(o.label, o.effort);
-if (nk) entries.push([nk, o]);
+if (!nk) return;
+const key = (typeof o.label === 'string' && stripEf(o.label)) || tr(rawKey);
+if (key) add(key, nk, o);
 };
 if (isMap(inner)) inner.forEach(visit);
 else if (isArr(inner)) for (let i = 0; i < inner.length; i += 1) visit(inner[i]);
-const key = derived || tr(rawKey);
-if (key) for (let i = 0; i < entries.length; i += 1) add(key, entries[i][0], entries[i][1]);
 });
 return out;
 }
@@ -368,6 +372,7 @@ return false;
 }
 mods.modelFiber = {
 EFFORT_ORDER, EFFORT_LABELS, POOL_TITLES, classifyModelMeta,
+normEf, parseEf, stripEf,
 readRealHostModelContext, buildCatalogFromFiber, matchActiveState,
 commitStandardOption, commitOrchestratorPlanner,
 };

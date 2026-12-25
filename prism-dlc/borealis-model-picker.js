@@ -57,8 +57,8 @@ try { root.__agPrismPeriodicPicker?.close?.(); } catch {}
 };
 function createModelPickerController() {
 const doc = root.document, host = typeof root.addEventListener === 'function' ? root : doc, mf = mods.modelFiber;
-const EFFORT_ORDER = mf?.EFFORT_ORDER || ['low', 'medium', 'high', 'xhigh'];
-const EFFORT_LABELS = mf?.EFFORT_LABELS || { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'XHigh' };
+const EFFORT_ORDER = mf?.EFFORT_ORDER || ['low', 'medium', 'high', 'xhigh', 'ultra', 'max'];
+const EFFORT_LABELS = mf?.EFFORT_LABELS || { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'XHigh', ultra: 'Ultra', max: 'Max' };
 const POOL_TITLES = mf?.POOL_TITLES || { gemini: { title: 'Gemini 池', tone: 'cobalt' }, partner: { title: 'Claude / GPT 池', tone: 'sage' }, other: { title: '其他模型', tone: 'cobalt' } };
 const remEf = new Map(), trigIcons = new Map(), auxIcons = new Map(), hidIcons = new Set(), deadPortals = new Set(), popTms = new Map();
 let portal = null, sub = null, dom = null, actTrig = null, hCtx = null;
@@ -197,6 +197,7 @@ function syncRail(stEl, hEl, segs, owner) {
 if (!stEl || !segs) return;
 const efs = owner?.efforts || [], lk = efs.length <= 1;
 sa(stEl, 'data-locked', lk ? 'true' : 'false');
+if (efs.length >= 5) sa(stEl, 'data-many', '1'); else ra(stEl, 'data-many');
 if (hEl) hEl.textContent = lk ? '固定单档' : '← → / Tab';
 if (lk) {
 for (let i = 0; i < segs.length; i += 1) { segs[i].tabIndex = -1; sa(segs[i], 'aria-hidden', 'true'); }

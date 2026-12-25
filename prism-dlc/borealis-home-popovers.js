@@ -129,6 +129,8 @@ const cx=`${fx(sr.left+sr.width*0.5,1)}px`,w=`${Math.min(692,Math.max(280,Math.f
 for(const d of[qDock,oDock])if(d){d.style.left=cx;d.style.width=w;}
 }
 const toPct=(v)=>(v!=null&&fin(Number(v))?`${clamp(Number(v),0,100)}%`:'0%');
+const nPt=(v)=>{const s=String(v||'');return s==='steady'?'on_track':s;},nEm=(v)=>{const n=Number(v);return fin(n)&&n>0?n:null;},nEx=(v)=>{const n=v==null||v===''?NaN:Number(v);return fin(n)?n:null;};
+const fE=(ms)=>{const m=Math.max(1,Math.round(ms/6e4)),h=Math.floor(m/60),r=m%60;return m<60?`${m}m`:h<24?`${h}h${r?r+'m':''}`:`${Math.floor(h/24)}d${h%24}h`;};
 function hydrateQuotas(anim=false){
 if(!qDock||dead)return;
 clrQ();
@@ -143,7 +145,7 @@ const snap={updatedAt:Date.now(),hasLive:Boolean(quotas.gemini||quotas.partner),
 for(let i=0;i<specs.length;i+=1){
 const card=cards[i],[key,title,q,names,tone]=specs[i];
 const h5=q&&q.pct5h!=null?clamp(Number(q.pct5h),0,100):null,wk=q&&q.pctWeek!=null?clamp(Number(q.pctWeek),0,100):null,stL=poolStatusLabel(h5!=null?h5:wk);
-if(q)snap[key]={label:title,status:stL,pct:q.pct??(h5!=null?h5:wk),pct5h:h5,eta5h:q.eta5h||'',resetMs5h:q.resetMs5h??null,pctWeek:wk,etaWeek:q.etaWeek||'',resetMsWeek:q.resetMsWeek??null,models:names.slice()};
+if(q)snap[key]={label:title,status:stL,pct:q.pct??(h5!=null?h5:wk),pct5h:h5,eta5h:q.eta5h||'',resetMs5h:q.resetMs5h??null,pctWeek:wk,etaWeek:q.etaWeek||'',resetMsWeek:q.resetMsWeek??null,etaMs:nEm(q.etaMs??q.etaMs5h),expPct:nEx(q.expPct??q.expPct5h),paceTrend:nPt(q.paceTrend??q.paceTrend5h),pace:String((q.pace??q.pace5h)||''),models:names.slice()};
 // The account panel and Home subtitle consume the snapshot even when closed.
 if(!card)continue;
 const setT=(sel,txt)=>{const n=qs(card,sel);if(n)n.textContent=txt;return n;};
@@ -157,7 +159,7 @@ const pctT=h5!=null?`${h5}%`:'—',pctEl=qs(card,'.hv4-pool-hero-pct'),wF=qs(car
 if(anim&&!noAnim()&&h5!=null){sp(wF,'--pct','8%');if(wk!=null)sp(wkF,'--pct','8%');animPct(pctEl,h5,540);aB.push([wF,toPct(h5),wkF,toPct(wk)]);}
 else{if(pctEl){pctEl.textContent=pctT;if(pctEl.dataset)pctEl.dataset.rollVal=pctT;}sp(wF,'--pct',toPct(h5));sp(wkF,'--pct',toPct(wk));}
 const bar=qs(card,'.hv4-m3e-wavy-bar');
-if(bar){const tips=[];if(h5!=null){tips.push(`5h 剩余 ${h5}%`);if(q?.eta5h)tips.push(`${q.eta5h} 后重置`);}else if(wk!=null)tips.push('5h 滑动窗暂不可用');if(wk!=null)tips.push(`周余量 ${wk}%${q?.etaWeek?` (${q.etaWeek} 后重置)`:''}`);const ts=tips.length?tips.join(' · '):'等待 Antigravity 实时配额同步';sa(bar,'aria-label',`${title} ${ts}`);sa(bar,'data-real-tip-title',title);sa(bar,'data-real-tip-sub',ts);}
+if(bar){const tips=[];if(h5!=null){tips.push(`5h 剩余 ${h5}%`);if(q?.eta5h)tips.push(`${q.eta5h} 后重置`);}else if(wk!=null)tips.push('5h 滑动窗暂不可用');if(wk!=null)tips.push(`周余量 ${wk}%${q?.etaWeek?` (${q.etaWeek} 后重置)`:''}`);const em=nEm(q?.etaMs??q?.etaMs5h);if(em)tips.push(`预计耗尽约 ${fE(em)}`);const ts=tips.length?tips.join(' · '):'等待 Antigravity 实时配额同步';sa(bar,'aria-label',`${title} ${ts}`);sa(bar,'data-real-tip-title',title);sa(bar,'data-real-tip-sub',ts);}
 setT('.hv4-pool-week-label',q?.etaWeek?`周累计窗 · ${q.etaWeek} 后重置`:'周累计窗');setT('.hv4-pool-week-pct',wk!=null?`${wk}%`:'—');
 const mBox=qs(card,'.hv4-pool-models');let pills=Array.from(qsa(card,'.hv4-pool-models .hv4-pool-model-pill'));
 while(mBox&&pills.length<names.length&&isFn(doc?.createElement)){const pl=addAll(mkNode(doc,'span',`hv4-pool-model-pill is-${tone}`),[mkNode(doc,'span','hv4-pool-model-dot'),mkNode(doc,'span','',null,'')]);mBox.appendChild(pl);pills.push(pl);}

@@ -174,7 +174,10 @@ export function createStandaloneDaemon(opts = {}) {
     pluginDir: opts.pluginDir || path.resolve(__dirname, '..'),
     ...opts,
   });
-  const pollMs = Math.max(500, Math.min(10_000, Number(opts.pollIntervalMs) || 2500));
+  const pollMs = Math.max(50, Math.min(10_000, Number(opts.pollIntervalMs) || 2500));
+  const yieldPollMs = Math.max(50, Math.min(60_000, Number(opts.yieldPollIntervalMs) || 7500));
+  const keepAlive = Boolean(opts.keepAlive);
+  const logger = opts.logger === null ? null : (typeof opts.logger === 'function' ? opts.logger : (msg) => console.log(msg));
   const sessions = new Map();
   let mode = 'INIT';
   let running = false;
@@ -183,21 +186,34 @@ export function createStandaloneDaemon(opts = {}) {
   let pidToken = '';
   let cachedPayload = null;
   let updater = null;
+  let updaterActive = false;
+  let lastLogKey = '';
   const prismOpts = opts.isPidAlive ? { ...paths, isPidAlive: opts.isPidAlive } : paths;
   const prismManifestPath = path.join(paths.prismPluginDir, 'plugin.json');
   const prismPidPath = path.join(paths.prismPluginDir, '.daemon.pid');
   const checkPrismPidAlive = typeof opts.isPidAlive === 'function' ? opts.isPidAlive : defaultIsPidAlive;
   let prismCache = null;
-  let assetHandler = createAssetRpcHandler(paths.dlcDir);
+  let assetHandler = null;
+  const getAssetHandler = () => {
+    if (!assetHandler) assetHandler = createAssetRpcHandler(paths.dlcDir);
+    return assetHandler;
+  };
+  const logOnce = (key, msg) => {
+    if (!logger || lastLogKey === key) return;
+    lastLogKey = key;
+    try { logger(msg); } catch {}
+  };
 
   const detectPrismStatusCached = () => {
     const manifestSig = fileStatSig(prismManifestPath);
     const hostCfgSig = fileStatSig(paths.hostConfigPath);
+    const pluginsCfgSig = fileStatSig(paths.pluginsConfigPath);
     const pidSig = fileStatSig(prismPidPath);
     if (
       prismCache
       && prismCache.manifestSig === manifestSig
       && prismCache.hostCfgSig === hostCfgSig
+      && prismCache.pluginsCfgSig === pluginsCfgSig
       && prismCache.pidSig === pidSig
     ) {
       if (!prismCache.status.installed || !prismCache.status.enabled || !prismCache.lock) {
@@ -211,7 +227,7 @@ export function createStandaloneDaemon(opts = {}) {
     const lock = status.installed && status.enabled && pidSig !== 'MISSING'
       ? readLockPidLite(prismPidPath)
       : null;
-    prismCache = { manifestSig, hostCfgSig, pidSig, lock, status };
+    prismCache = { manifestSig, hostCfgSig, pluginsCfgSig, pidSig, lock, status };
     return status;
   };
 
@@ -297,16 +313,56 @@ export function createStandaloneDaemon(opts = {}) {
     );
   };
 
-  const enterYield = async (sendTeardown = true) => {
-    if (mode !== 'YIELD_TO_PRISM') mode = 'YIELD_TO_PRISM';
+  const clearPollTimer = () => {
+    if (pollTimer) {
+      clearTimeout(pollTimer);
+      pollTimer = null;
+    }
+  };
+
+  const scheduleNext = () => {
+    clearPollTimer();
+    if (!running) return;
+    const waitMs = mode === 'YIELD_TO_PRISM' ? yieldPollMs : pollMs;
+    pollTimer = setTimeout(() => {
+      pollTimer = null;
+      void tick().finally(() => {
+        if (running) scheduleNext();
+      });
+    }, waitMs);
+    if (!keepAlive) pollTimer?.unref?.();
+  };
+
+  const stopUpdater = () => {
+    if (!updaterActive) return;
+    updaterActive = false;
+    try { updater?.stop?.(); } catch {}
+  };
+
+  const startUpdater = () => {
+    if (!updater) initUpdater();
+    if (updaterActive) return;
+    updaterActive = true;
+    updater?.start?.();
+  };
+
+  const enterYield = async (sendTeardown = true, reason = 'obsidian-prism-active') => {
+    const changed = mode !== 'YIELD_TO_PRISM';
+    mode = 'YIELD_TO_PRISM';
+    stopUpdater();
     await destroyAndDetachAll(sendTeardown);
+    cachedPayload = null;
+    assetHandler = null;
+    if (changed) {
+      logOnce(`yield:${reason}`, `[borealis-standalone] Yielding to Obsidian Prism (${reason}); 0-CDP standby (${yieldPollMs}ms poll).`);
+    }
   };
 
   const handleBindingCall = async (session, params) => {
     const name = String(params?.name || '');
     const raw = params?.payload;
     if (name === '__agPrismThemeAssetCall') {
-      await assetHandler(raw, async (reqId, errMsg, dataObj) => {
+      await getAssetHandler()(raw, async (reqId, errMsg, dataObj) => {
         if (session.closed) return;
         const expr = `window.__agPrismThemeAssetResolve?.(${JSON.stringify(reqId)},${JSON.stringify(errMsg)},${JSON.stringify(dataObj)})`;
         await session.send('Runtime.evaluate', { expression: expr, returnByValue: true }, 4000).catch(() => {});
@@ -375,7 +431,7 @@ export function createStandaloneDaemon(opts = {}) {
     );
     const probe = probeRes?.result?.value || {};
     if (probe.hasRealPrism) {
-      await enterYield(Boolean(probe.hasStandalone));
+      await enterYield(Boolean(probe.hasStandalone), 'runtime-prism-detected');
       return 'yielded';
     }
 
@@ -405,11 +461,20 @@ export function createStandaloneDaemon(opts = {}) {
     ticking = true;
     try {
       const prism = detectPrismStatusCached();
-      if (prism.active) {
-        await enterYield(true);
+      if (prism.shouldYield) {
+        await enterYield(sessions.size > 0, prism.explicitEnabled && !prism.daemonAlive ? 'enabled-in-host-config' : prism.reason);
         return;
       }
-      mode = 'ALONE';
+      if (mode !== 'ALONE') {
+        const wasYield = mode === 'YIELD_TO_PRISM';
+        mode = 'ALONE';
+        if (wasYield) {
+          logOnce(`alone:${prism.reason}`, `[borealis-standalone] Obsidian Prism inactive (${prism.reason}); resuming standalone ALONE mode.`);
+        } else {
+          logOnce(`alone:init:${prism.reason}`, `[borealis-standalone] Starting standalone ALONE mode (${prism.reason}).`);
+        }
+      }
+      startUpdater();
       const port = discoverActivePort(opts);
       if (!port) {
         await destroyAndDetachAll(false);
@@ -443,12 +508,12 @@ export function createStandaloneDaemon(opts = {}) {
       configPath: paths.configPath,
       statePath: paths.statePath,
       verifyDlcZipEntries,
-      isPrismActive: () => Boolean(detectPrismStatusCached().active),
+      isPrismActive: () => Boolean(detectPrismStatusCached().shouldYield),
       notifyPrismRefresh: () => notifyPrismConfigRefresh(paths),
       onStateChange: (status) => { void broadcastUpdateState(status); },
       onApplied: () => {
         cachedPayload = null;
-        assetHandler = createAssetRpcHandler(paths.dlcDir);
+        assetHandler = null;
         void tick();
       },
       fetchImpl: opts.fetchImpl,
@@ -464,22 +529,23 @@ export function createStandaloneDaemon(opts = {}) {
       pidToken = lock.token;
     }
     running = true;
-    initUpdater();
-    updater?.start?.();
+    // Fast synchronous local filesystem pre-check: 0 CDP, 0 DOM, 0 updater if Prism owns the host.
+    const initialPrism = detectPrismStatusCached();
+    if (initialPrism.shouldYield) {
+      await enterYield(false, initialPrism.explicitEnabled && !initialPrism.daemonAlive ? 'enabled-in-host-config' : initialPrism.reason);
+      scheduleNext();
+      return { ok: true, mode };
+    }
     await tick();
-    pollTimer = setInterval(() => { void tick(); }, pollMs);
-    pollTimer?.unref?.();
+    scheduleNext();
     return { ok: true, mode };
   };
 
   const stop = async () => {
     if (!running) return;
     running = false;
-    if (pollTimer) {
-      clearInterval(pollTimer);
-      pollTimer = null;
-    }
-    try { updater?.stop?.(); } catch {}
+    clearPollTimer();
+    stopUpdater();
     await Promise.race([
       destroyAndDetachAll(true),
       new Promise((resolve) => {
@@ -500,6 +566,15 @@ export function createStandaloneDaemon(opts = {}) {
     tick,
     getMode: () => mode,
     getSessionCount: () => sessions.size,
+    getStats: () => ({
+      mode,
+      sessions: sessions.size,
+      updaterActive,
+      pollIntervalMs: pollMs,
+      yieldPollIntervalMs: yieldPollMs,
+      hasCachedPayload: Boolean(cachedPayload),
+      hasAssetHandler: Boolean(assetHandler),
+    }),
   };
 }
 
@@ -514,19 +589,43 @@ function isMainEntry(argv1, moduleUrl) {
 }
 
 if (isMainEntry(process.argv[1], import.meta.url)) {
-  const daemon = createStandaloneDaemon();
+  const daemon = createStandaloneDaemon({ keepAlive: true });
   let exiting = false;
+  let retryTimer = null;
+  let lastWaitKey = '';
+  const logWaitOnce = (key, msg) => {
+    if (lastWaitKey === key) return;
+    lastWaitKey = key;
+    console.log(msg);
+  };
   const shutdown = async () => {
     if (exiting) return;
     exiting = true;
+    if (retryTimer) {
+      clearTimeout(retryTimer);
+      retryTimer = null;
+    }
     const hardExit = setTimeout(() => process.exit(0), 2000);
     hardExit?.unref?.();
     try { await daemon.stop(); } catch {}
     process.exit(0);
   };
+  const tryStart = async () => {
+    if (exiting) return;
+    try {
+      const res = await daemon.start();
+      if (!res.ok) {
+        // Stay quietly resident instead of exiting into restart_policy: "always" respawn loops.
+        logWaitOnce(`wait:${res.reason}:${res.holderPid || 0}`, `[borealis-standalone] Standby (${res.reason}${res.holderPid ? `, holder=${res.holderPid}` : ''}); sleeping 10s.`);
+        retryTimer = setTimeout(() => { retryTimer = null; void tryStart(); }, 10_000);
+      }
+    } catch (err) {
+      const code = String(err?.message || err || 'start_error');
+      logWaitOnce(`err:${code}`, `[borealis-standalone] Start deferred (${code}); retrying in 10s.`);
+      retryTimer = setTimeout(() => { retryTimer = null; void tryStart(); }, 10_000);
+    }
+  };
   process.on('SIGINT', () => { void shutdown(); });
   process.on('SIGTERM', () => { void shutdown(); });
-  void daemon.start().then((res) => {
-    if (!res.ok) process.exit(0);
-  });
+  void tryStart();
 }
