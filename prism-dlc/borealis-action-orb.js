@@ -63,9 +63,14 @@ const m = Math.cbrt(0.2119034982 * ch[0] + 0.6806995451 * ch[1] + 0.1073969566 *
 const s = Math.cbrt(0.0883024619 * ch[0] + 0.2817188376 * ch[1] + 0.6299787005 * ch[2]);
 return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
 }
+const packCache = new Map();
 function packHexes(list) {
-const arr = new Float32Array(list.length * 3);
+const k = list.join('|');
+let arr = packCache.get(k);
+if (arr) return arr;
+arr = new Float32Array(list.length * 3);
 for (let i = 0; i < list.length; i += 1) { const lab = hexToOklab(list[i]); arr[i * 3] = lab[0]; arr[i * 3 + 1] = lab[1]; arr[i * 3 + 2] = lab[2]; }
+packCache.set(k, arr);
 return arr;
 }
 let sharedGl = null;
@@ -425,15 +430,17 @@ return !(td > 0 && now - s.tAt < td) && !(now - s.pAt >= 0 && now - s.pAt < 360)
 }
 function slotMode(s, now, pl) {
 const td = s.tk ? (ORB_TRANSIENT_MS[s.tk] || 0) : 0, tgt = targetFor(s), liveVoice = s.st === 'voice' && s.vp !== 'idle';
-if (s.st === 'running' || s.st === 'steer' || s.st === 'settling' || liveVoice) return 2;
-if (!isSettled(s, tgt, now, td)) return (s.hov || s.prs || (td > 0 && now - s.tAt < td) || (now - s.pAt >= 0 && now - s.pAt < 360)) ? 2 : 1;
+const trLive = (td > 0 && now - s.tAt < td) || (now - s.pAt >= 0 && now - s.pAt < 360), hiInt = Boolean(s.hov || s.prs || trLive);
+if (s.st === 'steer' || s.st === 'settling') return 2;
+if (s.st === 'running' || liveVoice) return hiInt ? 2 : 1;
+if (!isSettled(s, tgt, now, td)) return (hiInt || s.st === 'ready') ? 2 : 1;
 if (s.st === 'idle') return 0;
-if (s.st === 'voice') return s.hov ? (pl.subtle || pl.eco ? 0 : 1) : 0;
+if (s.st === 'voice') return (s.hov || s.prs) ? (pl.subtle || pl.eco ? 0 : 2) : 0;
 if (s.st === 'ready') {
 if (s.hov || s.prs) return pl.subtle || pl.eco ? 0 : 2;
-return (!pl.subtle && !pl.eco && now - s.rAt < 1100) ? 1 : 0;
+return (!pl.subtle && !pl.eco && now - s.rAt < 1100) ? 2 : 0;
 }
-if (s.st === 'waiting') return (pl.subtle || pl.eco) ? 0 : 1;
+if (s.st === 'waiting') return (s.hov || s.prs) ? (pl.subtle || pl.eco ? 0 : 2) : ((pl.subtle || pl.eco) ? 0 : 1);
 return 0;
 }
 const dprNow = () => Math.min(Number(root.devicePixelRatio) || 1, 2);
@@ -515,7 +522,7 @@ if (!mode) {
 if (lastDrawMs) for (const s of insts.values()) if (!s.pKey) s.pKey = slotKey(s);
 return;
 }
-const minStep = pl.eco ? 32.5 : (mode >= 2 && pl.fps !== '60' ? 7.8 : 15.5);
+const minStep = pl.eco ? 32.5 : (mode >= 2 ? (pl.fps !== '60' ? 7.8 : 15.5) : 28);
 const elapsed = (lastDrawMs && now >= lastDrawMs) ? (now - lastDrawMs) : minStep;
 if (elapsed >= minStep) {
 const dt = (lastDrawMs && now >= lastDrawMs) ? Math.min(100, Math.max(0, elapsed)) : 16;
@@ -560,7 +567,7 @@ hasActive: () => { for (const s of insts.values()) if (s.st === 'running' || s.s
 getStateSummary() {
 const states = [], fluid = [];
 for (const s of insts.values()) { states.push(s.st); fluid.push({ st: s.st, hov: s.hov, ld: Boolean(s.ld), dm: +s.cur.dm.toFixed(3), strk: +s.cur.strk.toFixed(3), pls: +s.cur.pls.toFixed(3), sp: +s.cur.sp.toFixed(2) }); }
-return { count: insts.size, states, fluid, drawCount, rafActive: rafId !== 0, vtPaused, policy: readPolicy(), glError: sharedGl?.gl ? sharedGl.gl.getError() : 0 };
+return { count: insts.size, states, fluid, drawCount, packCacheSize: packCache.size, rafActive: rafId !== 0, vtPaused, policy: readPolicy(), glError: sharedGl?.gl ? sharedGl.gl.getError() : 0 };
 },
 destroy() {
 dead = true; vtPaused = false; pause();

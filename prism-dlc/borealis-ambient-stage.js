@@ -5,44 +5,23 @@ const mods = (root.__agPrismBorealisModules = root.__agPrismBorealisModules || {
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const DOT_MIN_DIST = 36, DOT_MAX_PTS = 1800, DOT_PAD = 18, DOT_R_FAR = 360, DOT_PUSH_MAX = 14, DOT_FAR_R = 0.95;
 const DOT_TAU_SCALE = 0.032, DOT_TAU_PUSH = 0.042, DOT_PARALLAX = 0.25, MAG_SIGMA = 42, MAG_RESET_MS = 220;
-const WAVE_W = 1200, WAVE_H = 104, WAVE_PTS = 11, WAVE_DX = WAVE_W / (WAVE_PTS - 1);
-const WAVE_IDLE_MS = 83, WAVE_RUN_MS = 30, WAVE_TAU_UP = 0.18, WAVE_TAU_DN = 0.30;
+const DOT_BUCKETS = 5, WAVE_TILE_W = 1200, WAVE_SPAN_W = 2400, WAVE_H = 104, WAVE_VB_H = 136, WAVE_STEPS = 12;
+const WAVE_TAU_UP = 0.22, WAVE_TAU_DN = 0.34, WAVE_BACK_REST_Y = 22, WAVE_FRONT_REST_Y = 19;
 const MOTIONS = new Set(['off', 'subtle', 'standard', 'ultra']);
 const PRESETS = new Set(['terracotta', 'porcelain', 'lilac_mint', 'deep_night']);
 
-// 4-depth x 16-hue preformatted RGB LUTs (smooth neutral far dot -> softened OAuth 3-stop palette; 0 per-frame alloc)
-function mkDotLut(farRgb, c0, c1, c2, h) {
-  const out = new Array(64), mixLv = [0.28, 0.54, 0.78, 1];
-  for (let lv = 0; lv < 4; lv += 1) {
-    const m = mixLv[lv];
-    for (let i = 0; i < 16; i += 1) {
-      const t = i / 15, a = t < h ? c0 : c1, b = t < h ? c1 : c2, f = t < h ? (t / h) : ((t - h) / (1 - h));
-      const nr = a[0] + (b[0] - a[0]) * f, ng = a[1] + (b[1] - a[1]) * f, nb = a[2] + (b[2] - a[2]) * f;
-      const r = Math.round(farRgb[0] + (nr - farRgb[0]) * m);
-      const g = Math.round(farRgb[1] + (ng - farRgb[1]) * m);
-      const bl = Math.round(farRgb[2] + (nb - farRgb[2]) * m);
-      out[(lv << 4) | i] = `rgb(${r},${g},${bl})`;
-    }
-  }
-  return Object.freeze(out);
-}
-const DOT_LUT = Object.freeze({
-  light: mkDotLut([60, 70, 90], [75, 126, 232], [220, 108, 108], [216, 175, 58], 0.56),
-  dark: mkDotLut([186, 200, 224], [132, 152, 248], [77, 138, 245], [100, 188, 238], 0.54),
+// 5 opacity/depth buckets for batched radial capsule rendering (0 per-frame alloc, <= 5 stroke calls)
+const DOT_BUCKET_ALPHA = Object.freeze({
+  dark: Object.freeze([0.145, 0.205, 0.27, 0.335, 0.40]),
+  light: Object.freeze([0.145, 0.20, 0.26, 0.32, 0.38]),
 });
+const DOT_BUCKET_COLOR = Object.freeze({
+  dark: Object.freeze(['rgb(168,184,230)', 'rgb(138,164,238)', 'rgb(108,148,244)', 'rgb(88,148,244)', 'rgb(100,188,238)']),
+  light: Object.freeze(['rgb(64,86,130)', 'rgb(68,98,161)', 'rgb(72,110,192)', 'rgb(122,114,186)', 'rgb(176,112,138)']),
+});
+const DOT_BUCKET_WIDTH = Object.freeze([1.22, 1.34, 1.46, 1.58, 1.70]);
 const DOT_FAR_STYLE = Object.freeze({ dark: 'rgba(186,200,224,0.085)', light: 'rgba(60,70,90,0.095)' });
 const smoothstep = (a, b, x) => { const u = (x - a) / (b - a); return u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u); };
-function hash2(ix, iy) {
-  let n = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) ^ 0x5bf03635;
-  n = Math.imul(n ^ (n >>> 13), 1274126177);
-  return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
-}
-function vNoise2(x, y) {
-  const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
-  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
-  const a = hash2(ix, iy), b = hash2(ix + 1, iy), c = hash2(ix, iy + 1), d = hash2(ix + 1, iy + 1);
-  return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy;
-}
 function buildPoissonField(w, h) {
   const pad = DOT_PAD, minD = DOT_MIN_DIST, minD2 = minD * minD, x0 = -pad, y0 = -pad, sw = w + pad * 2, sh = h + pad * 2, cs = minD / Math.SQRT2;
   const cols = Math.max(1, Math.ceil(sw / cs)), rows = Math.max(1, Math.ceil(sh / cs));
@@ -75,16 +54,15 @@ function buildPoissonField(w, h) {
     }
     if (!ok) active[ai] = active[--actN];
   }
-  const px = xs.subarray(0, n), py = ys.subarray(0, n), pj = new Float32Array(n), pOrg = new Float32Array(n), pc = new Uint8Array(n);
+  const px = xs.subarray(0, n), py = ys.subarray(0, n), pj = new Float32Array(n), pOrg = new Float32Array(n);
   const ps = new Float32Array(n), pox = new Float32Array(n), poy = new Float32Array(n);
   const nearIdx = new Int32Array(n), nearSy = new Float32Array(n);
+  const bHead = new Int32Array(DOT_BUCKETS), bNext = new Int32Array(n);
   for (let i = 0; i < n; i += 1) {
     pj[i] = rnd() * 2 - 1;
     pOrg[i] = Math.sin(px[i] * 0.021 + py[i] * 0.017);
-    const nv = 0.72 * vNoise2(px[i] / 250, py[i] / 250) + 0.28 * vNoise2(px[i] / 115 + 17.3, py[i] / 115 + 31.7);
-    pc[i] = Math.round(smoothstep(0, 0.78, nv * nv) * 15);
   }
-  return { n, px, py, pj, pOrg, pc, ps, pox, poy, nearIdx, nearSy };
+  return { n, px, py, pj, pOrg, ps, pox, poy, nearIdx, nearSy, bHead, bNext };
 }
 
 // 4x2 Pixel Tonal seed palette: solid matte color-mix against --b-cv (dark terracotta #FF8D7E, deep_night #58C0F8).
@@ -104,47 +82,31 @@ const WAVE_PALETTE = Object.freeze({
 });
 
 const TWO_PI = Math.PI * 2;
-const clampY = (y) => (y < 6 ? 6 : y > 98 ? 98 : y);
-function sampleFluidYs(buf, phase, energy, isFront) {
-  const baseH = isFront ? (23 + 21 * energy) : (38 + 26 * energy);
-  const baseY = WAVE_H - baseH;
-  const amp = isFront ? (7.2 + 7.2 * energy) : (9.8 + 9.8 * energy);
-  for (let i = 0; i < WAVE_PTS; i += 1) {
-    const u = i / (WAVE_PTS - 1);
-    let s;
-    if (isFront) {
-      s = 0.52 * Math.sin(u * TWO_PI * 0.89 - phase * 0.61 + 3.22) * (0.68 + 0.32 * Math.cos(phase * 0.33 + u * 1.5))
-        + 0.26 * Math.cos(u * TWO_PI * 0.67 + phase * 0.41 + 4.52)
-        + 0.15 * Math.sin(u * TWO_PI * 1.39 - phase * 0.83 + 1.2)
-        + 0.07 * Math.cos(u * TWO_PI * 1.67 + phase * 0.67 + 4.3);
-    } else {
-      s = 0.52 * Math.sin(u * TWO_PI * 0.78 + phase * 0.53 + 0.55) * (0.68 + 0.32 * Math.cos(phase * 0.29 - u * 1.3))
-        + 0.26 * Math.cos(u * TWO_PI * 0.63 - phase * 0.37 + 1.85)
-        + 0.15 * Math.sin(u * TWO_PI * 1.43 + phase * 0.79 + 3.1)
-        + 0.07 * Math.cos(u * TWO_PI * 1.71 - phase * 0.61 + 0.9);
-    }
-    buf[i] = clampY(baseY + amp * s);
+const clampY = (y) => (y < 8 ? 8 : y > 100 ? 100 : y);
+// Static seamless periodic twin-hill SVG paths (2x tile span, exact C1 wrap at x=0/1200/2400; 0 per-frame <path d> rewrites)
+function buildPeriodicHillPath(isFront) {
+  const n = WAVE_STEPS, dx = WAVE_TILE_W / n, d3 = dx / 3;
+  const baseY = isFront ? 62 : 44, amp = isFront ? 11 : 15;
+  const ys = new Float64Array(n);
+  for (let i = 0; i < n; i += 1) {
+    const u = i / n;
+    const s = isFront
+      ? (0.52 * Math.sin(TWO_PI * u + 3.22) + 0.32 * Math.cos(TWO_PI * 2 * u + 4.52) + 0.16 * Math.sin(TWO_PI * 3 * u + 1.2))
+      : (0.56 * Math.sin(TWO_PI * u + 0.55) + 0.30 * Math.cos(TWO_PI * 2 * u + 1.85) + 0.14 * Math.sin(TWO_PI * 3 * u + 3.1));
+    ys[i] = clampY(baseY + amp * s);
   }
-  return buf;
-}
-function buildFluidPath(ys) {
-  let d = `M0,${WAVE_H} L0,${ys[0].toFixed(1)}`;
-  const d3 = WAVE_DX / 3;
-  for (let i = 0; i < WAVE_PTS - 1; i += 1) {
-    const y0 = ys[i > 0 ? i - 1 : 0];
-    const y1 = ys[i];
-    const y2 = ys[i + 1];
-    const y3 = ys[i + 2 < WAVE_PTS ? i + 2 : WAVE_PTS - 1];
-    const x1 = i * WAVE_DX;
-    const x2 = x1 + WAVE_DX;
-    const c1x = x1 + d3;
-    const c1y = clampY(y1 + (y2 - y0) / 6);
-    const c2x = x2 - d3;
-    const c2y = clampY(y2 - (y3 - y1) / 6);
-    d += ` C${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${x2},${y2.toFixed(1)}`;
+  const total = n * 2;
+  let d = `M0,${WAVE_VB_H} L0,${ys[0].toFixed(1)}`;
+  for (let i = 0; i < total; i += 1) {
+    const y0 = ys[(i - 1 + n) % n], y1 = ys[i % n], y2 = ys[(i + 1) % n], y3 = ys[(i + 2) % n];
+    const x1 = i * dx, x2 = x1 + dx;
+    const c1y = clampY(y1 + (y2 - y0) / 6), c2y = clampY(y2 - (y3 - y1) / 6);
+    d += ` C${(x1 + d3).toFixed(1)},${c1y.toFixed(1)} ${(x2 - d3).toFixed(1)},${c2y.toFixed(1)} ${x2},${y2.toFixed(1)}`;
   }
-  return `${d} L${WAVE_W},${WAVE_H} Z`;
+  return `${d} L${WAVE_SPAN_W},${WAVE_VB_H} Z`;
 }
+const STATIC_BACK_HILL_D = buildPeriodicHillPath(false);
+const STATIC_FRONT_HILL_D = buildPeriodicHillPath(true);
 
 const nowMs = () => (typeof root.performance?.now === 'function' ? root.performance.now() : Date.now());
 const qs = (r, s) => r?.querySelector?.(s) || null;
@@ -176,9 +138,18 @@ function mkSvgWave(doc, cls, d) {
   if (typeof doc.createElementNS !== 'function') return null;
   const svg = doc.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('class', cls);
-  svg.setAttribute('viewBox', `0 0 ${WAVE_W} ${WAVE_H}`);
+  svg.setAttribute('viewBox', `0 0 ${WAVE_SPAN_W} ${WAVE_VB_H}`);
   svg.setAttribute('preserveAspectRatio', 'none');
   svg.setAttribute('aria-hidden', 'true');
+  if (svg.style) {
+    svg.style.width = '200%';
+    svg.style.height = `${WAVE_VB_H}px`;
+    svg.style.left = '0';
+    svg.style.right = 'auto';
+    svg.style.top = '0';
+    svg.style.bottom = 'auto';
+    svg.style.willChange = 'transform';
+  }
   const p = doc.createElementNS(SVG_NS, 'path');
   p.setAttribute('d', d);
   p.setAttribute('fill', 'currentColor');
@@ -194,7 +165,7 @@ function create(ctx = {}) {
   const setT = (fn, ms) => (typeof rHost.setTimeout === 'function' ? rHost.setTimeout(fn, ms) : 0);
   const clrT = (id) => { if (id && typeof rHost.clearTimeout === 'function') rHost.clearTimeout(id); };
 
-  let dead = false, cvEl = null, vpEl = null, hostEl = null, dotsCanvas = null, dotCtx = null, waveWrap = null, backPathEl = null, frontPathEl = null, cvPtrBound = false;
+  let dead = false, cvEl = null, vpEl = null, hostEl = null, dotsCanvas = null, dotCtx = null, waveWrap = null, backSvgEl = null, frontSvgEl = null, backPathEl = null, frontPathEl = null, cvPtrBound = false;
   let motionLevel = 'ultra', preset = 'terracotta', polarity = 'light';
   let running = false, vtPaused = false, localBlur = false, browserHole = false, active = false, scrolling = false, dragging = false;
   let dotRaf = 0, dotResumeTmr = 0, dotResizeTmr = 0, scrollTmr = 0;
@@ -203,8 +174,7 @@ function create(ctx = {}) {
   let targetX = 0, targetY = 0, ringX = 0, ringY = 0, pendX = -9999, pendY = -9999, pendDirty = false;
   let dotW = 0, dotH = 0, dotDpr = 1, dotCw = 0, dotCh = 0, dotsDirty = false, dotField = null;
   let lastDotsDrawn = 0, lastAttrDrawn = 0, lastAttrAt = 0, inDotStep = false;
-  let waveRaf = 0, wavePaceTmr = 0, waveResumeTmr = 0, waveEnergy = 0, wavePhase = 0.65, lastWaveTick = 0, lastWaveDraw = 0, inWaveStep = false;
-  const backYs = new Float64Array(WAVE_PTS), frontYs = new Float64Array(WAVE_PTS);
+  let waveRaf = 0, waveResumeTmr = 0, waveEnergy = 0, backDrift = 0.08, frontDrift = 0.22, waveBreath = 0, lastWaveTick = 0, inWaveStep = false;
   let cvRectCache = null, rectCacheAt = 0;
   let navEl = null, magActive = false, magRaf = 0, magTmr = 0, magY = 0, magX = 0, magItems = [], magYs = [], magCx = 0, navRect = null, navDirty = true, magStyled = new Set();
   const cleanups = [];
@@ -220,18 +190,28 @@ function create(ctx = {}) {
   const isBusGuarded = () => Boolean(rHost?.__agPrismDomBus?.isTransitionGuarded?.() || root?.__agPrismDomBus?.isTransitionGuarded?.());
   const wSpec = () => (WAVE_PALETTE[polarity] || WAVE_PALETTE.light)[preset] || WAVE_PALETTE.light.terracotta;
 
-  function renderFluid(phase, energy, backOnly = false) {
-    if (backPathEl) backPathEl.setAttribute('d', buildFluidPath(sampleFluidYs(backYs, phase, energy, false)));
-    if (!backOnly && frontPathEl) frontPathEl.setAttribute('d', buildFluidPath(sampleFluidYs(frontYs, phase, energy, true)));
+  function applyWaveTransform(energy, backOnly = false) {
+    const e = energy < 0 ? 0 : energy > 1 ? 1 : energy;
+    const bSwell = e > 0 ? Math.sin(waveBreath) * 2.2 * e : 0;
+    const fSwell = e > 0 ? Math.cos(waveBreath * 1.27 + 0.9) * 1.8 * e : 0;
+    if (backSvgEl?.style) {
+      const bx = -((backDrift % 1 + 1) % 1) * 50;
+      const by = (1 - e) * WAVE_BACK_REST_Y + bSwell;
+      backSvgEl.style.transform = `translate3d(${bx.toFixed(3)}%,${by.toFixed(2)}px,0)`;
+    }
+    if (!backOnly && frontSvgEl?.style) {
+      const fx = -50 + ((frontDrift % 1 + 1) % 1) * 50;
+      const fy = (1 - e) * WAVE_FRONT_REST_Y + fSwell;
+      frontSvgEl.style.transform = `translate3d(${fx.toFixed(3)}%,${fy.toFixed(2)}px,0)`;
+    }
   }
   function stopWave() {
     if (waveRaf) { caf(waveRaf); waveRaf = 0; }
-    clrT(wavePaceTmr); wavePaceTmr = 0;
     clrT(waveResumeTmr); waveResumeTmr = 0;
     lastWaveTick = 0;
   }
   function canRunWave() {
-    return !dead && active && Boolean(backPathEl || frontPathEl) && tierOf() === 'ultra' && !blurred() && !scrolling && !doc?.hidden && !vtPaused;
+    return !dead && active && Boolean(backSvgEl || frontSvgEl) && tierOf() === 'ultra' && !blurred() && !scrolling && !doc?.hidden && !vtPaused;
   }
   function stepWave(ts) {
     if (inWaveStep) return;
@@ -245,26 +225,21 @@ function create(ctx = {}) {
         return;
       }
       const now = typeof ts === 'number' && ts > 0 ? ts : nowMs();
-      const dt = lastWaveTick > 0 ? Math.min(0.1, Math.max(0.001, (now - lastWaveTick) / 1000)) : 0.016;
+      const dt = lastWaveTick > 0 ? Math.min(0.08, Math.max(0.001, (now - lastWaveTick) / 1000)) : 0.016;
       lastWaveTick = now;
       const target = running ? 1 : 0;
-      const prevE = waveEnergy;
       const tau = target > waveEnergy ? WAVE_TAU_UP : WAVE_TAU_DN;
       waveEnergy += (target - waveEnergy) * (1 - Math.exp(-dt / tau));
-      if (Math.abs(target - waveEnergy) < 0.015) waveEnergy = target;
-      const speed = 0.28 + (1.45 - 0.28) * waveEnergy;
-      wavePhase += dt * speed * 0.95;
-      const busy = waveEnergy > 0 || target > 0;
-      const minMs = busy ? WAVE_RUN_MS : 68;
-      if (!lastWaveDraw || (prevE > 0 && waveEnergy === 0) || now - lastWaveDraw >= minMs) {
-        lastWaveDraw = now;
-        renderFluid(wavePhase, waveEnergy, false);
-      }
-      if (busy) {
+      if (Math.abs(target - waveEnergy) < 0.012) waveEnergy = target;
+      const ease = waveEnergy * waveEnergy * (3 - 2 * waveEnergy);
+      backDrift = (backDrift + dt * 0.055 * (0.25 + 0.75 * ease)) % 1;
+      frontDrift = (frontDrift + dt * 0.082 * (0.25 + 0.75 * ease)) % 1;
+      waveBreath = (waveBreath + dt * (1.15 + 0.55 * ease)) % TWO_PI;
+      applyWaveTransform(waveEnergy, false);
+      if (running || waveEnergy > 0) {
         waveRaf = raf(stepWave);
       } else {
-        clrT(wavePaceTmr);
-        wavePaceTmr = setT(() => { wavePaceTmr = 0; syncWaveLoop(); }, WAVE_IDLE_MS);
+        lastWaveTick = 0;
       }
     } finally {
       inWaveStep = false;
@@ -274,19 +249,22 @@ function create(ctx = {}) {
     if (tierOf() !== 'ultra') {
       stopWave();
       waveEnergy = 0;
-      renderFluid(0.65, 0, true);
+      applyWaveTransform(0, true);
       return;
     }
     if (!canRunWave()) { stopWave(); return; }
+    if (!running && waveEnergy === 0) {
+      stopWave();
+      applyWaveTransform(0, false);
+      return;
+    }
     if (isBusGuarded()) {
       if (waveRaf) { caf(waveRaf); waveRaf = 0; }
-      clrT(wavePaceTmr); wavePaceTmr = 0;
       lastWaveTick = 0;
       if (!waveResumeTmr) waveResumeTmr = setT(() => { waveResumeTmr = 0; syncWaveLoop(); }, 180);
       return;
     }
-    if (running && wavePaceTmr) { clrT(wavePaceTmr); wavePaceTmr = 0; }
-    if (!waveRaf && !wavePaceTmr) {
+    if (!waveRaf) {
       lastWaveTick = 0;
       waveRaf = raf(stepWave);
     }
@@ -340,7 +318,7 @@ function create(ctx = {}) {
     if (!dotsCanvas || w <= 0 || h <= 0) return false;
     if (!dotCtx) dotCtx = dotsCanvas.getContext?.('2d') || null;
     if (!dotCtx) return false;
-    const dpr = Math.min(Number(rHost.devicePixelRatio) || 1, 1.5);
+    const dpr = Math.min(Number(rHost.devicePixelRatio) || 1, 1);
     const cw = Math.max(1, Math.round(w * dpr)), ch = Math.max(1, Math.round(h * dpr));
     if (cw !== dotCw || ch !== dotCh) { dotsCanvas.width = cw; dotsCanvas.height = ch; dotCw = cw; dotCh = ch; dotDpr = dpr; }
     if (!dotField || dotsDirty || Math.abs(w - dotW) >= 8 || Math.abs(h - dotH) >= 8) {
@@ -397,13 +375,14 @@ function create(ctx = {}) {
       if (dotTracking) { ringX = targetX; ringY = targetY; }
 
       const sLerp = 1 - Math.exp(-dt / DOT_TAU_SCALE), pLerp = 1 - Math.exp(-dt / DOT_TAU_PUSH);
-      const f = dotField, { n, px, py, pj, pOrg, pc, ps, pox, poy, nearIdx, nearSy } = f;
+      const f = dotField, { n, px, py, pj, pOrg, ps, pox, poy, nearIdx, nearSy, bHead, bNext } = f;
       const wrapH = dotH + DOT_PAD * 2, rFar2 = DOT_R_FAR * DOT_R_FAR;
       const hasField = dotTracking && dotPresence > 0.001;
       const ctx2 = dotCtx, isDark = polarity === 'dark';
       const farStyle = isDark ? DOT_FAR_STYLE.dark : DOT_FAR_STYLE.light;
-      const farA = isDark ? 0.085 : 0.095, nearA = isDark ? 0.40 : 0.38;
-      const lut = isDark ? DOT_LUT.dark : DOT_LUT.light;
+      const bAlpha = isDark ? DOT_BUCKET_ALPHA.dark : DOT_BUCKET_ALPHA.light;
+      const bColor = isDark ? DOT_BUCKET_COLOR.dark : DOT_BUCKET_COLOR.light;
+      bHead.fill(-1);
 
       ctx2.setTransform(dotDpr, 0, 0, dotDpr, 0, 0);
       ctx2.clearRect(0, 0, dotW, dotH);
@@ -451,27 +430,30 @@ function create(ctx = {}) {
           if (useArc) { ctx2.moveTo(fx + DOT_FAR_R, fy); ctx2.arc(fx, fy, DOT_FAR_R, 0, TWO_PI); }
           else if (ctx2.fillRect) { ctx2.fillRect(fx - DOT_FAR_R, fy - DOT_FAR_R, DOT_FAR_R * 2, DOT_FAR_R * 2); }
         } else {
-          nearIdx[nearN] = i; nearSy[nearN] = sy; nearN += 1;
+          const b = ns < 0.22 ? 0 : ns < 0.42 ? 1 : ns < 0.62 ? 2 : ns < 0.82 ? 3 : 4;
+          nearIdx[nearN] = i; nearSy[nearN] = sy; bNext[nearN] = bHead[b]; bHead[b] = nearN; nearN += 1;
         }
       }
       if (useArc && typeof ctx2.fill === 'function') ctx2.fill();
 
-      // Pass 2: wide continuous far-to-near radial short capsules
+      // Pass 2: opacity-bucketed batch strokes (<= 5 beginPath/stroke calls instead of per-dot state thrashing)
       if (nearN > 0) {
         ctx2.lineCap = 'round';
-        for (let k = 0; k < nearN; k += 1) {
-          const i = nearIdx[k], d = ps[i];
-          const thick = 1.15 + 0.60 * d, segLen = 3.05 * Math.pow(d, 1.1), half = segLen * 0.5;
-          const fx = px[i] + pox[i], fy = nearSy[k] + poy[i];
-          const ang = Math.atan2(fy - ringY, fx - ringX) + pj[i] * 0.22;
-          const ca = Math.cos(ang) * half, sa2 = Math.sin(ang) * half;
-          const lv = d < 0.25 ? 0 : d < 0.52 ? 1 : d < 0.78 ? 2 : 3;
-          ctx2.globalAlpha = farA + (nearA - farA) * Math.pow(d, 0.92);
-          ctx2.strokeStyle = lut[(lv << 4) | pc[i]];
-          ctx2.lineWidth = thick;
+        for (let b = 0; b < DOT_BUCKETS; b += 1) {
+          let k = bHead[b];
+          if (k < 0) continue;
+          ctx2.globalAlpha = bAlpha[b];
+          ctx2.strokeStyle = bColor[b];
+          ctx2.lineWidth = DOT_BUCKET_WIDTH[b];
           ctx2.beginPath();
-          ctx2.moveTo(fx - ca, fy - sa2);
-          ctx2.lineTo(fx + ca, fy + sa2);
+          for (; k >= 0; k = bNext[k]) {
+            const i = nearIdx[k], d = ps[i], half = 1.525 * d * (0.94 + 0.06 * d);
+            const fx = px[i] + pox[i], fy = nearSy[k] + poy[i];
+            const ang = Math.atan2(fy - ringY, fx - ringX) + pj[i] * 0.22;
+            const ca = Math.cos(ang) * half, sa2 = Math.sin(ang) * half;
+            ctx2.moveTo(fx - ca, fy - sa2);
+            ctx2.lineTo(fx + ca, fy + sa2);
+          }
           ctx2.stroke();
         }
         ctx2.globalAlpha = 1;
@@ -647,7 +629,7 @@ function create(ctx = {}) {
   function unmount() {
     park();
     hostEl = null; dotsCanvas = null; dotCtx = null; dotField = null; dotW = 0; dotH = 0; dotCw = 0; dotCh = 0;
-    waveWrap = null; backPathEl = null; frontPathEl = null;
+    waveWrap = null; backSvgEl = null; frontSvgEl = null; backPathEl = null; frontPathEl = null;
   }
   function ensureHost(cv) {
     if (!cv || cv.isConnected === false) { if (hostEl) park(); return false; }
@@ -669,12 +651,11 @@ function create(ctx = {}) {
       waveWrap = doc.createElement('div');
       waveWrap.className = 'ag-br-ambient-wave-stage';
       sa(waveWrap, 'aria-hidden', 'true');
-      const initBack = buildFluidPath(sampleFluidYs(backYs, wavePhase, 0, false));
-      const initFront = buildFluidPath(sampleFluidYs(frontYs, wavePhase, 0, true));
-      const back = mkSvgWave(doc, 'ag-br-ambient-wave is-back', initBack);
-      const front = mkSvgWave(doc, 'ag-br-ambient-wave is-front', initFront);
-      if (back) { backPathEl = back.path; waveWrap.appendChild(back.svg); }
-      if (front) { frontPathEl = front.path; waveWrap.appendChild(front.svg); }
+      const back = mkSvgWave(doc, 'ag-br-ambient-wave is-back', STATIC_BACK_HILL_D);
+      const front = mkSvgWave(doc, 'ag-br-ambient-wave is-front', STATIC_FRONT_HILL_D);
+      if (back) { backSvgEl = back.svg; backPathEl = back.path; waveWrap.appendChild(back.svg); }
+      if (front) { frontSvgEl = front.svg; frontPathEl = front.path; waveWrap.appendChild(front.svg); }
+      applyWaveTransform(waveEnergy, false);
       hostEl.appendChild(dotsCanvas);
       hostEl.appendChild(waveWrap);
     }
@@ -748,8 +729,10 @@ function create(ctx = {}) {
       glowRafActive: Boolean(dotRaf),
       dotsDrawn: lastDotsDrawn,
       dotsCount: dotField ? dotField.n : 0,
+      dotDpr,
+      dotBuckets: DOT_BUCKETS,
       dotParallaxY: Number(scrollParallaxY.toFixed(1)),
-      waveRafActive: Boolean(waveRaf || wavePaceTmr),
+      waveRafActive: Boolean(waveRaf),
       waveEnergy: Number(waveEnergy.toFixed(3)),
       magActive,
       browserHole,

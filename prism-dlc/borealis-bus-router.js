@@ -9,9 +9,13 @@ const SET_TRIG_SEL = '[data-testid="settings-button"],[data-testid="open-setting
 const POP_TRIG_SEL = '[data-testid="model-selector-trigger"],[data-testid="permissions-selector-trigger"],[data-testid="add-context-button"],[data-testid="ag-prism-dock-trigger"],[data-testid="titlebar-more-actions"],[data-testid="app-logo-menu-trigger"],[data-testid="title-menu-bar-item"],[data-testid="side-question-toolbar-button"],[data-testid="diff-view-mode-trigger"],[data-testid="overview-panel-customize-trigger"],[data-testid="customize-sidebar-button"],[data-testid="sidebar-search-button"],[data-testid="settings-button"],[data-testid="open-settings-button"],.ag-cs-nav-outline-trigger';
 const AUX_TRIG_SEL = '[data-testid="toggle-aux-sidebar"],[data-testid="toggle-overview-panel"],[data-testid="toggle-maximize-pane"],[data-testid="changed-files-card-review"],[data-testid="artifact-card"],[data-testid="bubble-artifact-card"],[data-testid="terminal-tab"],[data-testid="plugins-button"],[data-testid="automations-button"]';
 const RESIZE_ATTR = 'data-ag-cs-resizing';
+const DRAG_SORT_ATTR = 'data-ag-cs-drag-sorting';
 const SB_RZ_ATTR = 'data-ag-br-sb-rz';
 const SB_LIST_SEL = '[data-testid="conversation-list-sidebar"]';
 const OWN = 'data-ag-prism-theme-pack-owned';
+const HOST_OWN = 'data-ag-owned';
+const OWN_SEL = `[${OWN}="1"],[${HOST_OWN}="1"]`;
+const OWN_POP_ALLOW = '.ag-br-mp-portal,.ag-br-orch-subcard,.pd-theme-ext-slot';
 
 const SHEET_META = Object.freeze({
   home: { id: 'ag-prism-borealis-home-style', s: '/*@BR_HOME_S*/', e: '/*@BR_HOME_E*/' },
@@ -66,6 +70,7 @@ const isF = (v) => typeof v === 'function';
 const clOf = (e, s) => { try { return e?.closest?.(s) || null; } catch { return null; } };
 const mtOf = (e, s) => { try { return Boolean(e?.matches?.(s)); } catch { return false; } };
 const qsOf = (e, s) => { try { return e?.querySelector?.(s) || null; } catch { return null; } };
+const isOwnedNode = (el) => Boolean(el && (el.getAttribute?.(OWN) === '1' || el.getAttribute?.(HOST_OWN) === '1' || clOf(el, OWN_SEL)));
 const nowMs = () => (isF(root.performance?.now) ? root.performance.now() : Date.now());
 const getBus = () => root.__agPrismDomBus || root.__agDomBus || null;
 
@@ -189,6 +194,9 @@ function createBusRouter(doc, opts = {}) {
   let dead = false;
   let routeUntil = 0;
   let dragging = false;
+  let dragAttrOn = false;
+  let ownHtmlRz = false;
+  let dragObs = null;
   let dragTimer = 0;
   let dragEndRaf = 0;
   let streamTimer = 0;
@@ -409,6 +417,7 @@ function createBusRouter(doc, opts = {}) {
   }
   function syncOnAdded(node) {
     if (dead || !node || node.nodeType !== 1) return;
+    if (isOwnedNode(node) && !mtOf(node, OWN_POP_ALLOW)) return;
     const hasKids = Boolean(node.firstElementChild);
     const auxEl = hasSheet.aux ? doc?.getElementById?.(SHEET_META.aux.id) : null;
     const popEl = hasSheet.pop ? doc?.getElementById?.(SHEET_META.pop.id) : null;
@@ -437,6 +446,7 @@ function createBusRouter(doc, opts = {}) {
   }
   function maybeReclaimForNode(node) {
     if (dead || !node || node.nodeType !== 1) return;
+    if (isOwnedNode(node) && node.id !== 'ag-br-qs-popover' && node.id !== 'ag-br-account-hero') return;
     const role = node.getAttribute?.('role') || '';
     const tid = node.getAttribute?.('data-testid') || '';
     const id = node.id || '';
@@ -463,6 +473,7 @@ function createBusRouter(doc, opts = {}) {
     if (el.getAttribute?.(attr) !== '1') el.setAttribute?.(attr, '1');
   }
   function tagOneHotEl(el) {
+    if (!el || isOwnedNode(el)) return;
     const testIdAttr = hotTestIds.get(el.getAttribute?.('data-testid'));
     if (testIdAttr) stampHost(el, testIdAttr);
     // A host element may also match an alias or a structural anchor.
@@ -471,7 +482,7 @@ function createBusRouter(doc, opts = {}) {
     }
   }
   function tagHotHost(scope) {
-    if (dead || !scope || (scope !== doc && scope.nodeType !== 1)) return;
+    if (dead || !scope || (scope !== doc && (scope.nodeType !== 1 || isOwnedNode(scope)))) return;
     if (scope !== doc) tagOneHotEl(scope);
     for (const el of scope.querySelectorAll?.(HOT_QUICK_SEL) || []) tagOneHotEl(el);
   }
@@ -500,6 +511,35 @@ function createBusRouter(doc, opts = {}) {
     if (!sb) return false;
     try { if (on) sb.setAttribute?.(SB_RZ_ATTR, '1'); else sb.removeAttribute?.(SB_RZ_ATTR); return true; } catch { return false; }
   };
+  const hasHtmlDrag = () => {
+    const h = de();
+    return Boolean(h && (h.getAttribute?.(RESIZE_ATTR) === '1' || h.getAttribute?.(DRAG_SORT_ATTR) === '1'));
+  };
+  const scheduleDragEnd = () => {
+    if (dragEndRaf && isF(root.cancelAnimationFrame)) {
+      try { root.cancelAnimationFrame(dragEndRaf); } catch {}
+      dragEndRaf = 0;
+    }
+    const fire = () => {
+      dragEndRaf = 0;
+      if (!dead && !dragging && !hasHtmlDrag()) emit('ag-br:drag-end');
+    };
+    if (isF(root.requestAnimationFrame)) dragEndRaf = root.requestAnimationFrame(fire);
+    else fire();
+  };
+  const syncHtmlDragAttr = () => {
+    if (dead) return;
+    const on = hasHtmlDrag();
+    if (on === dragAttrOn) return;
+    dragAttrOn = on;
+    if (on) {
+      setSbRz(true);
+      if (!dragging) emit('ag-br:drag-start');
+    } else if (!dragging) {
+      setSbRz(false);
+      scheduleDragEnd();
+    }
+  };
   function setDragResizing(on) {
     const nx = Boolean(on);
     if (dragTimer) { root.clearTimeout?.(dragTimer); dragTimer = 0; }
@@ -509,32 +549,32 @@ function createBusRouter(doc, opts = {}) {
     }
     dragging = nx;
     const h = de();
-    const useHtmlAttr = h?.getAttribute?.('data-ag-cs-side-panel-vertical-tabs') === 'on' || !qsOf(doc, sbSel);
     try { getBus()?.setDragResizing?.(nx); } catch {}
     if (nx) {
+      const hadAttr = hasHtmlDrag();
       setSbRz(true);
-      if (useHtmlAttr) try { h?.setAttribute?.(RESIZE_ATTR, '1'); } catch {}
-      if (isF(root.setTimeout)) dragTimer = root.setTimeout(() => setDragResizing(false), 5000);
-      emit('ag-br:drag-start');
-    } else {
-      setSbRz(false);
-      try { h?.removeAttribute?.(RESIZE_ATTR); } catch {}
-      if (dragEndRaf && isF(root.cancelAnimationFrame)) {
-        try { root.cancelAnimationFrame(dragEndRaf); } catch {}
-        dragEndRaf = 0;
+      if (h?.getAttribute?.(RESIZE_ATTR) !== '1') {
+        ownHtmlRz = true;
+        try { h?.setAttribute?.(RESIZE_ATTR, '1'); } catch {}
       }
-      const fire = () => {
-        dragEndRaf = 0;
-        if (!dead) emit('ag-br:drag-end');
-      };
-      if (isF(root.requestAnimationFrame)) dragEndRaf = root.requestAnimationFrame(fire);
-      else fire();
+      dragAttrOn = hasHtmlDrag();
+      if (isF(root.setTimeout)) dragTimer = root.setTimeout(() => setDragResizing(false), 5000);
+      if (!hadAttr) emit('ag-br:drag-start');
+    } else {
+      if (ownHtmlRz) {
+        ownHtmlRz = false;
+        try { h?.removeAttribute?.(RESIZE_ATTR); } catch {}
+      }
+      const stillOn = hasHtmlDrag();
+      dragAttrOn = stillOn;
+      if (!stillOn) {
+        setSbRz(false);
+        scheduleDragEnd();
+      }
     }
   }
   function isDragResizing() {
-    if (dragging) return true;
-    const h = de();
-    if (h?.getAttribute?.(RESIZE_ATTR) === '1') return true;
+    if (dragging || hasHtmlDrag()) return true;
     try { return Boolean(getBus()?.isDragResizing?.()); } catch { return false; }
   }
   function isGuarded() { return isDragResizing() || isRouteTransitioning(); }
@@ -634,12 +674,21 @@ function createBusRouter(doc, opts = {}) {
   addL(root, 'pointercancel', onPtrEnd, true);
   addL(root, 'blur', onPtrEnd, false);
   addL(doc, 'click', onClick, true);
+  if (isF(root.MutationObserver) && de()) {
+    try {
+      dragAttrOn = hasHtmlDrag();
+      if (dragAttrOn) setSbRz(true);
+      dragObs = new root.MutationObserver(() => syncHtmlDragAttr());
+      dragObs.observe(de(), { attributes: true, attributeFilter: [RESIZE_ATTR, DRAG_SORT_ATTR] });
+    } catch { dragObs = null; }
+  }
 
   return {
     beginRouteTransition,
     isRouteTransitioning,
     setDragResizing,
     isDragResizing,
+    isOwnedNode,
     isGuarded,
     isStreamBurst,
     noteStreamActivity,
@@ -682,11 +731,17 @@ function createBusRouter(doc, opts = {}) {
       for (const k of ['set', 'aux', 'pop']) clearReclaim(k);
       exitRetry.pop = 0;
       if (dragEndRaf && isF(root.cancelAnimationFrame)) { try { root.cancelAnimationFrame(dragEndRaf); } catch {} dragEndRaf = 0; }
-      if (dragging) {
+      try { dragObs?.disconnect?.(); } catch {}
+      dragObs = null;
+      dragAttrOn = false;
+      if (dragging || ownHtmlRz) {
         dragging = false;
         setSbRz(false);
         try { getBus()?.setDragResizing?.(false); } catch {}
-        try { de()?.removeAttribute?.(RESIZE_ATTR); } catch {}
+        if (ownHtmlRz) {
+          ownHtmlRz = false;
+          try { de()?.removeAttribute?.(RESIZE_ATTR); } catch {}
+        }
       } else {
         setSbRz(false);
       }
