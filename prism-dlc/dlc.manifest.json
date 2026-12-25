@@ -95,6 +95,7 @@
     "algorithm": "sha256",
     "files": {
       "assets/google-sans-flex-latin-full-normal.woff2": "87218291dc2464e35c34d2a21f7127bdba4d7beee22975d3552245d2293a6d38",
+      "assets/shaders/props-ltc.glsl": "7e271215bbaf494a6e805bbc77a3667d9393ec5239efa8bb848e99605e9b7831",
       "assets/sticker_banana.png": "a533a46ec018608f7573ad83bff1f2b2c6f11748d42d50d05a1ba50fcbf483aa",
       "assets/sticker_lab_tag.png": "8f51c770dfaaef2863afe6104d12aa04e956bab38ae3a3f70c07d8e7ee9c00fa",
       "assets/velvet_micro_normal_2k.webp": "62821ef122da6ca05fd45b66b8813343919a55131525e5c0784e6db9e5aa1e08",
@@ -139,10 +140,10 @@
       "engines/borealis-fluid-stage.bundle.js": "f2c805a180a32bf328b58172d156ebcdb7767c6d0cded06a62403bd89d7db766",
       "engines/borealis-kit-status.bundle.js": "8c5e0169bd67fd2bba098ce768d32392559955349060748d015feab7edd34c4e",
       "engines/borealis-orb-v7.bundle.js": "0b51badff7c9c555314b8114d0f4f8de9c8d8cf47013e152f31bd722ec80b6c3",
-      "engines/borealis-props-3d.bundle.js": "d5e584351aefe3039f8007265e84f25486a0ca4a8752c2a2fb0454482f8b60e6"
+      "engines/borealis-props-3d.bundle.js": "042afd889aaad2f13a9c0e291312715bfc4faba8e7da9141843a240ed55ed441"
     },
     "sigAlg": "ed25519",
     "sigVersion": 2,
-    "signature": "ccMlicoognqGDpeuHcZEY0pHnuQQmbKSSmCtUer1x1lrNc/BeweCWf5gsSGB9wU3jPriTAZchMN0CbwIKNqKBg=="
+    "signature": "3QzSY3na4wpgYc/cdIupt6RPObg2Ny9HToV3njp9GsQm6zpMZu40kF/nl0rzWCpa63I9ThUd0y7o/e/35FivBw=="
   }
 }
