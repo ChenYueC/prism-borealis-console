@@ -1,5 +1,33 @@
 # Changelog
 
+## [v0.2.4] - 2026-12-28
+
+### English Summary
+
+**Dual-Mode Stability & Community Fixes**
+- **Standalone Dual-Mode Yield & Zero-Flash Guard (`#29`, thanks to `@zhangdedao`)**: Added a first-tick `1ms` synchronous local check for an active Obsidian Prism installation before opening any CDP connection or injecting DOM, eliminating Classic startup flashing and excess memory usage. Replaced exit-on-yield with a `0 CPU` standby sleep loop to stop `restart_policy: "always"` restart storms, automatically resuming whenever Prism is uninstalled or disabled.
+- **Composer Layering & Telemetry Popover (`#28`, thanks to `@ChenYueC`)**: Removed the host `.surface-composer-card` `z-[1]` stacking trap and elevated the outer composer and bottom toolbar while the telemetry popover is open, preventing slash-command and `@` mention menus from obscuring telemetry details.
+- **Unified Conversation State Bridge & Cloud Approval Anti-Lockup**: Integrated the shared conversation state bridge (with a matching standalone fallback) to prevent cloud conversations from staying stuck in approval state after resolution, hardened `BigInt` timestamp parsing for `Antigravity 2.43.1`, and honored decorative `aria-hidden` attention dots.
+- **Prism Overlay/Lightbox & Context Menu Keepalive**: Expanded `pop-style` keepalive and targeted wakeup coverage to lightbox, share/modal/partition backdrops, sidebar popovers, and context menus (keeping ordinary owned nodes 100% exempt to prevent observer ping-pong). Added explicit bipolar `--ag-prism-bg-scrim` and `--ag-prism-scrim-backdrop: none` tokens to eliminate backdrop-blur flicker.
+
+**Performance, Motion & Model Selector Alignment**
+- **60fps Thinking Petals, Scroll Anchoring & Drag Lock**: Upgraded the thinking petal morph to a 60fps M3E analytical spring with a soft dual halo; added masthead scroll compensation and measured-height caching to prevent off-bottom drift when switching conversations; exempted approval takeover cards from `58vh` clipping with sticky action bars; added a sidebar drag-sorting silence lock to freeze transitions and reflows; throttled background orb FPS, bucketed ambient dots, moved streaming waves to pure GPU translation, disabled Home CSS off-route, and externalized 3D prop LTC lookup tables via asset RPC.
+- **Antigravity 2.43+ Model & zh-CN Reasoning Levels**: Aligned the built-in model picker title and tier labels to official Simplified Chinese `推理等级` (`无 / 极低 / 低 / 中 / 高 / 极高 / Ultra / 最大`), supported `none`/`off`/`无`/`無` parsing, generalized `Ultra` tier, 90 chemical-element families, and canary sub-variant bucketing without silent collapsing, and forwarded sliding-window quota forecast metadata cleanly without cluttering compact displays.
+
+---
+
+### 中文更新摘要
+
+**双模协同稳定性与社区修复**
+- **独立双模零闪屏让位与防无限重启（`#29`，感谢 `@zhangdedao`）**：守护进程启动首拍执行 `1ms` 本地同步预检，检测到活跃 Obsidian Prism 时实现 `0` CDP 连接、`0` DOM 注入，彻底消除 Classic 模式启动闪屏与高内存占用；同时将退场改为 `0 CPU` 低频休眠待命，根治 `restart_policy: "always"` 下的无限重启风暴，并在卸载或禁用 Prism 后自动复燃接管。
+- **输入框层叠与遥测弹窗防遮挡（`#28`，感谢 `@ChenYueC`）**：解除宿主 `.surface-composer-card` 的 `z-[1]` 层叠锁死，并在遥测详情弹窗展开期间同步抬升外层输入框与底栏层级，彻底避免斜杠命令与 `@` 补全菜单遮挡遥测弹窗。
+- **云端/本地会话状态桥与审批防死锁**：接入跨主题会话状态单一真源桥（独立运行同步内置兜底），彻底解决云端会话审批完成后侧栏状态图标锁死的问题；加固 `Antigravity 2.43.1` `BigInt` 时间戳解析防崩，并兼容宿主装饰性 `aria-hidden` 提示点。
+- **Prism 遮罩/灯箱与右键菜单无闪切保活**：补齐图片灯箱、分享/模态/分区弹窗遮罩、侧栏浮层与右键菜单的 `pop-style` 保活及精准唤醒（普通自有节点仍 100% 豁免，严防观察器乒乓），并显式声明双极 `--ag-prism-bg-scrim` 与 `--ag-prism-scrim-backdrop: none` 令牌，彻底消除灯箱遮罩毛玻璃闪现。
+
+**性能流畅度、动效与模型选择器对齐**
+- **60fps 思考花瓣、滚动锚定与拖拽静默锁**：思考花瓣升级为 60fps M3E 解析弹簧变形与柔和双晕；切会话加入报头滚动补偿与实测真高缓存，防止偏离底部；审批接管卡豁免 `58vh` 硬裁切并粘性置底操作栏；侧栏拖拽排序期间拉起静默锁冻结过渡与回流；后台光球限帧、点阵分桶合批、流式波浪改纯 GPU 平移、非首页路由自动禁用首页样式表，并将 3D 摆件 LTC 查表外置减负。
+- **Antigravity 2.43+ 模型与中文推理等级对齐**：自有模型选择器标题与档位全面对齐官方中文 `推理等级`（`无 / 极低 / 低 / 中 / 高 / 极高 / Ultra / 最大`），解析兼容 `无 / 無 / off / none` 及全角括号与后缀词；泛化支持 `Ultra` 档位、全量 90 号化学元素及灰测子变体独立分桶防吞没，并无损透传配额滑动预测元数据（紧凑表面不堆叠 `~ETA`）。
+
 ## [v0.2.3] - 2026-12-25
 
 ### English Summary

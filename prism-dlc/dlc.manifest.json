@@ -4,7 +4,7 @@
   "parentModule": "appearance",
   "themeId": "borealis",
   "name": "Borealis",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "compat": {
     "minPrismVersion": "1.1.0-beta.5"
   },
@@ -144,6 +144,6 @@
     },
     "sigAlg": "ed25519",
     "sigVersion": 2,
-    "signature": "t2ueKUiodDQXeijvd7jU4m7VSO5RkYcqsCKakcGbLizjCXD3Uq6HU0IzurA25ioNhQGeoJJxTtAwXsPZOpIEBg=="
+    "signature": "JLQzDNYAjduurdmLAZkYmjc6rn7+ik8bB/JlyoHC5ioN8983OtvFrzbXm2MY9JQiC6+oWV1L4CP8MBEdRbV3AQ=="
   }
 }

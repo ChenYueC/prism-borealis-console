@@ -8,7 +8,7 @@
 
 ![Borealis Dual-Polarity Home Stage & Living M3E Morphing Clocks](./assets/renders/hero-borealis-home.png)
 
-> **Single Cross-Platform Release (`v0.2.3`)**: Download one unified archive (`borealis-v0.2.3.zip`) from Releases to run Borealis **standalone on vanilla Google Antigravity** (zero external dependencies) **or** as an Ed25519 V2-signed theme package inside **[Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) `v1.1.0+`**.
+> **Single Cross-Platform Release (`v0.2.4`)**: Download one unified archive (`borealis-v0.2.4.zip`) from Releases to run Borealis **standalone on vanilla Google Antigravity** (zero external dependencies) **or** as an Ed25519 V2-signed theme package inside **[Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) `v1.1.0+`**.
 
 </div>
 
@@ -16,10 +16,10 @@
 
 ## Install & Auto-Update
 
-Borealis (`theme-borealis` `v0.2.3`) ships as a **single unified cross-platform package** containing both the standalone Antigravity runner and the signed [`prism-dlc/`](./prism-dlc/) payload:
+Borealis (`theme-borealis` `v0.2.4`) ships as a **single unified cross-platform package** containing both the standalone Antigravity runner and the signed [`prism-dlc/`](./prism-dlc/) payload:
 
 ### Option A · Standalone Edition (No Obsidian Prism Required)
-1. Download `borealis-v0.2.3.zip` from GitHub Releases and extract it locally.
+1. Download `borealis-v0.2.4.zip` from GitHub Releases and extract it locally.
 2. Run the cross-platform installer inside the extracted folder:
    - **Windows**: `tools\install.cmd` (or `node tools/install.mjs --install`)
    - **macOS / Linux**: `sh tools/install.sh` (or `node tools/install.mjs --install`)
