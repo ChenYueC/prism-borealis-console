@@ -3,7 +3,9 @@
 if (!root) return;
 const mods = (root.__agPrismBorealisModules = root.__agPrismBorealisModules || {});
 const EFFORT_ORDER = ['low', 'medium', 'high', 'xhigh', 'ultra', 'max'];
-const EFFORT_LABELS = { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'XHigh', ultra: 'Ultra', max: 'Max' };
+const ALL_EFFORT_ORDER = ['none', 'xlow', 'low', 'medium', 'high', 'xhigh', 'ultra', 'max'];
+const EFFORT_LABELS = { none: 'None', xlow: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'XHigh', ultra: 'Ultra', max: 'Max' };
+const EFFORT_LABELS_ZH = { none: '无', xlow: '极低', low: '低', medium: '中', high: '高', xhigh: '极高', ultra: 'Ultra', max: '最大' };
 const GEMINI_EL_RE = /(?:^|[^a-z])(?:gemini|google|flash|orchestrator|model_placeholder_m\d+|canary|palm|bard|hydrogen|helium|lithium|beryllium|boron|carbon|nitrogen|oxygen|fluorine|neon|sodium|magnesium|aluminium|aluminum|silicon|phosphorus|sulfur|chlorine|argon|potassium|calcium|scandium|titanium|vanadium|chromium|manganese|iron|cobalt|nickel|copper|zinc|gallium|germanium|arsenic|selenium|bromine|krypton|rubidium|strontium|yttrium|zirconium|niobium|molybdenum|technetium|ruthenium|rhodium|palladium|silver|cadmium|indium|tin|antimony|tellurium|iodine|xenon|caesium|cesium|barium|lanthanum|hafnium|tantalum|tungsten|rhenium|osmium|iridium|platinum|gold|mercury|thallium|lead|bismuth|polonium|astatine|radon|francium|radium|actinium|rutherfordium|dubnium|seaborgium|bohrium|hassium|meitnerium|darmstadtium|roentgenium|copernicium|nihonium|flerovium|moscovium|livermorium|tennessine|oganesson)(?:$|[^a-z])/;
 const isBrandUltra = (label) => /^\s*gemini(?:\s+\d+(?:\.\d+)*)?\s+ultra\s*$/i.test(String(label || ''));
 const POOL_TITLES = {
@@ -32,27 +34,29 @@ return { pool: 'other', icon: 'gemini' };
 function normEf(raw) {
 const s = tr(raw).toLowerCase();
 if (!s) return '';
-if (s === 'max') return 'max';
+if (/^(?:max|最大)$/.test(s)) return 'max';
 if (s === 'ultra') return 'ultra';
-if (/^(?:xhigh|extra(?:[\s_-]?high)?)$/.test(s)) return 'xhigh';
-if (s === 'high') return 'high';
-if (/^(?:medium|med|normal|standard)$/.test(s)) return 'medium';
-if (/^(?:low|min(?:imal)?)$/.test(s)) return 'low';
+if (/^(?:xhigh|extra(?:[\s_-]?high)?|极高|極高)$/.test(s)) return 'xhigh';
+if (/^(?:high|高)$/.test(s)) return 'high';
+if (/^(?:medium|med|normal|standard|中|中等)$/.test(s)) return 'medium';
+if (/^(?:low|低)$/.test(s)) return 'low';
+if (/^(?:xlow|extra[\s_-]?low|min(?:imal)?|极低|極低)$/.test(s)) return 'xlow';
+if (/^(?:none|off|无|無)$/.test(s)) return 'none';
 return '';
 }
 function parseEf(label, exp) {
 const d = normEf(exp);
 if (d) return d;
-const raw = String(label || ''), m = raw.match(/\(([^)]+)\)\s*$/);
-if (m) { const k = normEf(m[1].toLowerCase().replace(/\s+thinking$/i, '').trim()); if (k) return k; }
+const raw = String(label || ''), m = raw.match(/[（(]([^）)]+)[）)]\s*$/);
+if (m) { const k = normEf(m[1].toLowerCase().replace(/\s*(?:thinking|reasoning|思考|推理)\s*$/i, '').trim()); if (k) return k; }
 if (isBrandUltra(raw)) return '';
-const t = raw.match(/\s+(extra\s+high|xhigh|extra|ultra|max|high|medium|med|low|minimal)(?:\s+thinking)?\s*$/i);
+const t = raw.match(/\s+(extra\s+high|extra\s+low|xhigh|xlow|extra|ultra|max|high|medium|med|low|minimal|none|off|极高|極高|极低|極低|最大|中等|无|無|低|中|高)(?:\s*(?:thinking|reasoning|思考|推理))?\s*$/i);
 return t ? normEf(t[1]) : '';
 }
 const stripEf = (label) => {
-const noParen = cl(String(label || '').replace(/\s*\((?:low|minimal|medium|med|high|extra|extra\s+high|xhigh|ultra|max)(?:\s+thinking)?\)\s*$/i, ''));
+const noParen = cl(String(label || '').replace(/\s*[（(](?:extra\s+high|extra\s+low|xhigh|xlow|extra|ultra|max|high|medium|med|low|minimal|none|off|极高|極高|极低|極低|最大|中等|无|無|低|中|高)(?:\s*(?:thinking|reasoning|思考|推理))?[）)]\s*$/i, ''));
 if (isBrandUltra(noParen)) return noParen;
-return cl(noParen.replace(/\s+(?:extra\s+high|xhigh|ultra|max|high|medium|low|minimal)(?:\s+thinking)?\s*$/i, ''));
+return cl(noParen.replace(/\s+(?:extra\s+high|extra\s+low|xhigh|xlow|extra|ultra|max|high|medium|med|low|minimal|none|off|极高|極高|极低|極低|最大|中等|无|無|低|中|高)(?:\s*(?:thinking|reasoning|思考|推理))?\s*$/i, ''));
 };
 const isOrchOpt = (o) => {
 if (!o) return false;
@@ -176,10 +180,10 @@ if (!isObj(o) || !o.label) continue;
 const ef = parseEf(o.label, o.effort);
 if (ef && !optionsByEffort[ef]) {
 optionsByEffort[ef] = o;
-if (EFFORT_ORDER.includes(ef)) efforts.push(ef);
+if (ALL_EFFORT_ORDER.includes(ef)) efforts.push(ef);
 }
 }
-efforts.sort((a, b) => EFFORT_ORDER.indexOf(a) - EFFORT_ORDER.indexOf(b));
+efforts.sort((a, b) => ALL_EFFORT_ORDER.indexOf(a) - ALL_EFFORT_ORDER.indexOf(b));
 return { optionsByEffort, efforts: efforts.length > 1 ? efforts : [] };
 }
 function collectVis(ctx) {
@@ -371,7 +375,7 @@ if (pOpt.label) return commitStandardOption(ctx, pOpt, trig);
 return false;
 }
 mods.modelFiber = {
-EFFORT_ORDER, EFFORT_LABELS, POOL_TITLES, classifyModelMeta,
+EFFORT_ORDER, ALL_EFFORT_ORDER, EFFORT_LABELS, EFFORT_LABELS_ZH, POOL_TITLES, classifyModelMeta,
 normEf, parseEf, stripEf,
 readRealHostModelContext, buildCatalogFromFiber, matchActiveState,
 commitStandardOption, commitOrchestratorPlanner,

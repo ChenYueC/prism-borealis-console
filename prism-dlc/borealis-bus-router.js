@@ -15,7 +15,8 @@ const SB_LIST_SEL = '[data-testid="conversation-list-sidebar"]';
 const OWN = 'data-ag-prism-theme-pack-owned';
 const HOST_OWN = 'data-ag-owned';
 const OWN_SEL = `[${OWN}="1"],[${HOST_OWN}="1"]`;
-const OWN_POP_ALLOW = '.ag-br-mp-portal,.ag-br-orch-subcard,.pd-theme-ext-slot';
+const OWN_POP_ALLOW = '.ag-br-mp-portal,.ag-br-orch-subcard,.pd-theme-ext-slot,#ag-prism-overlay-portal,.ag-cf-lightbox,.ag-prism-share-backdrop,.ag-prism-modal-backdrop,.ag-prism-part-dialog-backdrop,.ag-prism-sidebar-popover,.ag-cs-ctx-menu,.ag-cs-ctx-submenu,.ag-prism-part-popup,.ag-prism-part-submenu,.ag-prism-part-dialog,.ag-prism-modal,.ag-prism-share-dialog';
+const OWN_POP_RECLAIM = `#ag-br-qs-popover,#ag-br-account-hero,${OWN_POP_ALLOW}`;
 
 const SHEET_META = Object.freeze({
   home: { id: 'ag-prism-borealis-home-style', s: '/*@BR_HOME_S*/', e: '/*@BR_HOME_E*/' },
@@ -27,7 +28,7 @@ const SHEET_META = Object.freeze({
 const SHEET_KEYS = ['home', 'ws', 'set', 'aux', 'pop'];
 
 const AUX_LIVE_SEL = '[data-side-panel-body],[data-testid="overview-panel"],[data-ag-cs-overview-shell="1"],.animate-overview-panel,[data-testid="bottom-terminal-panel"]:not([data-state="closed"],[data-ending-style]),[data-testid="terminal-panel"]:not([data-state="closed"],[data-ending-style]),[data-testid="diff-view"],[data-testid="artifact-view"],[data-testid="artifact-content"],[data-testid="empty-file-view"],[data-testid="customizations-view"],[data-testid="customizations-detail"],[data-testid="sidecars-view"],[data-testid="tab-file-tree-sidebar"],[data-testid="subagent-tab-content"],[data-testid="subagent-conversation"],[data-ag-vtabs-strip="1"],.ag-omni-aux-overlay,[data-testid="omni-viewer-shell"],.aux-drawer-popup:not([data-state="closed"],[data-closed],[data-ending-style])';
-const POP_LIVE_SEL = '#ag-br-qs-popover[data-open="true"],#ag-br-qs-popover[data-open="1"],.ag-br-mp-portal[data-open="1"],.ag-br-orch-subcard[data-open="1"],.pd-theme-ext-slot[data-theme-slot="borealis"],[role="menu"]:not([data-state="closed"],[data-closed],[data-ending-style],[hidden],[aria-hidden="true"]),[role="tooltip"]:not(.hv4-island-tooltip,[data-state="closed"],[data-closed],[data-ending-style],[hidden],[aria-hidden="true"]),.hv4-island-tooltip[data-visible="true"],[data-radix-menu-content]:not([data-state="closed"],[data-closed]),[data-base-ui-popup]:not([data-state="closed"],[data-closed],[data-ending-style],[hidden],[aria-hidden="true"]),[data-testid="context-menu-popup"]:not([data-state="closed"],[data-closed]),[data-testid="context-menu-submenu-popup"]:not([data-state="closed"],[data-closed]),[data-testid="slash-command-menu"]:not([data-state="closed"]),[data-testid="mention-menu"]:not([data-state="closed"]),[data-testid="attach-menu"]:not([data-state="closed"]),[data-testid="attachment-menu"]:not([data-state="closed"]),[data-testid="permissions-menu"]:not([data-state="closed"]),[data-testid="fastpick"],.agy-fastpick,.quick-input-widget,[data-hover-card-popup],[data-peek-surface],.floating-comment-card,.scrollbar-markers-popover,.ag-cs-ctx-menu,.ag-cs-ctx-submenu,.ag-cs-nav-outline-popover:not([hidden]),.ag-prism-part-popup,.ag-prism-part-submenu,.ag-prism-part-dialog,.ag-prism-modal,.ag-prism-share-dialog,.ag-btw-card,[data-testid="prism-btw-card"],[data-testid="ask-question-card"],[data-testid="interaction-takeover-card"],[data-testid="inline-permission-card"],[data-testid="computer-confirmation-card"],[data-testid="computer-permissions-card"],[data-testid="input-box-notification-card"],[data-testid="side-question-panel"],.agy-dialog:not([data-state="closed"],[data-ending-style]),[role="dialog"]:not(#ag-br-qs-popover,.animate-overview-panel,[data-state="closed"],[aria-hidden="true"]),[role="alertdialog"]:not([data-state="closed"],[aria-hidden="true"]),[data-testid="settings-main-scroller"],[data-testid="settings-sidebar"],[data-ag-cs-settings-dlg="1"],.agy-toast,.toast-root,.ag-br-toast,.ag-br-toast-split';
+const POP_LIVE_SEL = '#ag-br-qs-popover[data-open="true"],#ag-br-qs-popover[data-open="1"],.ag-br-mp-portal[data-open="1"],.ag-br-orch-subcard[data-open="1"],.pd-theme-ext-slot[data-theme-slot="borealis"],[role="menu"]:not([data-state="closed"],[data-closed],[data-ending-style],[hidden],[aria-hidden="true"]),[role="tooltip"]:not(.hv4-island-tooltip,[data-state="closed"],[data-closed],[data-ending-style],[hidden],[aria-hidden="true"]),.hv4-island-tooltip[data-visible="true"],[data-radix-menu-content]:not([data-state="closed"],[data-closed]),[data-base-ui-popup]:not([data-state="closed"],[data-closed],[data-ending-style],[hidden],[aria-hidden="true"]),[data-testid="context-menu-popup"]:not([data-state="closed"],[data-closed]),[data-testid="context-menu-submenu-popup"]:not([data-state="closed"],[data-closed]),[data-testid="slash-command-menu"]:not([data-state="closed"]),[data-testid="mention-menu"]:not([data-state="closed"]),[data-testid="attach-menu"]:not([data-state="closed"]),[data-testid="attachment-menu"]:not([data-state="closed"]),[data-testid="permissions-menu"]:not([data-state="closed"]),[data-testid="fastpick"],.agy-fastpick,.quick-input-widget,[data-hover-card-popup],[data-peek-surface],.floating-comment-card,.scrollbar-markers-popover,.ag-cs-ctx-menu,.ag-cs-ctx-submenu,.ag-cs-nav-outline-popover:not([hidden]),.ag-prism-part-popup,.ag-prism-part-submenu,.ag-prism-part-dialog,.ag-prism-part-dialog-backdrop,.ag-prism-modal,.ag-prism-modal-backdrop,.ag-prism-share-dialog,.ag-prism-share-backdrop,.ag-prism-sidebar-popover,.ag-cf-lightbox,.ag-btw-card,[data-testid="prism-btw-card"],[data-testid="ask-question-card"],[data-testid="interaction-takeover-card"],[data-testid="inline-permission-card"],[data-testid="computer-confirmation-card"],[data-testid="computer-permissions-card"],[data-testid="input-box-notification-card"],[data-testid="side-question-panel"],.agy-dialog:not([data-state="closed"],[data-ending-style]),[role="dialog"]:not(#ag-br-qs-popover,.animate-overview-panel,[data-state="closed"],[aria-hidden="true"]),[role="alertdialog"]:not([data-state="closed"],[aria-hidden="true"]),[data-testid="settings-main-scroller"],[data-testid="settings-sidebar"],[data-ag-cs-settings-dlg="1"],.agy-toast,.toast-root,.ag-br-toast,.ag-br-toast-split';
 
 // React-immune data-bh-* host attrs
 const HOT_HOST_MAP = Object.freeze([
@@ -423,7 +424,7 @@ function createBusRouter(doc, opts = {}) {
     const popEl = hasSheet.pop ? doc?.getElementById?.(SHEET_META.pop.id) : null;
     const inSbList = Boolean(clOf(node, SB_LIST_SEL));
     const inSb = inSbList || Boolean(clOf(node, '[data-testid="sidebar-split"]'));
-    const isSbPop = !inSbList || node.hasAttribute?.('data-base-ui-portal') || node.hasAttribute?.('data-hover-card-popup') || mtOf(node, '[role="menu"],[role="tooltip"],.ag-prism-part-popup');
+    const isSbPop = !inSbList || node.hasAttribute?.('data-base-ui-portal') || node.hasAttribute?.('data-hover-card-popup') || mtOf(node, '[role="menu"],[role="tooltip"],.ag-prism-part-popup,.ag-prism-sidebar-popover,.ag-cs-ctx-menu,.ag-cs-ctx-submenu');
     const hitA = Boolean(!inSbList && auxEl && auxEl.disabled && ((mtOf(node, AUX_LIVE_SEL) && isElVis(node, true)) || (hasKids && hasLiveAux(node))));
     const hitP = Boolean(isSbPop && popEl && popEl.disabled && ((mtOf(node, POP_LIVE_SEL) && isElVis(node, false)) || (hasKids && hasLivePop(node))));
     if (!inSbList) lastAuxAt = 0;
@@ -446,7 +447,7 @@ function createBusRouter(doc, opts = {}) {
   }
   function maybeReclaimForNode(node) {
     if (dead || !node || node.nodeType !== 1) return;
-    if (isOwnedNode(node) && node.id !== 'ag-br-qs-popover' && node.id !== 'ag-br-account-hero') return;
+    if (isOwnedNode(node) && !mtOf(node, OWN_POP_RECLAIM)) return;
     const role = node.getAttribute?.('role') || '';
     const tid = node.getAttribute?.('data-testid') || '';
     const id = node.id || '';
@@ -458,7 +459,7 @@ function createBusRouter(doc, opts = {}) {
     const checkAux = auxEl && !auxEl.disabled;
     const checkSet = setEl && !setEl.disabled;
     if (!checkPop && !checkAux && !checkSet) return;
-    if (checkPop && (role === 'tooltip' || role === 'menu' || role === 'dialog' || role === 'listbox' || id === 'ag-br-qs-popover' || tid.includes('menu') || tid.includes('tooltip') || node.hasAttribute?.('data-base-ui-portal') || hasKids)) {
+    if (checkPop && (role === 'tooltip' || role === 'menu' || role === 'dialog' || role === 'listbox' || id === 'ag-br-qs-popover' || id === 'ag-prism-overlay-portal' || tid.includes('menu') || tid.includes('tooltip') || node.hasAttribute?.('data-base-ui-portal') || mtOf(node, OWN_POP_ALLOW) || hasKids)) {
       if (!rcT.pop) scheduleReclaim('pop', 180, 1);
     }
     if (checkAux && (tid.includes('overview') || tid.includes('diff') || tid.includes('artifact') || tid.includes('terminal') || tid.includes('customizations') || node.hasAttribute?.('data-side-panel-body') || hasKids)) {
@@ -762,4 +763,5 @@ mods.createBusRouter = createBusRouter;
 mods.HOT_HOST_MAP = HOT_HOST_MAP;
 mods.AUX_LIVE_SEL = AUX_LIVE_SEL;
 mods.POP_LIVE_SEL = POP_LIVE_SEL;
+mods.OWN_POP_ALLOW = OWN_POP_ALLOW;
 })(typeof window !== 'undefined' ? window : globalThis);

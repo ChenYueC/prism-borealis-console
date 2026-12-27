@@ -233,7 +233,7 @@ triggerMoment:(k,el)=>cEl?.triggerMoment?.(k,el)??false,
 setDebugRunning:v=>{dbgRun=v==null?null:!!v;return sLR(doc,true);},
 };
 if(obs.size===0&&isF(root.MutationObserver)){
-const hit=(n,s)=>mtOf(n,s)||qsOf(n,s),isIgn=n=>!n||n.nodeType!==1||mtOf(n,IG),needIk=n=>!isIgn(n)&&hit(n,IK_SEL),isMenuN=n=>!!(n&&!hit(n,S_ST)&&hit(n,S_MENU)),pageZone=n=>mtOf(n,HM)?Z_HOME|Z_CV|Z_CP|Z_SB:mtOf(n,CV_ROOT)?Z_CV|Z_CP|Z_OV:0;
+const hit=(n,s)=>mtOf(n,s)||qsOf(n,s),isIgn=n=>!n||n.nodeType!==1||mtOf(n,IG),isPopA=(n,pa)=>!!(n&&n.nodeType===1&&pa&&mtOf(n,pa)),needIk=n=>!isIgn(n)&&hit(n,IK_SEL),isMenuN=n=>!!(n&&!hit(n,S_ST)&&hit(n,S_MENU)),pageZone=n=>mtOf(n,HM)?Z_HOME|Z_CV|Z_CP|Z_SB:mtOf(n,CV_ROOT)?Z_CV|Z_CP|Z_OV:0;
 const rNd=(an,scoped)=>{
 if(isIgn(an))return 0;
 const page=pageZone(an)||((!scoped||scoped===Z_OV)&&an.firstElementChild?pageZone(qsOf(an,PS)):0);
@@ -259,9 +259,11 @@ return false;
 const o=new root.MutationObserver(muts=>{
 let mk=0,scNull=false,rD0=false,tD0=false,ikHit=false;const scs=new Set();
 const addSc=n=>{if(scNull)return;const r=clOf(n,SC_SEL)||null;if(scs.has(r))return;if(!r||scs.size>=12){scNull=true;scs.clear();return;}scs.add(r);};
+const pa=gM()?.OWN_POP_ALLOW;
 for(let i=0;i<muts.length;i++){
 const mt=muts[i],t=mt.target,adds=mt.addedNodes,rems=mt.removedNodes,aL=adds?.length|0,rL=rems?.length|0,isAt=mt.type==='attributes',isCL=mt.type==='childList',an=isAt?mt.attributeName:'';
-if(!t||t.nodeType!==1||clOf(t,IG))continue;
+if(!t||t.nodeType!==1)continue;
+if(clOf(t,IG)){if(isCL&&t.id==='ag-prism-overlay-portal'){if(aL)for(let j=0;j<aL&&j<16;j++){const nd=adds[j];if(isPopA(nd,pa)||(!isIgn(nd)&&isMenuN(nd)))bRt?.syncOnAdded?.(nd);}if(rL)for(let j=0;j<rL&&j<6;j++){const rn=rems[j];if(isPopA(rn,pa)||(!isIgn(rn)&&isMenuN(rn)))bRt?.syncOnRemoved?.(rn);}}else if(isAt&&an==='hidden'&&isPopA(t,pa))sRC(doc);continue;}
 if(isAt&&t!==de(doc)&&t!==doc.body){
 if(an==='disabled'&&!clOf(t,S_CP))continue;
 if((an==='data-state'||an==='aria-expanded')&&!mtOf(t,PS)&&clOf(t,S_POP)&&!clOf(t,S_ST))continue;
@@ -308,11 +310,15 @@ const nd=ns[j],nz=rNd(nd);
 if(aL&&!(nz&(Z_CV|Z_HOME))&&!isIgn(nd)&&isMenuN(nd)){sFa(doc,nd);continue;}
 if(nz){if(nz&(Z_HOME|Z_CV))rD0=true;bz|=nz;ikHit=true;addSc(nd);if(aL&&(nz&Z_HOME))mHN();if(aL&&(nz&Z_ST))sRC(doc,U,true);if(aL&&(nz&(Z_OV|Z_SB)))sFa(doc,nd);}
 }
+if(aL)for(let j=0;j<aL&&j<16;j++){const nd=adds[j];if(isPopA(nd,pa)||(!isIgn(nd)&&isMenuN(nd)))bRt?.syncOnAdded?.(nd);}
+if(rL)for(let j=0;j<rL&&j<6;j++){const rn=rems[j];if(isPopA(rn,pa)||(!isIgn(rn)&&isMenuN(rn)))bRt?.syncOnRemoved?.(rn);}
 if(rL&&lHN(rems)){rD0=true;bz|=Z_HOME|Z_CV;ikHit=true;}
 if(bz)mk|=bz;continue;
 }
 if(isAt&&(an==='class'||an==='style')&&clOf(t,SCL)&&!mtOf(t,'button,a,[role="button"],[data-testid*="conversation-row"],[data-testid*="project-header"],.ag-prism-part-conv-row'))continue;
 if(isCL&&(aL||rL)){
+if(aL&&aL<=16)for(let j=0;j<aL;j++)if(isIgn(adds[j])&&isPopA(adds[j],pa))bRt?.syncOnAdded?.(adds[j]);
+if(rL)for(let j=0;j<rL&&j<6;j++)if(isIgn(rems[j])&&isPopA(rems[j],pa))bRt?.syncOnRemoved?.(rems[j]);
 let real=false;
 for(const lst of[adds,rems])if(!real&&lst?.length)for(let j=0;j<lst.length&&j<16;j++)if(!isIgn(lst[j])){real=true;break;}
 if(!real)continue;

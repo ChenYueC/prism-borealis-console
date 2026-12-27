@@ -57,8 +57,9 @@ try { root.__agPrismPeriodicPicker?.close?.(); } catch {}
 };
 function createModelPickerController() {
 const doc = root.document, host = typeof root.addEventListener === 'function' ? root : doc, mf = mods.modelFiber;
-const EFFORT_ORDER = mf?.EFFORT_ORDER || ['low', 'medium', 'high', 'xhigh', 'ultra', 'max'];
-const EFFORT_LABELS = mf?.EFFORT_LABELS || { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'XHigh', ultra: 'Ultra', max: 'Max' };
+const EFFORT_ORDER = mf?.ALL_EFFORT_ORDER || mf?.EFFORT_ORDER || ['none', 'xlow', 'low', 'medium', 'high', 'xhigh', 'ultra', 'max'];
+const EFFORT_LABELS = mf?.EFFORT_LABELS || { none: 'None', xlow: 'Minimal', low: 'Low', medium: 'Medium', high: 'High', xhigh: 'XHigh', ultra: 'Ultra', max: 'Max' };
+const EFFORT_LABELS_ZH = mf?.EFFORT_LABELS_ZH || { none: '无', xlow: '极低', low: '低', medium: '中', high: '高', xhigh: '极高', ultra: 'Ultra', max: '最大' };
 const POOL_TITLES = mf?.POOL_TITLES || { gemini: { title: 'Gemini 池', tone: 'cobalt' }, partner: { title: 'Claude / GPT 池', tone: 'sage' }, other: { title: '其他模型', tone: 'cobalt' } };
 const remEf = new Map(), trigIcons = new Map(), auxIcons = new Map(), hidIcons = new Set(), deadPortals = new Set(), popTms = new Map();
 let portal = null, sub = null, dom = null, actTrig = null, hCtx = null;
@@ -219,7 +220,7 @@ const st = mk(doc, 'div', 'ag-br-mp-effort-stage', null, { 'data-locked': 'false
 const con = mk(doc, 'div', 'ag-br-mp-effort-connected'), segs = [];
 for (let i = 0; i < EFFORT_ORDER.length; i += 1) {
 const ef = EFFORT_ORDER[i];
-const seg = mk(doc, 'button', 'ag-br-mp-effort-seg', EFFORT_LABELS[ef], { type: 'button', 'data-effort': ef, 'data-visible': 'true' });
+const seg = mk(doc, 'button', 'ag-br-mp-effort-seg', EFFORT_LABELS_ZH[ef] || EFFORT_LABELS[ef] || ef, { type: 'button', 'data-effort': ef, 'data-visible': 'true' });
 seg.addEventListener('pointerdown', () => { if (ga(seg, 'data-visible') !== 'false') applyPush(segs, seg); });
 seg.addEventListener('pointerleave', () => clrPush(segs));
 seg.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); clrPush(segs); if (ga(seg, 'data-visible') !== 'false') onSel(ef); });
@@ -232,7 +233,7 @@ return { st, segs };
 function syncPortal(instMer) {
 if (!dom || !portal || !cat.length) return;
 const curM = cat[selM] || cat[0], aPool = curM?.pool || 'gemini', aPl = plFams[selP] || plFams[0] || null;
-const efL = EFFORT_LABELS[selEf] || '';
+const efL = EFFORT_LABELS_ZH[selEf] || EFFORT_LABELS[selEf] || '';
 if (dom.ph) for (const [pk, h] of dom.ph.entries()) sa(h, 'data-active-pool', pk === aPool ? 'true' : 'false');
 for (let i = 0; i < dom.rows.length; i += 1) {
 const e = dom.rows[i], m = cat[i], isS = i === selM;
@@ -245,7 +246,7 @@ e.t.textContent = isS && efL ? `${pN} · ${efL}` : pN;
 e.t.hidden = false;
 } else { e.t.textContent = m.tag || ''; e.t.hidden = !m.tag; }
 }
-if (dom.eT) dom.eT.textContent = curM?.isOrchEntry && aPl ? `规划深度 · ${shortP(aPl.name)}` : '推理深度';
+if (dom.eT) dom.eT.textContent = curM?.isOrchEntry && aPl ? `规划深度 · ${shortP(aPl.name)}` : '推理等级';
 syncRail(dom.eS, dom.eH, dom.eG, efOwner());
 if (sub && dom.oR) {
 sa(sub, 'data-open', Boolean(subOpen && plFams.length) ? '1' : '0');
@@ -362,7 +363,7 @@ const rec = mkRow(m.isOrchEntry ? 'ag-br-mp-row is-orch-entry' : 'ag-br-mp-row',
 m.icon, m.name, m.tag, Boolean(m.isOrchEntry && plFams.length), () => selModel(i, true));
 ap(top, rec.b); rows.push(rec);
 }
-const eT = mk(doc, 'span', null, '推理深度'), eH = mk(doc, 'span');
+const eT = mk(doc, 'span', null, '推理等级'), eH = mk(doc, 'span');
 const { st: eS, segs: eG } = mkRail((ef) => selEffort(ef, false));
 const bot = ap(mk(doc, 'div', 'ag-br-mp-sheet-bot'), ap(mk(doc, 'div', 'ag-br-mp-effort-head'), eT, eH), eS);
 ap(portal, top, bot);

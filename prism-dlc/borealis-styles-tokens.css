@@ -50,6 +50,7 @@ color-scheme:dark!important;
 --ag-spring-sidebar-ease:var(--b-sp)!important;--v4-spring-default:var(--ag-borealis-spring-default);
 --ag-prism-bg-canvas:var(--6);--ag-prism-bg-elevated:var(--3);--ag-prism-bg-card:var(--3);--ag-prism-bg-popover:var(--3);--ag-prism-bg-surface:var(--3);
 --ag-prism-bg-pill:var(--4);--ag-prism-bg-hover:var(--5);--ag-prism-bg-active:var(--b-pa);
+--ag-prism-bg-scrim:var(--scrim);--ag-prism-scrim-backdrop:none;
 --ag-prism-border-subtle:var(--8);--ag-prism-border-default:var(--9);--ag-prism-border-strong:var(--b-bd3);
 --ag-prism-glass-blur:0;--ag-prism-glass-sheen:#0000;--ag-prism-shadow-surface:var(--H);--ag-prism-shadow-popover:var(--b-e3);
 --ag-prism-text-primary:var(--0);--ag-prism-text-secondary:var(--1);--ag-prism-text-muted:var(--2);--ag-prism-text-placeholder:var(--2);
