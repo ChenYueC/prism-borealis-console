@@ -752,6 +752,166 @@ test('workspace-fx fast-bails global pointermove/pointerenter with 0 closest() s
   ctrl.destroy();
 });
 
+test('A-2: client + ambient-stage rebind scroll parallax when autoscroll-viewport is replaced inside persistent conversation-view', () => {
+  let dotCanvas = null;
+  const doc = makeMiniDoc({
+    onCreateCanvas(cv) { cv._ctx2d = makeMock2d(); dotCanvas = cv; },
+  });
+  doc.documentElement.setAttribute('data-ag-br-view', 'workspace');
+  doc.documentElement.setAttribute('data-ag-borealis-polarity', 'dark');
+  const cv = new MiniEl('div', { 'data-testid': 'conversation-view' }, doc);
+  cv._rect = { left: 0, top: 0, width: 1200, height: 800 };
+  const vp1 = new MiniEl('div', { 'data-testid': 'autoscroll-viewport' }, doc);
+  vp1.scrollTop = 0;
+  cv.appendChild(vp1);
+  doc.body.appendChild(cv);
+
+  const env = makeClockWin(doc);
+  const obsEntries = [];
+  env.win.MutationObserver = class {
+    constructor(cb) { this.cb = cb; this.targets = []; obsEntries.push(this); }
+    observe(t) { this.targets.push(t); }
+    disconnect() {}
+  };
+  env.win.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  env.win.setInterval = () => 1;
+  env.win.clearInterval = () => {};
+  env.win.dispatchEvent = () => {};
+
+  const ctx = vm.createContext(env.win);
+  vm.runInContext(readDlc('borealis-bus-router.js'), ctx, { filename: 'borealis-bus-router.js' });
+  vm.runInContext(readDlc('borealis-ambient-stage.js'), ctx, { filename: 'borealis-ambient-stage.js' });
+  vm.runInContext(readDlc('borealis-client.js'), ctx, { filename: 'borealis-client.js' });
+
+  const api = env.win.__agPrismBorealis;
+  api.init({ themeOverride: 'dark', borealisHomePreset: 'deep_night', motionLevel: 'ultra', targetFps: 'native', cssText: '/*base*/' });
+  env.stepRaf(16.67, 2);
+
+  // Initial viewport scroll drives parallax
+  vp1.scrollTop = 400;
+  vp1.dispatchEvent({ type: 'scroll' });
+  env.stepRaf(16.67, 2);
+  assert.equal(api.getDebugState().ambientStage.dotParallaxY, 100);
+  env.advanceTimers(200);
+
+  // Replace direct child autoscroll-viewport while conversation-view stays connected
+  const bodyObs = obsEntries.find((o) => o.targets.includes(doc.body));
+  assert.ok(bodyObs, 'client body MutationObserver must exist');
+  vp1.remove();
+  const vp2 = new MiniEl('div', { 'data-testid': 'autoscroll-viewport' }, doc);
+  vp2.scrollTop = 0;
+  cv.appendChild(vp2);
+  bodyObs.cb([{ type: 'childList', target: cv, addedNodes: [vp2], removedNodes: [vp1] }]);
+  env.advanceTimers(200);
+  env.stepRaf(16.67, 2);
+
+  vp2.scrollTop = 240;
+  vp2.dispatchEvent({ type: 'scroll' });
+  env.stepRaf(16.67, 2);
+  assert.equal(api.getDebugState().ambientStage.dotParallaxY, 60, 'replaced direct autoscroll-viewport must rebind scroll parallax');
+  env.advanceTimers(200);
+
+  // Replace via nested wrapper <div> containing new autoscroll-viewport
+  vp2.remove();
+  const wrap = new MiniEl('div', { class: 'conv-wrap' }, doc);
+  const vp3 = new MiniEl('div', { 'data-testid': 'autoscroll-viewport' }, doc);
+  vp3.scrollTop = 0;
+  wrap.appendChild(vp3);
+  cv.appendChild(wrap);
+  bodyObs.cb([{ type: 'childList', target: cv, addedNodes: [wrap], removedNodes: [vp2] }]);
+  env.advanceTimers(200);
+  env.stepRaf(16.67, 2);
+
+  vp3.scrollTop = 160;
+  vp3.dispatchEvent({ type: 'scroll' });
+  env.stepRaf(16.67, 2);
+  assert.equal(api.getDebugState().ambientStage.dotParallaxY, 40, 'wrapper-nested autoscroll-viewport replacement must rebind scroll parallax');
+  assert.ok(dotCanvas, 'ambient dot canvas mounted');
+  api.destroy();
+});
+
+test('A-3: ambient-stage paces accurately on 75Hz/90Hz/144Hz for native, 60fps, 120fps, and battery 30fps without halving', () => {
+  let dotCtx = null;
+  const doc = makeMiniDoc({
+    onCreateCanvas(cv) { cv._ctx2d = makeMock2d(); dotCtx = cv._ctx2d; },
+  });
+  doc.documentElement.setAttribute('data-ag-br-view', 'workspace');
+  const cv = new MiniEl('div', { 'data-testid': 'conversation-view' }, doc);
+  cv._rect = { left: 0, top: 0, width: 1200, height: 800 };
+  const vp = new MiniEl('div', { 'data-testid': 'autoscroll-viewport' }, doc);
+  cv.appendChild(vp);
+  doc.body.appendChild(cv);
+
+  const env = makeClockWin(doc);
+  vm.runInNewContext(readDlc('borealis-ambient-stage.js'), env.win, { filename: 'borealis-ambient-stage.js' });
+  const stage = env.win.__agPrismBorealisModules.ambientStage.create({
+    doc, root: env.win, preset: 'terracotta', polarity: 'dark', motionLevel: 'ultra',
+  });
+  stage.reconcile();
+  env.stepRaf(16.67, 2);
+
+  const backSvg = doc.querySelector('.ag-br-ambient-wave.is-back');
+  stage.setRunning(true);
+
+  const measureWave = (hz, targetFps, batteryOn = false) => {
+    if (batteryOn) doc.documentElement.setAttribute('data-ag-br-battery', 'on');
+    else doc.documentElement.removeAttribute('data-ag-br-battery');
+    stage.sync({ motionLevel: 'ultra', polarity: 'dark', preset: 'terracotta', targetFps, running: true });
+    const stepMs = 1000 / hz;
+    env.stepRaf(stepMs, 5); // warm up
+    backSvg.style.transformWrites = 0;
+    env.stepRaf(stepMs, hz); // 1 full second
+    return backSvg.style.transformWrites;
+  };
+
+  const measureDots = (hz, targetFps, batteryOn = false) => {
+    if (batteryOn) doc.documentElement.setAttribute('data-ag-br-battery', 'on');
+    else doc.documentElement.removeAttribute('data-ag-br-battery');
+    stage.sync({ motionLevel: 'ultra', polarity: 'dark', preset: 'terracotta', targetFps, running: false });
+    const stepMs = 1000 / hz;
+    for (let i = 0; i < 5; i += 1) {
+      cv.dispatchEvent({ type: 'pointermove', clientX: 420 + (i % 40), clientY: 300 });
+      env.stepRaf(stepMs, 1);
+    }
+    dotCtx.stats.clearRect = 0;
+    for (let i = 0; i < hz; i += 1) {
+      cv.dispatchEvent({ type: 'pointermove', clientX: 420 + (i % 80), clientY: 300 });
+      env.stepRaf(stepMs, 1);
+    }
+    return dotCtx.stats.clearRect;
+  };
+
+  // 1) targetFps='native' passes full native refresh rate through on 75Hz/90Hz/144Hz
+  for (const hz of [75, 90, 144]) {
+    const w = measureWave(hz, 'native');
+    assert.ok(w >= hz - 1 && w <= hz, `native wave at ${hz}Hz must run full refresh (got ${w})`);
+    const d = measureDots(hz, 'native');
+    assert.ok(d >= hz - 1 && d <= hz, `native dots at ${hz}Hz must run full refresh (got ${d})`);
+  }
+
+  // 2) targetFps='60' stays steady near 60fps on 75Hz/90Hz/144Hz (NEVER halves to 37.5/45/48fps)
+  for (const hz of [75, 90, 144]) {
+    const w = measureWave(hz, '60');
+    assert.ok(w >= 58 && w <= 62, `60fps wave at ${hz}Hz must pace near 60fps (got ${w})`);
+    const d = measureDots(hz, '60');
+    assert.ok(d >= 58 && d <= 62, `60fps dots at ${hz}Hz must pace near 60fps (got ${d})`);
+  }
+
+  // 3) targetFps='120' on 144Hz paces near 120fps (not 72fps)
+  const w120 = measureWave(144, '120');
+  assert.ok(w120 >= 116 && w120 <= 124, `120fps wave at 144Hz must pace near 120fps (got ${w120})`);
+
+  // 4) Battery saver overrides native to steady ~30fps on 75Hz/144Hz
+  for (const hz of [75, 144]) {
+    const wb = measureWave(hz, 'native', true);
+    assert.ok(wb >= 28 && wb <= 32, `battery wave at ${hz}Hz must pace near 30fps (got ${wb})`);
+    const db = measureDots(hz, 'native', true);
+    assert.ok(db >= 28 && db <= 32, `battery dots at ${hz}Hz must pace near 30fps (got ${db})`);
+  }
+
+  stage.destroy();
+});
+
 test('all 6 workspace runtime modules stay <= 40,960 B, UTF-8 no BOM, LF, 0 innerHTML', () => {
   const files = [
     'borealis-ambient-stage.js',

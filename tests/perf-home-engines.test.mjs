@@ -460,11 +460,58 @@ test('orb-v7: projectStudio stops idle 72ms gBCR/drawImage/texSubImage2D polling
   assert.equal(orbCanvas._glCounters.generateMipmap, 0, 'idle projectStudio() must NOT call generateMipmap every 72ms');
   assert.equal(metrics.clientWidthReads, 0, 'we() must use cached orbCssW instead of reading clientWidth every frame');
 
+  // A-1: Fluid pixel revision bump past fieldLiveUntil re-samples reflection at 72ms throttle with 0 gBCR
+  backdropCanvas.__agBrFluidRev = 1;
+  stepRaf(20);
+  assert.equal(metrics.orbGbcr, 0, 'fluid rev update must NOT call orbCanvas.getBoundingClientRect()');
+  assert.equal(metrics.bgGbcr, 0, 'fluid rev update must NOT call backdrop.getBoundingClientRect()');
+  assert.equal(metrics.drawImage, 1, 'fluid rev update past 72ms must re-sample backdrop');
+  assert.equal(orbCanvas._glCounters.texSubImage2D, 1, 'fluid rev update must re-upload studio reflection texture');
+  assert.equal(orbCanvas._glCounters.generateMipmap, 1, 'fluid rev update must regenerate mipmaps');
+
+  // Rapid fluid rev bumps within 72ms window stay throttled (0 extra draws/gBCR)
+  for (let i = 2; i <= 4; i += 1) {
+    backdropCanvas.__agBrFluidRev = i;
+    stepRaf(16);
+  }
+  assert.equal(metrics.drawImage, 1, 'rapid fluid rev updates within 72ms must stay throttled');
+  assert.equal(metrics.orbGbcr, 0);
+  assert.equal(metrics.bgGbcr, 0);
+
+  // Crossing 72ms uploads latest rev=4 with 0 gBCR, then constant rev=4 stays at 0 uploads
+  stepRaf(30);
+  assert.equal(metrics.drawImage, 2, 'fluid rev update after 72ms must upload latest reflection frame');
+  assert.equal(orbCanvas._glCounters.texSubImage2D, 2);
+  assert.equal(metrics.orbGbcr, 0);
+  assert.equal(metrics.bgGbcr, 0);
+  for (let i = 0; i < 20; i += 1) stepRaf(20);
+  assert.equal(metrics.drawImage, 2, 'constant fluid rev must perform 0 redundant reflection uploads');
+  assert.equal(metrics.orbGbcr, 0);
+  assert.equal(metrics.bgGbcr, 0);
+
+  // Quiet (subtle) mode wakes on __agBrOnRev, syncs final fluid reflection, and sleeps cleanly at 0 rAF
+  doc.documentElement.setAttribute('data-ag-borealis-motion', 'subtle');
+  for (let i = 0; i < 8 && rafs.size > 0; i += 1) stepRaf(20);
+  assert.equal(rafs.size, 0, 'subtle quiet orb must settle to 0 rAF');
+  backdropCanvas.__agBrFluidRev = 5;
+  backdropCanvas.__agBrOnRev?.();
+  assert.equal(rafs.size, 1, '__agBrOnRev must wake quiet orb to sync new fluid frame');
+  for (let i = 0; i < 10 && rafs.size > 0; i += 1) stepRaf(20);
+  assert.equal(metrics.drawImage, 3, 'quiet orb must upload final fluid reflection frame before sleeping');
+  assert.equal(metrics.orbGbcr, 0);
+  assert.equal(metrics.bgGbcr, 0);
+  assert.equal(rafs.size, 0, 'quiet orb must return to 0 rAF once fluid rev is synced');
+  doc.documentElement.setAttribute('data-ag-borealis-motion', 'ultra');
+  host.setPaused(false);
+  stepRaf(20);
+
   // Studio env change MUST resume backdrop sampling cleanly
   studioHost.dataset.env = 'midnight';
+  const envDrawsBefore = metrics.drawImage;
+  const envTexBefore = orbCanvas._glCounters.texSubImage2D;
   stepRaf(20);
-  assert.ok(metrics.drawImage >= 1, 'studio env change must re-sample backdrop');
-  assert.ok(orbCanvas._glCounters.texSubImage2D >= 1, 'studio env change must re-upload studio reflection texture');
+  assert.ok(metrics.drawImage > envDrawsBefore, 'studio env change must re-sample backdrop');
+  assert.ok(orbCanvas._glCounters.texSubImage2D > envTexBefore, 'studio env change must re-upload studio reflection texture');
 
   // ResizeObserver updates cached orbCssW cleanly
   curClientWidth = 180;
@@ -499,6 +546,7 @@ test('orb-v7: projectStudio stops idle 72ms gBCR/drawImage/texSubImage2D polling
   // destroy() removes visibilitychange listener and releases both WebGL contexts
   const visBefore = docBus.count('visibilitychange');
   host.destroy();
+  assert.equal(backdropCanvas.__agBrOnRev, undefined, 'orb-v7 destroy() must clean up backdrop __agBrOnRev hook');
   assert.equal(rafs.size, 0);
   assert.equal(docBus.count('visibilitychange'), visBefore - 1, 'orb-v7 destroy() must remove visibilitychange listener');
   assert.equal(orbCanvas._glCounters.loseContext, 1);
@@ -528,9 +576,21 @@ test('fluid-stage: hidden stops rAF cleanly, static/reduced avoids wasted rAF, a
     leftArchRotDeg: 22, polarity: 'light', surgeM3E: ['#ee9b6b', '#c25e28', '#efd7b2'], surgeRim: '#fff',
   };
 
-  const fluid = win.__agPrismBorealisFluidEngine.createFluidBackdrop(makeCv(), makeCv(), palette, false, false, false);
+  const bgCv = makeCv();
+  let revCallbacks = 0;
+  bgCv.__agBrOnRev = () => { revCallbacks += 1; };
+  const fluid = win.__agPrismBorealisFluidEngine.createFluidBackdrop(bgCv, makeCv(), palette, false, false, false);
   assert.equal(fluid.getDrawCount(), 1);
+  assert.equal(bgCv.__agBrFluidRev, 1, 'fluid-stage initial draw must bump __agBrFluidRev');
+  assert.equal(revCallbacks, 1, 'fluid-stage draw must invoke __agBrOnRev callback');
   assert.equal(rafs.size, 1, 'visible fluid stage must animate smoothly');
+
+  // Active typing/ripple interaction bumps __agBrFluidRev on each painted frame
+  const revBeforeAct = bgCv.__agBrFluidRev;
+  fluid.pulseTypingBeat(0.9);
+  fluid.triggerRadialPulse(400, 300, 0.8);
+  stepRaf(20);
+  assert.ok(bgCv.__agBrFluidRev > revBeforeAct, 'active fluid draw must increment __agBrFluidRev');
 
   // Rapid 250Hz setPointer calls must NOT bypass 60fps limiter
   const drawsBefore = fluid.getDrawCount();
@@ -541,13 +601,15 @@ test('fluid-stage: hidden stops rAF cleanly, static/reduced avoids wasted rAF, a
   const drawsOver480ms = fluid.getDrawCount() - drawsBefore;
   assert.ok(drawsOver480ms <= 36, `fluid setPointer at 250Hz must obey 60fps cap over 480ms, got ${drawsOver480ms}`);
 
-  // document.hidden stops rAF and visibilitychange resumes
+  // document.hidden stops rAF and visibilitychange resumes (0 __agBrFluidRev bumps while hidden)
   doc.hidden = true;
   docBus.dispatch('visibilitychange');
   assert.equal(rafs.size, 0, 'fluid-stage must stop rAF when document.hidden is true');
   const drawsHidden = fluid.getDrawCount();
+  const revHidden = bgCv.__agBrFluidRev;
   stepRaf(100);
   assert.equal(fluid.getDrawCount(), drawsHidden);
+  assert.equal(bgCv.__agBrFluidRev, revHidden, 'hidden/idle fluid must not bump __agBrFluidRev');
 
   doc.hidden = false;
   docBus.dispatch('visibilitychange');

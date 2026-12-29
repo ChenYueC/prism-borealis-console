@@ -10,7 +10,6 @@ const WAVE_TAU_UP = 0.22, WAVE_TAU_DN = 0.34, WAVE_BACK_REST_Y = 22, WAVE_FRONT_
 const MOTIONS = new Set(['off', 'subtle', 'standard', 'ultra']);
 const PRESETS = new Set(['terracotta', 'porcelain', 'lilac_mint', 'deep_night']);
 
-// 5 opacity/depth buckets for batched radial capsule rendering (0 per-frame alloc, <= 5 stroke calls)
 const DOT_BUCKET_ALPHA = Object.freeze({
   dark: Object.freeze([0.145, 0.205, 0.27, 0.335, 0.40]),
   light: Object.freeze([0.145, 0.20, 0.26, 0.32, 0.38]),
@@ -65,25 +64,12 @@ function buildPoissonField(w, h) {
   return { n, px, py, pj, pOrg, ps, pox, poy, nearIdx, nearSy, bHead, bNext };
 }
 
-// 4x2 Pixel Tonal seed palette: solid matte color-mix against --b-cv (dark terracotta #FF8D7E, deep_night #58C0F8).
 const WAVE_PALETTE = Object.freeze({
-  light: Object.freeze({
-    terracotta: Object.freeze({ hex: '#D97543' }),
-    porcelain: Object.freeze({ hex: '#2CA486' }),
-    lilac_mint: Object.freeze({ hex: '#7E5CE0' }),
-    deep_night: Object.freeze({ hex: '#3B8BD6' }),
-  }),
-  dark: Object.freeze({
-    terracotta: Object.freeze({ hex: '#FF8D7E' }),
-    porcelain: Object.freeze({ hex: '#5CE0B8' }),
-    lilac_mint: Object.freeze({ hex: '#BA98FA' }),
-    deep_night: Object.freeze({ hex: '#58C0F8' }),
-  }),
+  light: Object.freeze({ terracotta: Object.freeze({ hex: '#D97543' }), porcelain: Object.freeze({ hex: '#2CA486' }), lilac_mint: Object.freeze({ hex: '#7E5CE0' }), deep_night: Object.freeze({ hex: '#3B8BD6' }) }),
+  dark: Object.freeze({ terracotta: Object.freeze({ hex: '#FF8D7E' }), porcelain: Object.freeze({ hex: '#5CE0B8' }), lilac_mint: Object.freeze({ hex: '#BA98FA' }), deep_night: Object.freeze({ hex: '#58C0F8' }) }),
 });
 
-const TWO_PI = Math.PI * 2;
-const clampY = (y) => (y < 8 ? 8 : y > 100 ? 100 : y);
-// Static seamless periodic twin-hill SVG paths (2x tile span, exact C1 wrap at x=0/1200/2400; 0 per-frame <path d> rewrites)
+const TWO_PI = Math.PI * 2, clampY = (y) => (y < 8 ? 8 : y > 100 ? 100 : y);
 function buildPeriodicHillPath(isFront) {
   const n = WAVE_STEPS, dx = WAVE_TILE_W / n, d3 = dx / 3;
   const baseY = isFront ? 62 : 44, amp = isFront ? 11 : 15;
@@ -118,6 +104,8 @@ const de = (doc) => doc?.documentElement || null;
 const normM = (v) => { const s = String(v || '').trim().toLowerCase(); return s === 'full' ? 'ultra' : s === 'reduced' ? 'subtle' : (MOTIONS.has(s) ? s : 'ultra'); };
 const normP = (v) => { const s = String(v || '').trim().toLowerCase(); return PRESETS.has(s) ? s : 'terracotta'; };
 const normPol = (v) => (String(v || '').trim().toLowerCase() === 'dark' ? 'dark' : 'light');
+const normFps = (v) => { const s = String(v ?? '').trim().toLowerCase(); if (s === 'native') return 'native'; const n = Number(s); return Number.isFinite(n) && n >= 30 ? String(Math.min(360, Math.round(n))) : ''; };
+const advPace = (anchor, now, step) => { if (step <= 0 || anchor <= 0 || now < anchor) return now; const nx = anchor + step; return (now - nx >= step) ? now : nx; };
 
 function readDomMotion(doc) {
   const h = de(doc);
@@ -137,23 +125,10 @@ function hasHole(doc, cv) {
 function mkSvgWave(doc, cls, d) {
   if (typeof doc.createElementNS !== 'function') return null;
   const svg = doc.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('class', cls);
-  svg.setAttribute('viewBox', `0 0 ${WAVE_SPAN_W} ${WAVE_VB_H}`);
-  svg.setAttribute('preserveAspectRatio', 'none');
-  svg.setAttribute('aria-hidden', 'true');
-  if (svg.style) {
-    svg.style.width = '200%';
-    svg.style.height = `${WAVE_VB_H}px`;
-    svg.style.left = '0';
-    svg.style.right = 'auto';
-    svg.style.top = '0';
-    svg.style.bottom = 'auto';
-    svg.style.willChange = 'transform';
-  }
+  sa(svg, 'class', cls); sa(svg, 'viewBox', `0 0 ${WAVE_SPAN_W} ${WAVE_VB_H}`); sa(svg, 'preserveAspectRatio', 'none'); sa(svg, 'aria-hidden', 'true');
+  if (svg.style) Object.assign(svg.style, { width: '200%', height: `${WAVE_VB_H}px`, left: '0', right: 'auto', top: '0', bottom: 'auto', willChange: 'transform' });
   const p = doc.createElementNS(SVG_NS, 'path');
-  p.setAttribute('d', d);
-  p.setAttribute('fill', 'currentColor');
-  p.setAttribute('fill-opacity', '1');
+  sa(p, 'd', d); sa(p, 'fill', 'currentColor'); sa(p, 'fill-opacity', '1');
   svg.appendChild(p);
   return { svg, path: p };
 }
@@ -166,7 +141,7 @@ function create(ctx = {}) {
   const clrT = (id) => { if (id && typeof rHost.clearTimeout === 'function') rHost.clearTimeout(id); };
 
   let dead = false, cvEl = null, vpEl = null, hostEl = null, dotsCanvas = null, dotCtx = null, waveWrap = null, backSvgEl = null, frontSvgEl = null, backPathEl = null, frontPathEl = null, cvPtrBound = false;
-  let motionLevel = 'ultra', preset = 'terracotta', polarity = 'light';
+  let motionLevel = 'ultra', preset = 'terracotta', polarity = 'light', targetFps = '', lastDomFps = '';
   let running = false, vtPaused = false, localBlur = false, browserHole = false, active = false, scrolling = false, dragging = false;
   let dotRaf = 0, dotResumeTmr = 0, dotResizeTmr = 0, scrollTmr = 0;
   let dotHovering = false, dotActive = false, dotTracking = false, dotInitDrawn = false, dotNeedsRedraw = false, dotPendingResume = false, dotsAtRest = true;
@@ -174,7 +149,7 @@ function create(ctx = {}) {
   let targetX = 0, targetY = 0, ringX = 0, ringY = 0, pendX = -9999, pendY = -9999, pendDirty = false;
   let dotW = 0, dotH = 0, dotDpr = 1, dotCw = 0, dotCh = 0, dotsDirty = false, dotField = null;
   let lastDotsDrawn = 0, lastAttrDrawn = 0, lastAttrAt = 0, inDotStep = false;
-  let waveRaf = 0, waveResumeTmr = 0, waveEnergy = 0, backDrift = 0.08, frontDrift = 0.22, waveBreath = 0, lastWaveTick = 0, inWaveStep = false;
+  let waveRaf = 0, waveResumeTmr = 0, waveEnergy = 0, backDrift = 0.08, frontDrift = 0.22, waveBreath = 0, lastWaveTick = 0, wavePaceAt = 0, inWaveStep = false;
   let cvRectCache = null, rectCacheAt = 0;
   let navEl = null, magActive = false, magRaf = 0, magTmr = 0, magY = 0, magX = 0, magItems = [], magYs = [], magCx = 0, navRect = null, navDirty = true, magStyled = new Set();
   const cleanups = [];
@@ -187,9 +162,13 @@ function create(ctx = {}) {
     return 'ultra';
   };
   const blurred = () => localBlur || ga(de(doc), 'data-ag-cs-win-blur') === '1';
-  const frameMin = () => {
+  const readDomFps = () => { const h = de(doc); return normFps(ga(h, 'data-ag-br-fps') || ga(h, 'data-ag-cs-target-fps') || ga(h, 'data-ag-cs-fps')); };
+  const resolveFps = () => { const dom = readDomFps(); if (dom && dom !== lastDomFps) { lastDomFps = dom; targetFps = dom; } return targetFps || dom || '60'; };
+  const frameStep = () => {
     const h = de(doc), pm = ga(h, 'data-ag-cs-perf-mode');
-    return (ga(h, 'data-ag-br-battery') === 'on' || ga(h, 'data-ag-cs-battery') === 'on' || pm === 'eco' || blurred()) ? 32.5 : 15.5;
+    if (ga(h, 'data-ag-br-battery') === 'on' || ga(h, 'data-ag-cs-battery') === 'on' || pm === 'eco' || blurred()) return 1000 / 30;
+    const f = resolveFps();
+    return f === 'native' ? 0 : (1000 / (Number(f) || 60));
   };
   const isBusGuarded = () => Boolean(rHost?.__agPrismDomBus?.isTransitionGuarded?.() || root?.__agPrismDomBus?.isTransitionGuarded?.());
   const wSpec = () => (WAVE_PALETTE[polarity] || WAVE_PALETTE.light)[preset] || WAVE_PALETTE.light.terracotta;
@@ -212,7 +191,7 @@ function create(ctx = {}) {
   function stopWave() {
     if (waveRaf) { caf(waveRaf); waveRaf = 0; }
     clrT(waveResumeTmr); waveResumeTmr = 0;
-    lastWaveTick = 0;
+    lastWaveTick = 0; wavePaceAt = 0;
   }
   function canRunWave() {
     return !dead && active && Boolean(backSvgEl || frontSvgEl) && tierOf() === 'ultra' && !blurred() && !scrolling && !doc?.hidden && !vtPaused;
@@ -222,20 +201,21 @@ function create(ctx = {}) {
     inWaveStep = true;
     waveRaf = 0;
     try {
-      if (!canRunWave()) { lastWaveTick = 0; return; }
+      if (!canRunWave()) { lastWaveTick = 0; wavePaceAt = 0; return; }
       if (isBusGuarded()) {
-        lastWaveTick = 0;
+        lastWaveTick = 0; wavePaceAt = 0;
         if (!waveResumeTmr) waveResumeTmr = setT(() => { waveResumeTmr = 0; syncWaveLoop(); }, 180);
         return;
       }
       const now = typeof ts === 'number' && ts > 0 ? ts : nowMs();
-      const fMin = frameMin();
-      if (lastWaveTick > 0 && now >= lastWaveTick && (now - lastWaveTick) < fMin) {
+      const step = frameStep();
+      if (step > 0 && wavePaceAt > 0 && now >= wavePaceAt && (now - wavePaceAt) + 0.5 < step) {
         if (running || waveEnergy > 0) waveRaf = raf(stepWave);
         return;
       }
       const dt = lastWaveTick > 0 ? Math.min(0.08, Math.max(0.001, (now - lastWaveTick) / 1000)) : 0.016;
       lastWaveTick = now;
+      wavePaceAt = advPace(wavePaceAt, now, step);
       const target = running ? 1 : 0;
       const tau = target > waveEnergy ? WAVE_TAU_UP : WAVE_TAU_DN;
       waveEnergy += (target - waveEnergy) * (1 - Math.exp(-dt / tau));
@@ -248,7 +228,7 @@ function create(ctx = {}) {
       if (running || waveEnergy > 0) {
         waveRaf = raf(stepWave);
       } else {
-        lastWaveTick = 0;
+        lastWaveTick = 0; wavePaceAt = 0;
       }
     } finally {
       inWaveStep = false;
@@ -274,7 +254,7 @@ function create(ctx = {}) {
       return;
     }
     if (!waveRaf) {
-      lastWaveTick = 0;
+      lastWaveTick = 0; wavePaceAt = 0;
       waveRaf = raf(stepWave);
     }
   }
@@ -366,8 +346,8 @@ function create(ctx = {}) {
         return;
       }
       const now = typeof ts === 'number' && ts > 0 ? ts : nowMs();
-      const fMin = frameMin();
-      if (dotInitDrawn && !dotNeedsRedraw && lastDotDraw > 0 && now >= lastDotDraw && (now - lastDotDraw) < fMin) {
+      const step = frameStep();
+      if (dotInitDrawn && !dotNeedsRedraw && step > 0 && lastDotDraw > 0 && now >= lastDotDraw && (now - lastDotDraw) + 0.5 < step) {
         dotRaf = raf(stepDots);
         return;
       }
@@ -419,7 +399,7 @@ function create(ctx = {}) {
         }
         if (useArc && typeof ctx2.fill === 'function') ctx2.fill();
         dotInitDrawn = true; dotNeedsRedraw = false; dotPendingResume = false;
-        lastDotDraw = now; lastDrawnPar = scrollParallaxY; lastDotsDrawn = 0; lastDotTick = 0; dotActive = false;
+        lastDotDraw = advPace(lastDotDraw, now, step); lastDrawnPar = scrollParallaxY; lastDotsDrawn = 0; lastDotTick = 0; dotActive = false;
         setDotAttrs(false, 0, !scrolling, now);
         return;
       }
@@ -481,7 +461,6 @@ function create(ctx = {}) {
       }
       if (useArc && typeof ctx2.fill === 'function') ctx2.fill();
 
-      // Pass 2: opacity-bucketed batch strokes (<= 5 beginPath/stroke calls instead of per-dot state thrashing)
       if (nearN > 0) {
         ctx2.lineCap = 'round';
         for (let b = 0; b < DOT_BUCKETS; b += 1) {
@@ -505,7 +484,7 @@ function create(ctx = {}) {
       }
 
       dotInitDrawn = true; dotNeedsRedraw = false; dotPendingResume = false;
-      lastDotDraw = now; lastDrawnPar = scrollParallaxY;
+      lastDotDraw = advPace(lastDotDraw, now, step); lastDrawnPar = scrollParallaxY;
       dotsAtRest = !hasField && !anyLive && dotPresence === 0;
       lastDotsDrawn = nearN;
       if (Math.abs(targetP - dotPresence) < 0.005 && maxDelta < 0.0025) {
@@ -746,6 +725,7 @@ function create(ctx = {}) {
     if (typeof next.motionLevel === 'string') motionLevel = normM(next.motionLevel);
     else if (next.reduced === true) motionLevel = 'off';
     else motionLevel = readDomMotion(doc);
+    if (next.targetFps != null) { targetFps = normFps(next.targetFps); lastDomFps = readDomFps(); }
     if (next.preset) preset = normP(next.preset);
     if (next.polarity) polarity = normPol(next.polarity);
     else polarity = readDomPol(doc);
@@ -766,7 +746,7 @@ function create(ctx = {}) {
       mounted: Boolean(hostEl && hostEl.isConnected !== false), active, running, tier: tierOf(),
       engine: 'svg-css-gpu', fluidEngine: 'svg-css-gpu', dotEngine: '2d-capsule-field',
       ambientCanvasCount: dotsCanvas && dotsCanvas.isConnected !== false ? 1 : 0, webgl2CanvasCount: 0,
-      preset, polarity, motionLevel, dotsActive: dotActive, glowActive: dotActive,
+      preset, polarity, motionLevel, targetFps: resolveFps(), dotsActive: dotActive, glowActive: dotActive,
       dotsRafActive: Boolean(dotRaf), glowRafActive: Boolean(dotRaf), dotsDrawn: lastDotsDrawn,
       dotsCount: dotField ? dotField.n : 0, dotDpr, dotBuckets: DOT_BUCKETS,
       dotParallaxY: Number(scrollParallaxY.toFixed(1)), waveRafActive: Boolean(waveRaf),
@@ -786,6 +766,7 @@ function create(ctx = {}) {
   listen(rHost, 'ag-br:drag-end', () => { scrolling = false; dragging = false; cvRectCache = null; ensureDotsScheduled(); syncWaveLoop(); });
   listen(rHost, 'ag-br:motion-change', (ev) => { const ml = ev?.detail?.motionLevel; if (typeof ml === 'string') motionLevel = normM(ml); reconcile(); });
   if (ctx.preset) preset = normP(ctx.preset);
+  if (ctx.targetFps != null) { targetFps = normFps(ctx.targetFps); lastDomFps = readDomFps(); }
   polarity = ctx.polarity ? normPol(ctx.polarity) : readDomPol(doc);
   motionLevel = ctx.motionLevel ? normM(ctx.motionLevel) : readDomMotion(doc);
   return { sync, reconcile, setRunning, getState, destroy() { if (dead) return; dead = true; unbindNav(); unmount(); for (const fn of cleanups) fn(); cleanups.length = 0; } };
