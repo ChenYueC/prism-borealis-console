@@ -163,7 +163,7 @@ function validateManifestCore(manifest, opts = {}) {
   if (manifest.sleeping === true || manifest.integrity?.algorithm !== 'sha256') {
     return { ok: false, reason: 'manifest_inactive_or_bad_alg' };
   }
-  if (!verifyManifestSignature(manifest, pubkeys)) {
+  if (manifest.integrity.sigVersion !== 2 || !verifyManifestSignature(manifest, pubkeys)) {
     return { ok: false, reason: 'invalid_ed25519_signature' };
   }
   const declared = manifest.integrity.files;

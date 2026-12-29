@@ -8,13 +8,13 @@ import { test } from 'node:test';
 import { compareSemver, createAutoUpdater } from '../standalone/auto-updater.mjs';
 import { readStandaloneConfig, writeStandaloneConfig } from '../standalone/config-store.mjs';
 import { buildDlcIntegritySignPayload } from '../standalone/dlc-loader.mjs';
-import { createZipBuffer } from '../standalone/zip-utils.mjs';
+import { createZipBuffer, parseZipBuffer } from '../standalone/zip-utils.mjs';
 
 function makeTempDir(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }
 
-function makeSignedReleaseZip(keyPair, version, { tamperByte = false, extraShellVersion = '' } = {}) {
+function makeSignedReleaseZip(keyPair, version, { tamperByte = false, extraShellVersion = '', legacy = false, corruptShell = false } = {}) {
   const dlcFiles = {
     'borealis-styles-tokens.css': Buffer.from(`/* version ${version} */\n:root{--v:"${version}";}\n`),
     'borealis-client.js': Buffer.from(`window.__testVer="${version}";\n`),
@@ -38,11 +38,6 @@ function makeSignedReleaseZip(keyPair, version, { tamperByte = false, extraShell
       signature: '',
     },
   };
-  const signPayload = buildDlcIntegritySignPayload(manifest);
-  manifest.integrity.signature = crypto
-    .sign(null, Buffer.from(signPayload, 'utf8'), keyPair.privateKey)
-    .toString('base64');
-
   const clientData = Buffer.from(dlcFiles['borealis-client.js']);
   if (tamperByte) clientData[0] = clientData[0] ^ 0x01;
 
@@ -52,10 +47,20 @@ function makeSignedReleaseZip(keyPair, version, { tamperByte = false, extraShell
     { path: 'themes/borealis-dark.json', data: Buffer.from(JSON.stringify({ id: 'borealis-dark', label: 'Borealis', mode: 'dark', ver: version })) },
     { path: 'assets/native-theme/borealis-home-dark.svg', data: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg"><!-- ${version} --></svg>`) },
     { path: 'assets/renders/should-skip.png', data: Buffer.from('skip') },
+  ];
+  if (!legacy) {
+    manifest.integrity.outerFiles = Object.fromEntries(zipFiles
+      .filter(f => !f.path.startsWith('assets/renders/'))
+      .map(f => [f.path, crypto.createHash('sha256').update(f.data).digest('hex')]));
+  }
+  const payload = buildDlcIntegritySignPayload(manifest);
+  manifest.integrity.signature = crypto.sign(null, Buffer.from(payload), keyPair.privateKey).toString('base64');
+  if (corruptShell) zipFiles[1].data = Buffer.from('unexpected');
+  zipFiles.push(
     { path: 'prism-dlc/dlc.manifest.json', data: Buffer.from(JSON.stringify(manifest, null, 2)) },
     { path: 'prism-dlc/borealis-styles-tokens.css', data: dlcFiles['borealis-styles-tokens.css'] },
     { path: 'prism-dlc/borealis-client.js', data: clientData },
-  ];
+  );
   return { zipBuf: createZipBuffer(zipFiles), manifest };
 }
 
@@ -395,4 +400,35 @@ test('auto-updater rolls back dlcDir when outer swap fails', async () => {
     await srv.close();
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test('local ZIP header and file/directory ambiguity fail before use', () => {
+  const z = createZipBuffer([{ path: 'one', data: Buffer.from('1') }]);
+  z[30] ^= 1;
+  assert.equal(parseZipBuffer(z).error, 'zip_local_header_mismatch');
+  const conflict = createZipBuffer(['one/two', 'ONE'].map(path => ({ path, data: Buffer.from('2') })));
+  assert.equal(parseZipBuffer(conflict).error, 'zip_path_conflict');
+});
+
+test('updates bind the signed version and shell bytes, old releases update DLC only', async (t) => {
+  const tmp = makeTempDir('br-upgrade-');
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const kp = crypto.generateKeyPairSync('ed25519');
+  const env = seedInstall(tmp, makeSignedReleaseZip(kp, '0.1.0').manifest);
+  const pubkeys = [kp.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('base64')];
+  let release = makeSignedReleaseZip(kp, '0.1.0');
+  const url = 'https://github.com/example/test.zip';
+  const updater = createAutoUpdater({ ...env, pubkeys, fetchImpl: async target => target === url
+    ? new Response(release.zipBuf)
+    : Response.json({ tag_name: 'v0.2.0', assets: [{ name: 'borealis-v0.2.0.zip', browser_download_url: url }] }) });
+  assert.equal((await updater.checkNow()).error, 'signed_version_mismatch');
+  release = makeSignedReleaseZip(kp, '0.2.0', { corruptShell: true });
+  assert.equal((await updater.checkNow()).error, 'outer_sha256_mismatch');
+  release = makeSignedReleaseZip(kp, '0.2.0', { legacy: true });
+  const result = await updater.checkNow();
+  assert.equal(result.applied, true);
+  assert.equal(result.shellUpdated, false);
+  assert.equal(fs.readFileSync(path.join(env.pluginDir, 'standalone', 'marker.txt'), 'utf8'), 'shell-0.1.0');
+  assert.equal((await updater.applyPending()).error, 'stale_signed_version');
+  updater.stop();
 });

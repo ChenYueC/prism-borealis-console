@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { extractOuterEntries, verifiedOuterEntries } from '../standalone/auto-updater.mjs';
 import { verifyDlcZipEntries } from '../standalone/dlc-loader.mjs';
 import { createZipBuffer, extractDlcEntriesFromZip, parseZipBuffer } from '../standalone/zip-utils.mjs';
 
@@ -28,6 +29,7 @@ function parseArgs(argv) {
     const a = argv[i];
     if (a === '--version') args.version = String(argv[++i] || '').replace(/^v/i, '').trim();
     else if (a === '--out-dir') args.outDir = path.resolve(argv[++i] || '');
+    else if (a === '--outer-hashes') args.outerHashes = true;
     else if (a === '--json') args.json = true;
     else throw new Error(`Unknown flag: ${a}`);
   }
@@ -71,6 +73,12 @@ function main() {
   }
   files.sort((a, b) => a.path.localeCompare(b.path));
 
+  if (args.outerHashes) {
+    const entries = extractOuterEntries(files, 'nested-prism-dlc');
+    const hashes = entries.map(f => [f.path, crypto.createHash('sha256').update(f.data).digest('hex')]);
+    console.log(JSON.stringify(Object.fromEntries(hashes), null, 2));
+    return;
+  }
   const zipBuf = createZipBuffer(files, { level: 6 });
 
   // Double verification: (1) safe ZIP parse + nested prism-dlc extraction, (2) official Ed25519 V2 integrity check
@@ -85,6 +93,7 @@ function main() {
     throw new Error(`Self-check verifyDlcZipEntries failed: ${verified?.error || verified?.reason || 'unknown'}`);
   }
 
+  verifiedOuterEntries(parsed.entries, extracted.mode, verified.manifest);
   fs.mkdirSync(args.outDir, { recursive: true });
   const zipName = `borealis-v${version}.zip`;
   const zipPath = path.join(args.outDir, zipName);

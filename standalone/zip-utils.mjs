@@ -113,6 +113,7 @@ export function parseZipBuffer(input, opts = {}) {
 
   const entries = [];
   const seen = new Set();
+  const parents = new Set();
   let totalUncompressed = 0;
   let cdPos = cdOffset;
 
@@ -154,6 +155,13 @@ export function parseZipBuffer(input, opts = {}) {
 
     const entryPath = norm.normalized;
     const low = entryPath.toLowerCase();
+    const segments = low.split('/');
+    for (let j = 1; j < segments.length; j++) {
+      const parent = segments.slice(0, j).join('/');
+      if (seen.has(parent)) return { ok: false, error: 'zip_path_conflict', file: entryPath };
+      parents.add(parent);
+    }
+    if (parents.has(low)) return { ok: false, error: 'zip_path_conflict', file: entryPath };
     if (seen.has(low)) return { ok: false, error: 'duplicate_zip_entry', file: entryPath };
     seen.add(low);
 
@@ -165,6 +173,13 @@ export function parseZipBuffer(input, opts = {}) {
     }
     const lfNameLen = u16(localOffset + 26);
     const lfExtraLen = u16(localOffset + 28);
+    const localName = buf.subarray(localOffset + 30, localOffset + 30 + lfNameLen);
+    if (lfNameLen !== nameLen || !localName.equals(Buffer.from(rawName))
+        || flags !== u16(localOffset + 6) || method !== u16(localOffset + 8)
+        || (!(flags & 8) && (u32(localOffset + 14) !== expectedCrc
+          || u32(localOffset + 18) !== compSize || u32(localOffset + 22) !== uncompSize))) {
+      return { ok: false, error: 'zip_local_header_mismatch', file: entryPath };
+    }
     const dataStart = localOffset + 30 + lfNameLen + lfExtraLen;
     const dataEnd = dataStart + compSize;
     if (dataEnd > cdOffset) return { ok: false, error: 'corrupt_local_data', file: entryPath };

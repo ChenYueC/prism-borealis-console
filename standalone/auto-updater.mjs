@@ -183,7 +183,7 @@ function pickReleaseAsset(release) {
   };
 }
 
-function extractOuterEntries(rawEntries, dlcMode) {
+export function extractOuterEntries(rawEntries, dlcMode) {
   if (dlcMode !== 'nested-prism-dlc') return [];
   const out = [];
   for (const e of rawEntries) {
@@ -211,21 +211,39 @@ function pickBestReleaseAsset(releases) {
   return best;
 }
 
-function restoreTxBackup(tx) {
-  if (!tx) return;
-  try {
-    if (tx.existed && tx.backup && fs.existsSync(tx.backup)) {
+function rollback(transactions, cause) {
+  const failures = [];
+  for (const tx of transactions.reverse()) {
+    try {
+      if (tx.existed && !fs.existsSync(tx.backup)) throw new Error('missing_backup');
       if (fs.existsSync(tx.target)) fs.rmSync(tx.target, { recursive: true, force: true });
-      fs.renameSync(tx.backup, tx.target);
-    } else if (!tx.existed && fs.existsSync(tx.target)) {
-      fs.rmSync(tx.target, { recursive: true, force: true });
+      if (tx.existed) fs.renameSync(tx.backup, tx.target);
+    } catch (err) {
+      failures.push(path.basename(tx.target) + '/' + (err.code || 'restore_failed'));
     }
-  } catch {}
+  }
+  if (failures.length) return new Error('rollback_failed ' + failures.join(', ') + ' after ' + cause.message);
+  return cause;
+}
+
+export function verifiedOuterEntries(entries, mode, manifest) {
+  // Only V2 metadata is authenticated. Legacy releases may update the DLC alone.
+  const hashes = manifest.integrity.outerFiles;
+  if (hashes === undefined) return [];
+  const files = extractOuterEntries(entries, mode);
+  if (!hashes || typeof hashes !== 'object' || Array.isArray(hashes)
+      || Object.keys(hashes).length !== files.length) throw new Error('outer_file_count_mismatch');
+  for (const file of files) {
+    const digest = crypto.createHash('sha256').update(file.data).digest('hex');
+    if (hashes[file.path] !== digest) throw new Error('outer_sha256_mismatch');
+  }
+  return files;
 }
 
 function cleanupTxBackup(tx) {
   if (!tx?.backup) return;
-  try { fs.rmSync(tx.backup, { recursive: true, force: true }); } catch {}
+  try { fs.rmSync(tx.backup, { recursive: true, force: true }); }
+  catch (err) { console.warn('[borealis] retained update backup', err.code); }
 }
 
 function writeEntriesAtomicIntoDir(targetDir, entries, stagingParent, { keepBackup = false } = {}) {
@@ -244,7 +262,7 @@ function writeEntriesAtomicIntoDir(targetDir, entries, stagingParent, { keepBack
         throw new Error('unsafe_stage_path');
       }
       fs.mkdirSync(path.dirname(dest), { recursive: true });
-      const mode = (Number(e.extAttr || 0) >>> 16) & 0o777;
+      const mode = rel.endsWith('.sh') ? 0o755 : 0o644;
       fs.writeFileSync(dest, e.data, { flag: 'wx', mode: mode || 0o644 });
     }
     if (fs.existsSync(absTarget)) {
@@ -291,7 +309,7 @@ function applyOuterEntriesAtomically(pluginDir, outerEntries, stagingDir) {
         const tmp = path.join(path.dirname(destTarget), `.${path.basename(destTarget)}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`);
         const bak = path.join(absStageParent, `.${path.basename(destTarget)}.bak-${process.pid}-${crypto.randomBytes(4).toString('hex')}`);
         fs.mkdirSync(path.dirname(destTarget), { recursive: true });
-        const mode = (Number(items[0].extAttr || 0) >>> 16) & 0o777;
+        const mode = 0o644;
         let existed = false;
         let movedBak = false;
         try {
@@ -321,8 +339,7 @@ function applyOuterEntriesAtomically(pluginDir, outerEntries, stagingDir) {
     }
     return txs;
   } catch (err) {
-    for (let i = txs.length - 1; i >= 0; i -= 1) restoreTxBackup(txs[i]);
-    throw err;
+    throw rollback(txs, err);
   }
 }
 
@@ -343,7 +360,7 @@ export function createAutoUpdater(opts = {}) {
 
   let timer = null;
   let stopped = false;
-  let pendingBundle = null; // { version, zipBuf, sha256, rawEntries, dlcMode, dlcEntries }
+  let pendingBundle = null;
   let inFlightCheck = null;
   let inFlightApply = null;
 
@@ -364,6 +381,7 @@ export function createAutoUpdater(opts = {}) {
   };
 
   function persistState() {
+    if (stopped) return;
     try {
       writeUpdateState({
         currentVersion: state.currentVersion,
@@ -375,10 +393,11 @@ export function createAutoUpdater(opts = {}) {
         pendingAssetUrl: pendingBundle ? (persisted.pendingAssetUrl || '') : '',
         pendingAssetVersion: pendingBundle ? pendingBundle.version : '',
       }, statePath);
-    } catch {}
+    } catch (err) { state.lastError = 'update_state_write_failed/' + (err.code || 'unknown'); }
   }
 
   function emitState() {
+    if (stopped) return;
     const cfg = readStandaloneConfig(configPath) || {};
     state.autoUpdate = cfg.autoUpdate !== false;
     state.mode = isPrismActiveFn() ? 'yield-to-prism' : 'standalone';
@@ -429,17 +448,17 @@ export function createAutoUpdater(opts = {}) {
       if (!verified || verified.ok !== true) {
         return { ok: false, error: verified?.error || verified?.reason || 'signature_verify_failed' };
       }
-      const nextVersion = String(verified.version || asset.tag.replace(/^v/i, '') || '').trim();
-      if (!nextVersion) return { ok: false, error: 'missing_verified_version' };
-
+      const nextVersion = String(verified.version || '').trim();
+      if (!parseSemver(nextVersion) || nextVersion !== asset.tag.replace(/^v/i, '')) {
+        return { ok: false, error: 'signed_version_mismatch' };
+      }
+      const outerEntries = verifiedOuterEntries(parsed.entries, extracted.mode, verified.manifest);
       return {
         ok: true,
         bundle: {
           version: nextVersion,
-          zipBuf,
           sha256: crypto.createHash('sha256').update(zipBuf).digest('hex'),
-          rawEntries: parsed.entries,
-          dlcMode: extracted.mode,
+          outerEntries,
           dlcEntries: extracted.entries,
         },
       };
@@ -452,8 +471,12 @@ export function createAutoUpdater(opts = {}) {
   }
 
   async function applyBundle(bundle) {
+    if (stopped) return { ok: false, error: 'updater_stopped' };
     if (inFlightApply) return inFlightApply;
-    inFlightApply = (async () => {
+    if (compareSemver(bundle.version, readLocalManifestVersion(dlcDir)) <= 0) {
+      return { ok: false, error: 'stale_signed_version' };
+    }
+    const task = (async () => {
       state.applying = true;
       state.lastError = '';
       emitState();
@@ -461,7 +484,7 @@ export function createAutoUpdater(opts = {}) {
       let outerTxs = [];
       try {
         const dlcStageParent = path.dirname(dlcDir);
-        const outerEntries = extractOuterEntries(bundle.rawEntries, bundle.dlcMode);
+        const { outerEntries } = bundle;
         dlcTx = writeEntriesAtomicIntoDir(dlcDir, bundle.dlcEntries, dlcStageParent, { keepBackup: true });
         if (outerEntries.length > 0) {
           outerTxs = applyOuterEntriesAtomically(pluginDir, outerEntries, stagingDir);
@@ -476,24 +499,25 @@ export function createAutoUpdater(opts = {}) {
         state.lastError = '';
         persistState();
 
-        if (isPrismActiveFn()) {
-          try { await notifyPrismRefreshFn({ version: bundle.version }); } catch {}
-        } else {
-          try { await onAppliedFn({ version: bundle.version, sha256: bundle.sha256 }); } catch {}
+        // Commit is complete. A failed notification must never undo committed files.
+        try {
+          if (isPrismActiveFn()) await notifyPrismRefreshFn({ version: bundle.version });
+          else await onAppliedFn({ version: bundle.version, sha256: bundle.sha256 });
+        } catch (err) {
+          state.lastError = 'update_notification_failed/' + (err.code || 'unknown');
         }
-        return { ok: true, applied: true, version: bundle.version };
+        return { ok: true, applied: true, version: bundle.version, shellUpdated: outerEntries.length > 0 };
       } catch (err) {
-        for (let i = outerTxs.length - 1; i >= 0; i -= 1) restoreTxBackup(outerTxs[i]);
-        if (dlcTx) restoreTxBackup(dlcTx);
-        state.lastError = String(err?.message || err);
+        const failure = rollback([dlcTx, ...outerTxs].filter(Boolean), err);
+        state.lastError = String(failure.message || failure);
         persistState();
         return { ok: false, error: state.lastError };
       } finally {
         state.applying = false;
         emitState();
-        inFlightApply = null;
       }
     })();
+    inFlightApply = task.finally(() => { inFlightApply = null; });
     return inFlightApply;
   }
 
@@ -514,6 +538,7 @@ export function createAutoUpdater(opts = {}) {
         const cfg = readStandaloneConfig(configPath) || {};
         state.autoUpdate = cfg.autoUpdate !== false;
         const rel = await resolveReleaseUrl(cfg);
+        if (stopped) return { ok: false, error: 'updater_stopped' };
         state.lastCheckedAt = Date.now();
         if (!rel.ok) {
           state.lastError = rel.error;
@@ -537,6 +562,7 @@ export function createAutoUpdater(opts = {}) {
         }
 
         const verified = await downloadAndVerify(rel.asset, rel.apiBase);
+        if (stopped) return { ok: false, error: 'updater_stopped' };
         if (!verified.ok) {
           pendingBundle = null;
           state.updateAvailable = false;
@@ -583,6 +609,7 @@ export function createAutoUpdater(opts = {}) {
     if (pendingBundle) return applyBundle(pendingBundle);
     const cfg = readStandaloneConfig(configPath) || {};
     const rel = await resolveReleaseUrl(cfg).catch((err) => ({ ok: false, error: String(err?.message || err) }));
+    if (stopped) return { ok: false, error: 'updater_stopped' };
     if (!rel.ok) {
       state.lastError = rel.error;
       persistState();
@@ -612,6 +639,7 @@ export function createAutoUpdater(opts = {}) {
 
   function stop() {
     stopped = true;
+    pendingBundle = null;
     if (timer) {
       clearInterval(timer);
       timer = null;
