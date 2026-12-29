@@ -164,7 +164,7 @@ function isElVis(el, isAux) {
   if (isF(el.checkVisibility)) {
     try { return Boolean(el.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true })); } catch {}
   }
-  if (isF(el.getBoundingClientRect)) {
+  if (!isAux && isF(el.getBoundingClientRect)) {
     try {
       const r = el.getBoundingClientRect();
       if (r && (r.width <= 0 || r.height <= 0)) return false;
@@ -396,6 +396,7 @@ function createBusRouter(doc, opts = {}) {
       }
     }
     if (baseStyleEl && baseStyleEl.textContent !== core) baseStyleEl.textContent = core;
+    lastAuxAt = lastPopAt = lastSetAt = 0;
     return { ...hasSheet };
   }
   function syncRouteSheets(inHome, view, viewport) {
@@ -494,12 +495,14 @@ function createBusRouter(doc, opts = {}) {
     const isHot = mtOf(node, HOT_QUICK_SEL);
     if (isStreamBurst() && !hitA && !hitP) {
       if (inSb || isHot) {
+        if (isHot) tagOneHotEl(node);
         stampRowsIn(node, inSb);
         queueTagHost(node);
       }
       return;
     }
     if (isGuarded()) {
+      if (isHot) tagOneHotEl(node);
       stampRowsIn(node, inSb);
       if (hasKids || isHot) queueTagHost(node);
       return;

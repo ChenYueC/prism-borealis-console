@@ -920,6 +920,55 @@ test('P3-A Popovers & Glance Row: rAF-coalesced pointermove tooltip and authorit
   glance.destroy();
 });
 
+test('P0-3 Hard/reduced-motion studio switch calls ef.setPalette strictly before eo.setBgHex', () => {
+  const { win, doc, MiniNode, flushTimers, stepRaf } = createRuntimeEnv();
+  const order = [];
+  win.__agPrismBorealisFluidEngine = {
+    createFluidBackdrop() {
+      return {
+        setPodiumAnchorProvider() {},
+        setPalette() { order.push('setPalette'); },
+        transitionToStudio() { order.push('transitionToStudio'); },
+        setReducedMotion() {}, setSuspended() {}, paintNow() {}, destroy() {},
+        setPointer() {}, setExclusionZone() {}, triggerRailPushWave() {},
+        setIntroState() {}, setComposerActive() {}, pulseTypingBeat() {},
+        getDrawCount: () => 1, isSuspended: () => false,
+      };
+    },
+  };
+  win.__agPrismBorealisOrbEngine = {
+    SKINS: { classic: { name: 'Classic', swatch: '#c25e28' } },
+    SKIN_IDS: ['classic'],
+    createBorealisOrbHost(cfg) {
+      const inst = {
+        setSkin() {}, getSkin: () => 'classic',
+        setBgHex() { order.push('setBgHex'); },
+        setStudio() {}, setRimTint() {}, setWhipTintRgb() {},
+        setReducedMotion() {}, setSuspended() {}, paintNow() {}, destroy() {},
+        isReady: () => true, getDrawCount: () => 1, isSuspended: () => false,
+      };
+      cfg.onReady?.(inst);
+      return inst;
+    },
+  };
+  loadHomeModules(win);
+  const home = new MiniNode('div');
+  home.className = 'agy-home';
+  home._rect = () => ({ left: 0, top: 0, width: 1280, height: 800, right: 1280, bottom: 800 });
+  doc.body.appendChild(home);
+  const stage = win.__agPrismBorealisModules.homeStage.createHomeStageController(doc, { initialOrbMode: 'velvet3d' });
+  stage.syncVisibility();
+  flushTimers(400);
+  stepRaf(20);
+  stage.setReducedMotion(true);
+  order.length = 0;
+  stage.syncStudio('dark', 'deep_night');
+  const palIdx = order.indexOf('setPalette');
+  const bgIdx = order.indexOf('setBgHex');
+  assert.ok(palIdx >= 0 && bgIdx >= 0 && palIdx < bgIdx, `expected setPalette before setBgHex on reduced-motion hard switch, got ${JSON.stringify(order)}`);
+  stage.destroy();
+});
+
 test('Hygiene & Budget: all 5 owned Home runtime files and test file respect byte limits, LF, no BOM, 0 innerHTML/eval/Function/import()', () => {
   const files = [
     ['prism-dlc/borealis-home-stage.js', 40960],

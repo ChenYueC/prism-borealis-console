@@ -60,7 +60,7 @@ html[data-ag-theme-id="borealis"]:not(#_):not(#_):not(#_){
 [data-testid="conversation-navigator"]{z-index:10!important}
 [data-testid="conversation-view"] [data-testid="agent-input-box"]{position:relative;z-index:20}
 [data-testid="conversation-view"] .surface-composer{position:relative;z-index:25}
-[data-testid="conversation-view"] [data-testid="agent-input-box"] :is(button[data-testid="holiday-hat-button"],[data-testid="holiday-hat-party-burst"]){z-index:26}
+[data-testid="conversation-view"] [data-testid="agent-input-box"] [data-testid]:is(button[data-testid="holiday-hat-button"],[data-testid="holiday-hat-party-burst"]){z-index:26}
 .agy-scroll-bottom{z-index:20!important;isolation:isolate}
 .agy-scroll-bottom svg:not(.ag-br-sb-morph-plate){position:relative;z-index:2;pointer-events:none}
 .agy-scroll-bottom[data-ag-br-sb-morph="1"]:not(.top-4){background:transparent!important;border:0!important;box-shadow:none!important;overflow:visible!important;color:var(--b-i1)!important;translate:0 0!important}

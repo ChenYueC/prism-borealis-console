@@ -247,7 +247,7 @@ test('props-3d: tessellation cap, screen-space prefilter + hover rAF coalescing,
   // Verify invisible over-tessellation was reduced while keeping smooth silhouettes
   assert.equal(src.includes('Zc(256,'), false, 'glass_keycap must not use 256-slice over-tessellation');
   assert.equal(src.includes('Zc(112,48,'), false, 'torus_pair must not use 112x48 over-tessellation');
-  assert.ok(src.includes('Zc(96,r.length-1,'), 'glass_keycap should use 96 angular slices');
+  assert.ok(src.includes('Zc(160,r.length-1,'), 'glass_keycap should use 160 angular slices for crisp relief');
   assert.ok(src.includes('Zc(64,28,'), 'torus_pair should use 64x28 tessellation');
 
   const env = createClockEnv();

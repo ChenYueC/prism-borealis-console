@@ -651,6 +651,7 @@ function create(ctx = {}) {
         if (vpEl) { try { vpEl.removeEventListener('scroll', onVpScroll, { passive: true }); } catch {} }
         vpEl = vp;
         targetParallaxY = null;
+        lastParAt = -1000;
         dotNeedsRedraw = true;
         if (vpEl) { try { vpEl.addEventListener('scroll', onVpScroll, { passive: true }); } catch {} }
       }
@@ -762,60 +763,31 @@ function create(ctx = {}) {
   }
   function getState() {
     return {
-      mounted: Boolean(hostEl && hostEl.isConnected !== false),
-      active,
-      running,
-      tier: tierOf(),
-      engine: 'svg-css-gpu',
-      fluidEngine: 'svg-css-gpu',
-      dotEngine: '2d-capsule-field',
-      ambientCanvasCount: dotsCanvas && dotsCanvas.isConnected !== false ? 1 : 0,
-      webgl2CanvasCount: 0,
-      preset,
-      polarity,
-      motionLevel,
-      dotsActive: dotActive,
-      glowActive: dotActive,
-      dotsRafActive: Boolean(dotRaf),
-      glowRafActive: Boolean(dotRaf),
-      dotsDrawn: lastDotsDrawn,
-      dotsCount: dotField ? dotField.n : 0,
-      dotDpr,
-      dotBuckets: DOT_BUCKETS,
-      dotParallaxY: Number(scrollParallaxY.toFixed(1)),
-      waveRafActive: Boolean(waveRaf),
-      waveEnergy: Number(waveEnergy.toFixed(3)),
-      magActive,
-      browserHole,
-      vtPaused,
-      blurred: blurred(),
+      mounted: Boolean(hostEl && hostEl.isConnected !== false), active, running, tier: tierOf(),
+      engine: 'svg-css-gpu', fluidEngine: 'svg-css-gpu', dotEngine: '2d-capsule-field',
+      ambientCanvasCount: dotsCanvas && dotsCanvas.isConnected !== false ? 1 : 0, webgl2CanvasCount: 0,
+      preset, polarity, motionLevel, dotsActive: dotActive, glowActive: dotActive,
+      dotsRafActive: Boolean(dotRaf), glowRafActive: Boolean(dotRaf), dotsDrawn: lastDotsDrawn,
+      dotsCount: dotField ? dotField.n : 0, dotDpr, dotBuckets: DOT_BUCKETS,
+      dotParallaxY: Number(scrollParallaxY.toFixed(1)), waveRafActive: Boolean(waveRaf),
+      waveEnergy: Number(waveEnergy.toFixed(3)), magActive, browserHole, vtPaused, blurred: blurred(),
     };
   }
-
   listen(doc, 'visibilitychange', () => { if (doc.hidden) { pauseDots(); stopWave(); } reconcile(); });
   listen(rHost, 'blur', () => { localBlur = true; pauseDots(); stopWave(); });
   listen(rHost, 'focus', () => { localBlur = false; reconcile(); });
   listen(rHost, 'resize', () => {
-    cvRectCache = null;
-    navDirty = true;
-    clrT(dotResizeTmr);
+    cvRectCache = null; navDirty = true; clrT(dotResizeTmr);
     dotResizeTmr = setT(() => { dotResizeTmr = 0; dotsDirty = true; dotNeedsRedraw = true; ensureDotsScheduled(); }, 180);
   }, { passive: true });
   listen(rHost, 'ag-br:vt-pause', () => { vtPaused = true; pauseDots(); stopWave(); });
   listen(rHost, 'ag-br:vt-resume', () => { vtPaused = false; reconcile(); });
   listen(rHost, 'ag-br:drag-start', () => { scrolling = true; dragging = true; pauseDots(); stopWave(); });
   listen(rHost, 'ag-br:drag-end', () => { scrolling = false; dragging = false; cvRectCache = null; ensureDotsScheduled(); syncWaveLoop(); });
-  listen(rHost, 'ag-br:motion-change', (ev) => {
-    const ml = ev?.detail?.motionLevel;
-    if (typeof ml === 'string') motionLevel = normM(ml);
-    reconcile();
-  });
-
+  listen(rHost, 'ag-br:motion-change', (ev) => { const ml = ev?.detail?.motionLevel; if (typeof ml === 'string') motionLevel = normM(ml); reconcile(); });
   if (ctx.preset) preset = normP(ctx.preset);
-  if (ctx.polarity) polarity = normPol(ctx.polarity);
-  else polarity = readDomPol(doc);
+  polarity = ctx.polarity ? normPol(ctx.polarity) : readDomPol(doc);
   motionLevel = ctx.motionLevel ? normM(ctx.motionLevel) : readDomMotion(doc);
-
   return { sync, reconcile, setRunning, getState, destroy() { if (dead) return; dead = true; unbindNav(); unmount(); for (const fn of cleanups) fn(); cleanups.length = 0; } };
 }
 

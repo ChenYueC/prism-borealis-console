@@ -84,7 +84,7 @@ html[data-ag-theme-id="borealis"]:not(#_):not(#_){
 &[data-ag-cs-telemetry="off"],.agy-home{#ag-prism-pulse-bar,[data-ag-prism-pulse-bar],[data-ag-prism-fallback="1"]{display:none!important}}
 &[data-ag-cs-doc-hidden="1"]{[data-testid="holiday-snow-overlay"],[data-testid="holiday-frost-overlay"],.ag-cs-snow-shed-cv{display:none!important}}
 [data-ag-cs-rz="1"]{transition:none!important}
-&.no-transitions,.no-transitions{transition:none!important;animation:none!important;div,span,button,a,svg,path,section,aside,header,footer,main,nav,p,li,input,textarea,canvas{transition:none!important;animation:none!important}}
+&.no-transitions,.no-transitions{transition:none!important;animation:none!important;div,span,button,a,svg,path,section,aside,header,footer,main,nav,p,li,input,textarea,canvas,h1,h2,h3,ul,ol,img,label,g,circle,rect{transition:none!important;animation:none!important}}
 .agy-composer-footer>#ag-prism-pulse-bar:not([hidden],[data-ag-prism-hidden="1"]),.agy-composer-footer>[data-ag-prism-pulse-bar]:not([hidden],[data-ag-prism-hidden="1"]){display:inline-flex!important;align-items:center;flex:0 1 auto;min-width:0;max-width:100%;margin-left:auto;overflow:visible!important;z-index:36}
 #ag-prism-overlay-portal{position:fixed;inset:0;pointer-events:none;z-index:9990;contain:layout style}
 .ag-cs-sb-more-wrap{display:flex;flex-direction:column;gap:2px;margin-top:1px}

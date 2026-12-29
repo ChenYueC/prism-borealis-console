@@ -409,24 +409,22 @@ test('kit-status: SidebarStatusEngine sb:/pp: occlusion vs ov:/hc:/st: live, MO 
   assert.equal(eng.hasAnyAnimatedEntry(), true);
   assert.equal(eng.isRafActive(), true);
 
-  // Occlude via data-ag-br-home="1" -> sb:/pp: stop rAF immediately
-  docEl.setAttribute('data-ag-br-home', '1');
-  assert.equal(eng.hasAnyAnimatedEntry(), false, 'sb:/pp: occluded on html[data-ag-br-home="1"]');
-  assert.equal(eng.isRafActive(), false);
-  assert.equal(rafs.size, 0);
-
-  // Leave Home -> MO immediately wakes rAF & repaints
+  // Home active with expanded sidebar must NOT occlude sb:/pp: (sidebar remains visible on Home)
   const sbRec = { clears: 0, strokes: [], fills: [], pts: [] };
   sbSlot.children[0]._ctx2d = makeFake2dCtx(sbRec);
   eng.entries.get('sb:c1').ctx = sbSlot.children[0]._ctx2d;
+  docEl.setAttribute('data-ag-br-home', '1');
+  assert.equal(eng._brSbOcc, false, 'data-ag-br-home="1" must NOT occlude sb:/pp: when sidebar is expanded');
+  assert.equal(eng.hasAnyAnimatedEntry(), true, 'sb:/pp: stay animated on html[data-ag-br-home="1"]');
+  assert.equal(eng.isRafActive(), true);
   docEl.removeAttribute('data-ag-br-home');
-  assert.equal(eng.isRafActive(), true, 'leaving Home immediately wakes rAF');
-  assert.ok(sbRec.clears >= 1, 'leaving Home immediately repaints sidebar canvas');
 
   // Occlude via data-ag-br-sidebar-collapsed="1"
   docEl.setAttribute('data-ag-br-sidebar-collapsed', '1');
+  assert.equal(eng._brSbOcc, true);
   assert.equal(eng.hasAnyAnimatedEntry(), false);
   assert.equal(eng.isRafActive(), false);
+  assert.equal(rafs.size, 0);
 
   // CRITICAL: ov:, hc:, st: MUST STAY LIVE even when collapsed or on Home!
   for (const [tid, slot] of [['ov:bg1', ovSlot], ['hc:pop1', hcSlot], ['st:top1', stSlot]]) {
@@ -450,13 +448,19 @@ test('kit-status: SidebarStatusEngine sb:/pp: occlusion vs ov:/hc:/st: live, MO 
   for (let i = 0; i < 10; i += 1) stepRaf(3);
   assert.equal(attrStats.getCount, 0, 'SidebarStatusEngine handleFrame does 0 getAttribute calls with MO');
 
-  // Expanding sidebar & real host attrs (data-ag-borealis-home-active / data-ag-borealis-sidebar-collapsed)
+  // Expanding sidebar wakes & repaints immediately; Home active attr must stay non-occluding while collapsed attrs occlude
   eng.setThreadState('ov:live', 'idle');
+  sbRec.clears = 0;
   docEl.removeAttribute('data-ag-br-sidebar-collapsed');
   assert.equal(eng.isRafActive(), true, 'expanding sidebar immediately wakes rAF');
+  assert.ok(sbRec.clears >= 1, 'expanding sidebar immediately repaints sidebar canvas');
   docEl.setAttribute('data-ag-borealis-home-active', '1');
-  assert.equal(eng.isRafActive(), false, 'data-ag-borealis-home-active="1" also occludes sb:/pp:');
+  assert.equal(eng._brSbOcc, false, 'data-ag-borealis-home-active="1" must NOT occlude sb:/pp: when sidebar is expanded');
+  assert.equal(eng.isRafActive(), true);
   docEl.removeAttribute('data-ag-borealis-home-active');
+  docEl.setAttribute('data-ag-borealis-sidebar-collapsed', '1');
+  assert.equal(eng.isRafActive(), false, 'data-ag-borealis-sidebar-collapsed="1" occludes sb:/pp:');
+  docEl.removeAttribute('data-ag-borealis-sidebar-collapsed');
   assert.equal(eng.isRafActive(), true);
 
   // 2. Verify 37-entry Ii LUT exact RGBA colors (dark & light) + 64-vertex zi unit circle

@@ -279,7 +279,7 @@ test('CSS Part A5: prism-addons.css narrows .no-transitions (0 *), drops multi-p
   // 0 universal * selectors in prism-addons.css
   const univStars = addonsCss.match(/(?:^|[{},;\s])\*(?=[\s{,:.\[#])/g) || [];
   assert.equal(univStars.length, 0, `prism-addons.css must have 0 universal * rules, got ${univStars.length}`);
-  assert.ok(addonsCss.includes('&.no-transitions,.no-transitions{transition:none!important;animation:none!important;div,span,button,a,svg,path,section,aside,header,footer,main,nav,p,li,input,textarea,canvas{transition:none!important;animation:none!important}}'));
+  assert.ok(addonsCss.includes('&.no-transitions,.no-transitions{transition:none!important;animation:none!important;div,span,button,a,svg,path,section,aside,header,footer,main,nav,p,li,input,textarea,canvas,h1,h2,h3,ul,ol,img,label,g,circle,rect{transition:none!important;animation:none!important}}'));
   assert.equal(addonsCss.includes('.no-transitions>div'), false, '.no-transitions must freeze nested descendants at any depth, not only direct >div');
   assert.ok(addonsCss.includes('.ag-pp-drop-line::before,.ag-conv-drop-line::before{'));
 
