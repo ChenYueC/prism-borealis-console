@@ -79,6 +79,7 @@ export async function listPages(port, opts = {}) {
 
 export class CdpSession {
   constructor(ws, opts = {}) {
+    const nowFn = typeof opts.now === 'function' ? opts.now : Date.now;
     this.ws = ws;
     this.nextId = 1;
     this.pending = new Map();
@@ -87,6 +88,7 @@ export class CdpSession {
     this.onClose = null;
     this._hbTimer = null;
     this._hbMissed = 0;
+    this.lastActivityAt = nowFn();
 
     const handleMessage = (evt) => {
       let msg;
@@ -97,6 +99,8 @@ export class CdpSession {
         return;
       }
       if (msg.method) {
+        this.lastActivityAt = nowFn();
+        this._hbMissed = 0;
         const list = this.listeners.get(msg.method);
         if (list) {
           for (const cb of list) {
@@ -112,6 +116,8 @@ export class CdpSession {
       if (msg.error) {
         entry.reject(new Error(msg.error.message || JSON.stringify(msg.error)));
       } else {
+        this.lastActivityAt = nowFn();
+        this._hbMissed = 0;
         entry.resolve(msg.result);
       }
     };
@@ -139,9 +145,14 @@ export class CdpSession {
     ws.addEventListener('error', () => markClosed('CDP socket error'));
 
     const hbMs = Number(opts.heartbeatMs ?? 15_000);
+    const idleSkipMs = Number(opts.heartbeatIdleSkipMs ?? Math.min(12_000, Math.floor(hbMs * 0.8)));
     if (hbMs > 0) {
       this._hbTimer = setInterval(() => {
         if (this.closed) return;
+        if (idleSkipMs > 0 && nowFn() - this.lastActivityAt < idleSkipMs) {
+          this._hbMissed = 0;
+          return;
+        }
         this.send('Runtime.evaluate', { expression: '1', returnByValue: true }, 3000)
           .then(() => { this._hbMissed = 0; })
           .catch(() => {

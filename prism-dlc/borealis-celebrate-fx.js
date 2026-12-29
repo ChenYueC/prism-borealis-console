@@ -473,9 +473,10 @@ function createCelebrateFx(ctx = {}) {
   const tagAttr = (el, k, v) => { sa(el, k, v); if (v != null) tagged.add(el); };
 
   const seenBub = new WeakSet();
-  let lastStreamAt = 0, lastCvEl = null, lastCvCid = '', convQuietUntil = 0, fullTreeHydrated = false;
+  let lastStreamAt = 0, lastCvEl = null, lastCvCid = '', convQuietUntil = 0, fullTreeHydrated = false, cvRoots = [];
   function scanTree(cvs, scopeArg) {
     const list = cvs || qa(doc, CV_SEL);
+    cvRoots = list.slice();
     const streaming = Boolean(qs(doc, STR_SEL)) || isStreamBurst();
     const counts = { l0: 0, l1: 0, l2: 0, l3: 0, live: 0 };
     const now = Date.now();
@@ -596,6 +597,10 @@ function createCelebrateFx(ctx = {}) {
     if (!tailOnly) {
       for (const el of Array.from(tagged)) if (!el || el.isConnected === false) tagged.delete(el);
       treeCounts = counts;
+    } else if (counts.l0 || counts.l1 || counts.l2) {
+      if (counts.l0 > treeCounts.l0) treeCounts.l0 = counts.l0;
+      if (counts.l1 > treeCounts.l1) treeCounts.l1 = counts.l1;
+      if (counts.l2 > treeCounts.l2) treeCounts.l2 = counts.l2;
     }
   }
 
@@ -621,12 +626,36 @@ function createCelebrateFx(ctx = {}) {
 
   const onPointerOver = (ev) => {
     if (dead || motionLevel === 'off') return;
+    if (!tagged.size || (!treeCounts.l0 && !treeCounts.l1)) {
+      if (hotBranch.size) clearHot();
+      return;
+    }
     const t = ev?.target?.nodeType === 1 ? ev.target : ev?.target?.parentElement;
     if (!t) return;
-    const row = cl(t, `[${LV0}="2"], [${LVH}="1"]`);
-    if (!row) { if (hotBranch.size && !cl(t, `[${LV0}="0"], [${LV0}="1"]`)) clearHot(); return; }
+    let cvRoot = null;
+    let checkedContains = false;
+    for (let i = 0; i < cvRoots.length; i += 1) {
+      const cv = cvRoots[i];
+      if (!cv || cv.isConnected === false) continue;
+      if (typeof cv.contains === 'function') {
+        checkedContains = true;
+        if (cv.contains(t)) { cvRoot = cv; break; }
+      }
+    }
+    if (checkedContains && !cvRoot) {
+      if (hotBranch.size) clearHot();
+      return;
+    }
+    let row = null, l1 = null, l0 = null, inBranch = false;
+    const stopAt = cvRoot || doc.body;
+    for (let cur = t; cur && cur !== stopAt; cur = cur.parentElement) {
+      const lv = ga(cur, LV0);
+      if (!row && (lv === '2' || ga(cur, LVH) === '1')) row = cur;
+      if (lv === '1') { if (!l1 && row) l1 = cur; inBranch = true; }
+      else if (lv === '0') { if (!l0 && row) l0 = cur; inBranch = true; break; }
+    }
+    if (!row) { if (hotBranch.size && !inBranch) clearHot(); return; }
     const next = new Set();
-    const l1 = cl(row, `[${LV0}="1"]`), l0 = cl(row, `[${LV0}="0"]`);
     if (l1) next.add(l1);
     if (l0) next.add(l0);
     for (const el of Array.from(hotBranch)) if (!next.has(el)) { ra(el, LVB); hotBranch.delete(el); }
@@ -634,8 +663,14 @@ function createCelebrateFx(ctx = {}) {
   };
   const onPointerOut = (ev) => {
     if (dead || !hotBranch.size) return;
-    const rel = ev?.relatedTarget;
-    if (!rel || !cl(rel, `[${LV0}="0"], [${LV0}="1"]`)) clearHot();
+    const rel = ev?.relatedTarget?.nodeType === 1 ? ev.relatedTarget : ev?.relatedTarget?.parentElement;
+    if (!rel) { clearHot(); return; }
+    let keep = false;
+    for (let cur = rel; cur && cur !== doc.body; cur = cur.parentElement) {
+      const lv = ga(cur, LV0);
+      if (lv === '0' || lv === '1') { keep = true; break; }
+    }
+    if (!keep) clearHot();
   };
   const onClick = (ev) => {
     if (dead) return;
@@ -720,6 +755,7 @@ function createCelebrateFx(ctx = {}) {
     clearHot();
     for (const el of tagged) { ra(el, LV0); ra(el, LVH); ra(el, LVL); ra(el, LVB); }
     tagged.clear(); liveTrack.clear(); dialClicks.length = 0;
+    cvRoots = []; treeCounts = { l0: 0, l1: 0, l2: 0, l3: 0, live: 0 };
   }
 
   sync();

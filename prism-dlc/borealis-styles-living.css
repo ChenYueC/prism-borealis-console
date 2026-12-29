@@ -176,15 +176,15 @@ html[data-ag-theme-id="borealis"]:is([data-ag-borealis-motion="off"],[data-ag-bo
 .ag-br-ambient-wave.is-front,.ag-br-ambient-dots-canvas{display:none!important}
 .ag-br-lv-ripple-bar,.ag-br-lv-flower-bloom .v4-done-flower-svg,.ag-br-lv-comp-press,.ag-br-lv-msg-launch,.ag-br-lv-stamp-ring,.ag-br-lv-stamp-mark,.ag-br-lv-artifact-born,.ag-br-lv-glaze-beam,.ag-br-lv-confetti-bit,.ag-br-lv-copy-check,.ag-br-lv-empty-shake,.ag-br-lv-dial-hour,.ag-br-lv-dial-spin .v4-masthead-dial-svg,.ag-br-deep-note,.ag-br-sub-swap,.ag-br-title-flip,.ag-br-swarm-odo[data-dir="up"]::before,.ag-br-swarm-odo[data-dir="down"]::before,.ag-br-swarm-odo[data-dir="up"] .ag-br-swarm-cur,.ag-br-swarm-odo[data-dir="down"] .ag-br-swarm-cur{animation-duration:.001ms!important;animation-iteration-count:1!important}
 [data-testid="conversation-navigator"] [data-testid="conversation-navigator-turn"]>span,[data-testid="conversation-navigator"] [data-testid="conversation-navigator-group"]>span{transform:none!important;transition-duration:.001ms!important}
-.ag-br-tool-icon,.ag-br-tool-icon :is(.sc-a,.sc-p),[data-ag-br-same-run="cont"] .ag-br-tool-icon[data-step-phase="done"] .ag-br-sculpt-svg{transition-duration:0ms!important}
+.ag-br-tool-icon,.ag-br-tool-icon .sc-a,.ag-br-tool-icon .sc-p,[data-ag-br-same-run="cont"] .ag-br-tool-icon[data-step-phase="done"] .ag-br-sculpt-svg{transition-duration:0ms!important}
 }
-html[data-ag-theme-id="borealis"][data-ag-cs-perf-mode="eco"]:not(#_):not(#_) :is(.ag-br-tool-icon,.ag-br-tool-icon :is(.sc-a,.sc-p),[data-ag-br-same-run="cont"] .ag-br-tool-icon[data-step-phase="done"] .ag-br-sculpt-svg){transition-duration:0ms!important}
+html[data-ag-theme-id="borealis"][data-ag-cs-perf-mode="eco"]:not(#_):not(#_){.ag-br-tool-icon,.ag-br-tool-icon .sc-a,.ag-br-tool-icon .sc-p,[data-ag-br-same-run="cont"] .ag-br-tool-icon[data-step-phase="done"] .ag-br-sculpt-svg{transition-duration:0ms!important}}
 @media (prefers-reduced-motion:reduce){
 html[data-ag-theme-id="borealis"]:not([data-ag-cs-ignore-rm="1"],[data-ag-borealis-motion="full"],[data-ag-borealis-motion="standard"],[data-ag-borealis-motion="ultra"],[data-ag-cs-motion="standard"],[data-ag-cs-motion="ultra"]):not(#_):not(#_):not(#_){
 .ag-br-masthead-particle,.ag-br-ambient-host{display:none!important;animation:none!important}
 .ag-br-sb-morph-plate{scale:.72!important;opacity:0!important;transition-duration:.001ms!important}
 .ag-br-sb-disc{transition-duration:.001ms!important}
-.ag-br-tool-icon,.ag-br-tool-icon :is(.sc-a,.sc-p),[data-ag-br-same-run="cont"] .ag-br-tool-icon[data-step-phase="done"] .ag-br-sculpt-svg{transition-duration:0ms!important}
+.ag-br-tool-icon,.ag-br-tool-icon .sc-a,.ag-br-tool-icon .sc-p,[data-ag-br-same-run="cont"] .ag-br-tool-icon[data-step-phase="done"] .ag-br-sculpt-svg{transition-duration:0ms!important}
 .ag-br-lv-ripple-bar,.ag-br-lv-msg-launch,.ag-br-lv-glaze-beam,.ag-br-lv-confetti-bit,.ag-br-lv-empty-shake,.ag-br-lv-dial-hour,.ag-br-lv-dial-spin .v4-masthead-dial-svg,.ag-br-deep-note,.ag-br-sub-swap,.ag-br-title-flip,.ag-br-swarm-odo[data-dir="up"]::before,.ag-br-swarm-odo[data-dir="down"]::before,.ag-br-swarm-odo[data-dir="up"] .ag-br-swarm-cur,.ag-br-swarm-odo[data-dir="down"] .ag-br-swarm-cur{animation-duration:.001ms!important;animation-iteration-count:1!important}
 }
 }
@@ -204,5 +204,4 @@ html[data-ag-theme-id="borealis"] [data-testid="aux-pane-split"] > div:last-chil
 }
 
 /* Keep maximized side-panel tabs clickable when an overlaid main header sits underneath (#522 parity). */
-html[data-ag-theme-id="borealis"] [data-split-overlaid="true"] :is([data-main-content-header],[data-main-content-header]>div,[data-main-content-header] [style*="app-region: drag" i],[data-main-content-header] [style*="app-region:drag" i]){-webkit-app-region:none!important;app-region:none!important}
-html[data-ag-theme-id="borealis"] :is(.agy-aux-tab,[data-testid="side-panel-tab-strip-scroller"],[data-testid="side-panel-custom-extra-header"],[data-testid="side-panel-custom-trailing-tabs"]){-webkit-app-region:no-drag!important;app-region:no-drag!important}
+html[data-ag-theme-id="borealis"] [data-split-overlaid="true"]{[data-main-content-header],[data-main-content-header]>div,[data-main-content-header] div[style*="app-region: drag" i],[data-main-content-header] div[style*="app-region:drag" i],[data-main-content-header] header[style*="app-region: drag" i],[data-main-content-header] header[style*="app-region:drag" i]{-webkit-app-region:none!important;app-region:none!important}}

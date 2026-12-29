@@ -53,7 +53,7 @@ if(base.p)ap(s,ap(sn(d,'g',{class:'sc-p',fill:'var(--sc-a)'}),sn(d,'path',{d:bas
 return s;
 }
 const CV_SEL='[data-testid="conversation-view"],[data-testid="subagent-tab-conversation"],[data-testid="side-question-tab-conversation"]';
-const TH_IN=`${WFC},${TCT}`,RP_IN=td('planner-response-text','agent-response'),TB_IN=td('cascade-system-message-toolbar'),IM_IN='.inline-pill img,button[title="Swarm"] img';
+const TH_IN=`${WFC},${TCT}`,RP_IN=td('planner-response-text','agent-response'),TB_IN=td('cascade-system-message-toolbar');
 const NS_SEL=`${SP_S},.ag-cs-thinking-spark`,FB_SPIN=`${SP_S},.animate-spin`,SH_SEL='[data-ag-br-status-replaced="1"],[data-ag-br-swarm-hidden-native="1"],[data-ag-br-orig-icon-hidden="1"]';
 const STR_SEL=`${td('input-cancel-button','stop-button')},[data-ag-cs-thought-streaming="1"],[data-op-thought-state="streaming"]`;
 const RUN_EXCL_S=`${WFC},${TGC},${SGC}`,RUN_STOP_S=`${TN_S},${CV_SEL},${AVP}`;
@@ -145,7 +145,7 @@ const isSuspFn=typeof opts.isSuspended==='function'?opts.isSuspended:()=>false;
 let dead=false,pol='dark',susp=false,mId=1,tObs=null,tRoot=null,tTmr=0,pSig='';
 const ths=new Map(),tls=new Map(),bgs=new Map(),tds=new Map(),cpBtns=new Map();
 const sLs=new Set(),hSv=new Set(),mFt=new Set(),tms=new Set(),seals=new Set();
-const rfM=new WeakMap(),tbK=new WeakMap(),anTms=new WeakMap(),eIm=new WeakSet(),sealMap=new WeakMap(),doneTh=new WeakSet(),doneTl=new WeakSet(),doneTd=new WeakSet(),doneFt=new WeakSet();
+const rfM=new WeakMap(),tbK=new WeakMap(),anTms=new WeakMap(),sealMap=new WeakMap(),doneTh=new WeakSet(),doneTl=new WeakSet(),doneTd=new WeakSet(),doneFt=new WeakSet();
 const addTmr=(fn,ms)=>{const id=root.setTimeout?.(()=>{tms.delete(id);fn(id);},ms);if(id)tms.add(id);return id;};
 const clearAnneal=(el)=>{if(!el)return;const p=anTms.get(el);if(p){root.clearTimeout?.(p);tms.delete(p);anTms.delete(el);}ra(el,AN_A);ra(el,RFA);};
 const pulseAnneal=(el)=>{
@@ -521,9 +521,8 @@ if(isF||(inf.gm>0&&inf.mn))doneFt.add(sb);
 }
 if(entering.length)addTmr(()=>{for(const bg of entering)bg.classList.remove('is-entering');},260);
 }
-function syncFloat(cvsA,tailOnly){
+function syncFloat(){
 if(!doc?.querySelectorAll)return;
-for(const im of qCvs(tailOnly?recentScopes(cvsA||qa(doc,CV_SEL)):(cvsA||qa(doc,CV_SEL)),IM_IN)){if(eIm.has(im))continue;eIm.add(im);if(ga(im,'loading')==='lazy'||ga(im,'decoding')==='async')try{im.loading='eager';im.decoding='sync';ra(im,'loading');im.decode?.().catch?.(()=>{});}catch{}}
 for(const el of sLs)if(!el||el.isConnected===false)sLs.delete(el);
 const slS=`${td('selection-toolbar')},.agy-selection-toolbar`;if(!qs(doc,slS))return;
 for(const b of qa(doc,`${slS} button`)){if(!b||qs(b,'.ag-br-sel-label-wrap'))continue;const lb=String(ga(b,'aria-label')||ga(b,'title')||'').trim();if(!lb||lb.length>16||String(b.textContent||'').trim())continue;const w=ap(mk(doc,'span','ag-br-sel-label-wrap',{[OW]:'1',[AH]:'true'}),mk(doc,'span','ag-br-sel-label',null,lb));b.appendChild(w);sLs.add(w);}
@@ -533,10 +532,10 @@ let prevCvRef=null;
 function sync(nPol,nSusp,scope){
 if(dead)return;const nm=nPol==='light'?'light':'dark',pc=nm!==pol;pol=nm;if(typeof nSusp==='boolean')susp=nSusp;
 prune();const cvs=scope?.querySelectorAll?[scope]:qa(doc,CV_SEL);
-if(!cvs.length){prevCvRef=null;ths.forEach((_,h)=>unTh(h));tls.forEach((_,r)=>unTl(r));tds.forEach((_,it)=>unTodo(it));bgs.forEach((rec,sb)=>{if(!sb||sb.isConnected===false){rm(rec?.bg);bgs.delete(sb);}});mods.stepMorph?.pruneScrollBottoms?.(new Set());offTObs();syncFloat(cvs);return;}
+if(!cvs.length){prevCvRef=null;ths.forEach((_,h)=>unTh(h));tls.forEach((_,r)=>unTl(r));tds.forEach((_,it)=>unTodo(it));bgs.forEach((rec,sb)=>{if(!sb||sb.isConnected===false){rm(rec?.bg);bgs.delete(sb);}});mods.stepMorph?.pruneScrollBottoms?.(new Set());offTObs();syncFloat();return;}
 const str=Boolean(qs(doc,STR_SEL)),sameCv=cvs[0]===prevCvRef;prevCvRef=cvs[0];
 const tailOnly=!pc&&sameCv&&Boolean(scope||isStreamBurst(doc));
-syncTools(cvs,str,pc,tailOnly);syncThink(cvs,str,tailOnly);syncTodoGlyphs(cvs,tailOnly);syncFooters(cvs,str,tailOnly);syncFloat(cvs,tailOnly);syncScrollBottom();
+syncTools(cvs,str,pc,tailOnly);syncThink(cvs,str,tailOnly);syncTodoGlyphs(cvs,tailOnly);syncFooters(cvs,str,tailOnly);syncFloat();syncScrollBottom();
 mods.stepMorph?.syncMotion?.();
 }
 function setSuspended(flag){const nx=Boolean(flag);if(nx===susp)return;susp=nx;mods.stepMorph?.syncMotion?.();if(!susp){syncThink();syncTodoGlyphs();syncFooters();syncScrollBottom();}}

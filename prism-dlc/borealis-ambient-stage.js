@@ -169,8 +169,8 @@ function create(ctx = {}) {
   let motionLevel = 'ultra', preset = 'terracotta', polarity = 'light';
   let running = false, vtPaused = false, localBlur = false, browserHole = false, active = false, scrolling = false, dragging = false;
   let dotRaf = 0, dotResumeTmr = 0, dotResizeTmr = 0, scrollTmr = 0;
-  let dotHovering = false, dotActive = false, dotTracking = false, dotInitDrawn = false, dotNeedsRedraw = false, dotPendingResume = false;
-  let dotPresence = 0, lastDotTick = 0, scrollParallaxY = 0, targetParallaxY = 0, lastAttrPar = '0';
+  let dotHovering = false, dotActive = false, dotTracking = false, dotInitDrawn = false, dotNeedsRedraw = false, dotPendingResume = false, dotsAtRest = true;
+  let dotPresence = 0, lastDotTick = 0, lastDotDraw = 0, scrollParallaxY = 0, targetParallaxY = 0, lastDrawnPar = NaN, lastAttrPar = '0', lastAttrAct = '0', lastParAt = -1000;
   let targetX = 0, targetY = 0, ringX = 0, ringY = 0, pendX = -9999, pendY = -9999, pendDirty = false;
   let dotW = 0, dotH = 0, dotDpr = 1, dotCw = 0, dotCh = 0, dotsDirty = false, dotField = null;
   let lastDotsDrawn = 0, lastAttrDrawn = 0, lastAttrAt = 0, inDotStep = false;
@@ -187,6 +187,10 @@ function create(ctx = {}) {
     return 'ultra';
   };
   const blurred = () => localBlur || ga(de(doc), 'data-ag-cs-win-blur') === '1';
+  const frameMin = () => {
+    const h = de(doc), pm = ga(h, 'data-ag-cs-perf-mode');
+    return (ga(h, 'data-ag-br-battery') === 'on' || ga(h, 'data-ag-cs-battery') === 'on' || pm === 'eco' || blurred()) ? 32.5 : 15.5;
+  };
   const isBusGuarded = () => Boolean(rHost?.__agPrismDomBus?.isTransitionGuarded?.() || root?.__agPrismDomBus?.isTransitionGuarded?.());
   const wSpec = () => (WAVE_PALETTE[polarity] || WAVE_PALETTE.light)[preset] || WAVE_PALETTE.light.terracotta;
 
@@ -225,6 +229,11 @@ function create(ctx = {}) {
         return;
       }
       const now = typeof ts === 'number' && ts > 0 ? ts : nowMs();
+      const fMin = frameMin();
+      if (lastWaveTick > 0 && now >= lastWaveTick && (now - lastWaveTick) < fMin) {
+        if (running || waveEnergy > 0) waveRaf = raf(stepWave);
+        return;
+      }
       const dt = lastWaveTick > 0 ? Math.min(0.08, Math.max(0.001, (now - lastWaveTick) / 1000)) : 0.016;
       lastWaveTick = now;
       const target = running ? 1 : 0;
@@ -285,12 +294,17 @@ function create(ctx = {}) {
 
   function setDotAttrs(act, drawn, force = false, now = 0) {
     if (!dotsCanvas) return;
-    if (act !== dotActive || force) sa(dotsCanvas, 'data-dot-active', act ? '1' : '0');
-    if (force || act !== dotActive || (lastAttrDrawn === 0 && drawn > 0) || (now - lastAttrAt >= 240 && Math.abs(drawn - lastAttrDrawn) >= 4)) {
+    const actS = act ? '1' : '0';
+    if (actS !== lastAttrAct || (force && ga(dotsCanvas, 'data-dot-active') !== actS)) {
+      sa(dotsCanvas, 'data-dot-active', actS); lastAttrAct = actS;
+    }
+    if ((force && drawn !== lastAttrDrawn) || act !== dotActive || (lastAttrDrawn === 0 && drawn > 0) || (now - lastAttrAt >= 240 && Math.abs(drawn - lastAttrDrawn) >= 4)) {
       sa(dotsCanvas, 'data-dot-drawn', String(drawn)); lastAttrDrawn = drawn; lastAttrAt = now;
     }
     const ps2 = String(Math.round(scrollParallaxY * 10) / 10);
-    if (force || ps2 !== lastAttrPar) { sa(dotsCanvas, 'data-dot-parallax', ps2); lastAttrPar = ps2; }
+    if (ps2 !== lastAttrPar && ((force && !scrolling) || now === 0 || now - lastParAt >= 200)) {
+      sa(dotsCanvas, 'data-dot-parallax', ps2); lastAttrPar = ps2; lastParAt = now;
+    }
   }
   function clearDotCanvas() {
     if (dotCtx && dotCw > 0 && dotCh > 0) { try { dotCtx.setTransform(1, 0, 0, 1, 0, 0); dotCtx.clearRect(0, 0, dotCw, dotCh); } catch {} }
@@ -299,7 +313,7 @@ function create(ctx = {}) {
     const wasRunning = Boolean(dotRaf || dotActive);
     if (dotRaf) { caf(dotRaf); dotRaf = 0; }
     clrT(dotResumeTmr); dotResumeTmr = 0;
-    lastDotTick = 0;
+    lastDotTick = 0; lastDotDraw = 0;
     if (wasRunning) dotPendingResume = true;
     const wasAct = dotActive; dotActive = false;
     if (wasAct) setDotAttrs(false, lastDotsDrawn, true, 0);
@@ -307,8 +321,8 @@ function create(ctx = {}) {
   function stopDots(clear = true) {
     if (dotRaf) { caf(dotRaf); dotRaf = 0; }
     clrT(dotResumeTmr); dotResumeTmr = 0;
-    dotHovering = false; dotTracking = false; dotPresence = 0; lastDotTick = 0; lastDotsDrawn = 0; pendDirty = false;
-    dotPendingResume = false;
+    dotHovering = false; dotTracking = false; dotPresence = 0; lastDotTick = 0; lastDotDraw = 0; lastDotsDrawn = 0; pendDirty = false;
+    dotPendingResume = false; dotsAtRest = true; lastDrawnPar = NaN; lastParAt = -1000;
     if (dotField) { dotField.ps.fill(0); dotField.pox.fill(0); dotField.poy.fill(0); }
     if (clear) { clearDotCanvas(); dotInitDrawn = false; }
     const wasAct = dotActive; dotActive = false;
@@ -322,7 +336,7 @@ function create(ctx = {}) {
     const cw = Math.max(1, Math.round(w * dpr)), ch = Math.max(1, Math.round(h * dpr));
     if (cw !== dotCw || ch !== dotCh) { dotsCanvas.width = cw; dotsCanvas.height = ch; dotCw = cw; dotCh = ch; dotDpr = dpr; }
     if (!dotField || dotsDirty || Math.abs(w - dotW) >= 8 || Math.abs(h - dotH) >= 8) {
-      dotW = w; dotH = h; dotsDirty = false; dotField = buildPoissonField(w, h);
+      dotW = w; dotH = h; dotsDirty = false; dotField = buildPoissonField(w, h); dotsAtRest = true; lastDrawnPar = NaN;
     }
     return true;
   }
@@ -352,6 +366,11 @@ function create(ctx = {}) {
         return;
       }
       const now = typeof ts === 'number' && ts > 0 ? ts : nowMs();
+      const fMin = frameMin();
+      if (dotInitDrawn && !dotNeedsRedraw && lastDotDraw > 0 && now >= lastDotDraw && (now - lastDotDraw) < fMin) {
+        dotRaf = raf(stepDots);
+        return;
+      }
       if (!cvRectCache || dotsDirty || now - rectCacheAt > 1200) { cvRectCache = cvEl?.getBoundingClientRect?.() || null; rectCacheAt = now; }
       if (!cvRectCache || cvRectCache.width <= 0 || cvRectCache.height <= 0) return;
       if (pendDirty) { targetX = pendX - cvRectCache.left; targetY = pendY - cvRectCache.top; pendDirty = false; }
@@ -374,12 +393,38 @@ function create(ctx = {}) {
       else dotPresence += pDiff * (1 - Math.exp(-dt / (dotHovering ? 0.05 : 0.14)));
       if (dotTracking) { ringX = targetX; ringY = targetY; }
 
-      const sLerp = 1 - Math.exp(-dt / DOT_TAU_SCALE), pLerp = 1 - Math.exp(-dt / DOT_TAU_PUSH);
       const f = dotField, { n, px, py, pj, pOrg, ps, pox, poy, nearIdx, nearSy, bHead, bNext } = f;
       const wrapH = dotH + DOT_PAD * 2, rFar2 = DOT_R_FAR * DOT_R_FAR;
       const hasField = dotTracking && dotPresence > 0.001;
       const ctx2 = dotCtx, isDark = polarity === 'dark';
       const farStyle = isDark ? DOT_FAR_STYLE.dark : DOT_FAR_STYLE.light;
+      const useArc = typeof ctx2.arc === 'function';
+
+      if (!hasField && dotsAtRest) {
+        if (dotInitDrawn && !dotNeedsRedraw && scrollParallaxY === lastDrawnPar) {
+          dotPendingResume = false; lastDotTick = 0; dotActive = false;
+          setDotAttrs(false, 0, !scrolling, now);
+          return;
+        }
+        ctx2.setTransform(dotDpr, 0, 0, dotDpr, 0, 0);
+        ctx2.clearRect(0, 0, dotW, dotH);
+        ctx2.fillStyle = farStyle;
+        ctx2.globalAlpha = 1;
+        ctx2.beginPath();
+        for (let i = 0; i < n; i += 1) {
+          let sy = py[i] - scrollParallaxY + DOT_PAD;
+          sy = sy - Math.floor(sy / wrapH) * wrapH - DOT_PAD;
+          if (useArc) { ctx2.moveTo(px[i] + DOT_FAR_R, sy); ctx2.arc(px[i], sy, DOT_FAR_R, 0, TWO_PI); }
+          else if (ctx2.fillRect) { ctx2.fillRect(px[i] - DOT_FAR_R, sy - DOT_FAR_R, DOT_FAR_R * 2, DOT_FAR_R * 2); }
+        }
+        if (useArc && typeof ctx2.fill === 'function') ctx2.fill();
+        dotInitDrawn = true; dotNeedsRedraw = false; dotPendingResume = false;
+        lastDotDraw = now; lastDrawnPar = scrollParallaxY; lastDotsDrawn = 0; lastDotTick = 0; dotActive = false;
+        setDotAttrs(false, 0, !scrolling, now);
+        return;
+      }
+
+      const sLerp = 1 - Math.exp(-dt / DOT_TAU_SCALE), pLerp = 1 - Math.exp(-dt / DOT_TAU_PUSH);
       const bAlpha = isDark ? DOT_BUCKET_ALPHA.dark : DOT_BUCKET_ALPHA.light;
       const bColor = isDark ? DOT_BUCKET_COLOR.dark : DOT_BUCKET_COLOR.light;
       bHead.fill(-1);
@@ -389,9 +434,8 @@ function create(ctx = {}) {
       ctx2.fillStyle = farStyle;
       ctx2.globalAlpha = 1;
       ctx2.beginPath();
-      const useArc = typeof ctx2.arc === 'function';
 
-      let nearN = 0, maxDelta = 0;
+      let nearN = 0, maxDelta = 0, anyLive = false;
       for (let i = 0; i < n; i += 1) {
         let sy = py[i] - scrollParallaxY + DOT_PAD;
         sy = sy - Math.floor(sy / wrapH) * wrapH - DOT_PAD;
@@ -421,6 +465,7 @@ function create(ctx = {}) {
           if (tox === 0 && Math.abs(nox) < 0.04) nox = 0;
           if (toy === 0 && Math.abs(noy) < 0.04) noy = 0;
           ps[i] = ns; pox[i] = nox; poy[i] = noy;
+          if (ns > 0 || nox !== 0 || noy !== 0) anyLive = true;
           const ds = Math.abs(ns - prevS), dox = Math.abs(nox - prevOx) * 0.02, doy = Math.abs(noy - prevOy) * 0.02;
           const dm = ds > dox ? (ds > doy ? ds : doy) : (dox > doy ? dox : doy);
           if (dm > maxDelta) maxDelta = dm;
@@ -460,11 +505,13 @@ function create(ctx = {}) {
       }
 
       dotInitDrawn = true; dotNeedsRedraw = false; dotPendingResume = false;
+      lastDotDraw = now; lastDrawnPar = scrollParallaxY;
+      dotsAtRest = !hasField && !anyLive && dotPresence === 0;
       lastDotsDrawn = nearN;
       if (Math.abs(targetP - dotPresence) < 0.005 && maxDelta < 0.0025) {
         if (!dotHovering && dotPresence === 0) dotTracking = false;
         lastDotTick = 0; dotActive = false;
-        setDotAttrs(false, nearN, true, now);
+        setDotAttrs(false, nearN, !scrolling, now);
         return;
       }
       setDotAttrs(true, nearN, false, now);
@@ -484,13 +531,17 @@ function create(ctx = {}) {
   };
   const onVpScroll = () => {
     if (dead || !active) return;
+    let changed = false;
     if (vpEl) {
       const st = Number(vpEl.scrollTop);
-      if (Number.isFinite(st)) targetParallaxY = st * DOT_PARALLAX;
+      if (Number.isFinite(st)) {
+        const np = st * DOT_PARALLAX;
+        if (targetParallaxY === null || Math.abs(np - targetParallaxY) >= 0.05) { targetParallaxY = np; changed = true; }
+      }
     }
-    ensureDotsScheduled();
     scrolling = true; stopWave();
-    clrT(scrollTmr); scrollTmr = setT(() => { scrollTmr = 0; scrolling = false; cvRectCache = null; syncWaveLoop(); }, 160);
+    if (changed || !dotInitDrawn) ensureDotsScheduled();
+    clrT(scrollTmr); scrollTmr = setT(() => { scrollTmr = 0; scrolling = false; cvRectCache = null; if (targetParallaxY !== null && scrollParallaxY !== targetParallaxY) ensureDotsScheduled(); setDotAttrs(dotActive, lastDotsDrawn, true, nowMs()); syncWaveLoop(); }, 160);
   };
 
   const navItems = (el) => { if (!el) return []; const a = qsa(el, '[data-testid="conversation-navigator-turn"],[data-testid="conversation-navigator-group"]'); if (a.length) return Array.from(a); const b = qsa(el, 'button,a,[role="button"]'); return b.length ? Array.from(b) : Array.from(qsa(el, 'li')); };

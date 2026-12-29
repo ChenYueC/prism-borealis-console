@@ -109,6 +109,34 @@ function mountSubCss(doc, id, text) {
 
 const SET_LIVE_SEL = '[data-testid="settings-main-scroller"],[data-testid="settings-sidebar"],[role="dialog"]:not(#ag-br-qs-popover,.animate-overview-panel,[data-state="closed"],[aria-hidden="true"]),[role="alertdialog"]:not([data-state="closed"],[aria-hidden="true"]),#ag-br-account-hero,[data-ag-cs-settings-dlg="1"]';
 const STOP_LIVE_SEL = '[data-testid="input-cancel-button"],[data-testid="stop-button"]';
+const PROSE_TAGS = new Set([
+  'P', 'PRE', 'CODE', 'UL', 'OL', 'LI', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6',
+  'BLOCKQUOTE', 'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TH', 'TD',
+  'STRONG', 'EM', 'B', 'I', 'S', 'U', 'BR', 'HR', 'MARK', 'SMALL', 'SUB', 'SUP',
+  'DEL', 'INS', 'IMG', 'SVG', 'PATH', 'G', 'CIRCLE', 'RECT', 'LINE', 'POLYLINE', 'POLYGON',
+]);
+const SPECIAL_CLS_RE = /\b(?:ag-|agy-|aux-|toast|quick-input|floating-comment|scrollbar-markers|animate-overview|pd-theme-ext)/;
+
+function isPlainProseNode(el) {
+  const tag = String(el.tagName || '').toUpperCase();
+  const childCount = el.childElementCount ?? el.children?.length ?? (el.firstElementChild ? 2 : 0);
+  const isInlineSpan = tag === 'SPAN' && (!el.firstElementChild || (childCount === 1 && PROSE_TAGS.has(String(el.firstElementChild.tagName || '').toUpperCase())));
+  if (!isInlineSpan && !PROSE_TAGS.has(tag)) return false;
+  if (el.id || el.hasAttribute?.('role') || el.hasAttribute?.('data-testid')) return false;
+  if (
+    el.hasAttribute?.('data-base-ui-portal')
+    || el.hasAttribute?.('data-base-ui-popup')
+    || el.hasAttribute?.('data-radix-menu-content')
+    || el.hasAttribute?.('data-hover-card-popup')
+    || el.hasAttribute?.('data-peek-surface')
+    || el.hasAttribute?.('data-side-panel-body')
+    || el.hasAttribute?.('data-ag-cs-overview-shell')
+    || el.hasAttribute?.('data-ag-vtabs-strip')
+  ) return false;
+  const cls = typeof el.className === 'string' ? el.className : (el.getAttribute?.('class') || '');
+  if (cls && SPECIAL_CLS_RE.test(cls)) return false;
+  return true;
+}
 
 function isElVis(el, isAux) {
   if (!el || el.isConnected === false) return false;
@@ -134,7 +162,7 @@ function isElVis(el, isAux) {
     if (isAux && d > 0 && cur.getAttribute?.('data-testid') === 'aux-pane-split') break;
   }
   if (isF(el.checkVisibility)) {
-    try { if (!el.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true })) return false; } catch {}
+    try { return Boolean(el.checkVisibility({ checkOpacity: false, checkVisibilityCSS: true })); } catch {}
   }
   if (isF(el.getBoundingClientRect)) {
     try {
@@ -211,6 +239,11 @@ function createBusRouter(doc, opts = {}) {
   let tfT = 0;
   let lastAuxAt = 0;
   let lastAuxVal = false;
+  let lastPopAt = 0;
+  let lastPopVal = false;
+  let lastSetAt = 0;
+  let lastSetVal = false;
+  let lastPtrOutAt = 0;
   let lastConvMutAt = 0;
   let burstUntil = 0;
   let lastStopChkAt = 0;
@@ -252,9 +285,23 @@ function createBusRouter(doc, opts = {}) {
       return lastAuxVal;
     }
     if (k === 'pop') {
-      if (hasLivePop(doc) || hasLiveListbox(doc)) {
+      const t = nowMs();
+      let baseLive;
+      if (lastPopAt > 0 && t - lastPopAt < 180) {
+        baseLive = lastPopVal;
+      } else {
+        baseLive = hasLivePop(doc) || hasLiveListbox(doc);
+        lastPopVal = baseLive;
+        lastPopAt = t;
+      }
+      if (baseLive) {
         exitRetry.pop = 0;
         return true;
+      }
+      const popEl = doc?.getElementById?.(SHEET_META.pop.id);
+      if (popEl && popEl.disabled) {
+        exitRetry.pop = 0;
+        return false;
       }
       if (!hasRunningPopExit(doc)) {
         exitRetry.pop = 0;
@@ -262,7 +309,13 @@ function createBusRouter(doc, opts = {}) {
       }
       return exitRetry.pop < 3;
     }
-    if (k === 'set') return hasLiveSet(doc);
+    if (k === 'set') {
+      const t = nowMs();
+      if (lastSetAt > 0 && t - lastSetAt < 180) return lastSetVal;
+      lastSetVal = hasLiveSet(doc);
+      lastSetAt = t;
+      return lastSetVal;
+    }
     return false;
   };
   function scheduleReclaim(k, delayMs = 540, retries = 0) {
@@ -280,6 +333,8 @@ function createBusRouter(doc, opts = {}) {
       }
       if (k === 'pop') {
         const baseLive = hasLivePop(doc) || hasLiveListbox(doc);
+        lastPopVal = baseLive;
+        lastPopAt = nowMs();
         if (baseLive) {
           exitRetry.pop = 0;
           setSheetEnabled(k, true);
@@ -297,6 +352,8 @@ function createBusRouter(doc, opts = {}) {
         setSheetEnabled(k, false);
         return;
       }
+      if (k === 'aux') lastAuxAt = 0;
+      else if (k === 'set') lastSetAt = 0;
       const live = isSheetLive(k);
       setSheetEnabled(k, live);
       if (live && retries > 0) scheduleReclaim(k, 420, retries - 1);
@@ -304,7 +361,9 @@ function createBusRouter(doc, opts = {}) {
   }
   function warmSheet(k, ms = 520, retries = 0) {
     if (dead || !hasSheet[k] || k === 'home' || k === 'ws') return;
-    if (k === 'pop') exitRetry.pop = 0;
+    if (k === 'pop') { exitRetry.pop = 0; lastPopAt = 0; }
+    else if (k === 'set') lastSetAt = 0;
+    else if (k === 'aux') lastAuxAt = 0;
     const dur = Math.max(120, Math.min(580, Number(ms) || 520));
     const until = Date.now() + dur;
     if (until > keepUntil[k]) keepUntil[k] = until;
@@ -418,6 +477,7 @@ function createBusRouter(doc, opts = {}) {
   }
   function syncOnAdded(node) {
     if (dead || !node || node.nodeType !== 1) return;
+    if (isPlainProseNode(node)) return;
     if (isOwnedNode(node) && !mtOf(node, OWN_POP_ALLOW)) return;
     const hasKids = Boolean(node.firstElementChild);
     const auxEl = hasSheet.aux ? doc?.getElementById?.(SHEET_META.aux.id) : null;
@@ -427,9 +487,10 @@ function createBusRouter(doc, opts = {}) {
     const isSbPop = !inSbList || node.hasAttribute?.('data-base-ui-portal') || node.hasAttribute?.('data-hover-card-popup') || mtOf(node, '[role="menu"],[role="tooltip"],.ag-prism-part-popup,.ag-prism-sidebar-popover,.ag-cs-ctx-menu,.ag-cs-ctx-submenu');
     const hitA = Boolean(!inSbList && auxEl && auxEl.disabled && ((mtOf(node, AUX_LIVE_SEL) && isElVis(node, true)) || (hasKids && hasLiveAux(node))));
     const hitP = Boolean(isSbPop && popEl && popEl.disabled && ((mtOf(node, POP_LIVE_SEL) && isElVis(node, false)) || (hasKids && hasLivePop(node))));
-    if (!inSbList) lastAuxAt = 0;
+    if (!inSbList) { lastAuxAt = 0; lastSetAt = 0; }
     if (hitA) { lastAuxVal = true; lastAuxAt = nowMs(); setSheetEnabled('aux', true); }
-    if (hitP) setSheetEnabled('pop', true);
+    if (hitP) { lastPopVal = true; lastPopAt = nowMs(); setSheetEnabled('pop', true); }
+    else if (isSbPop) lastPopAt = 0;
     const isHot = mtOf(node, HOT_QUICK_SEL);
     if (isStreamBurst() && !hitA && !hitP) {
       if (inSb || isHot) {
@@ -460,6 +521,7 @@ function createBusRouter(doc, opts = {}) {
     const checkSet = setEl && !setEl.disabled;
     if (!checkPop && !checkAux && !checkSet) return;
     if (checkPop && (role === 'tooltip' || role === 'menu' || role === 'dialog' || role === 'listbox' || id === 'ag-br-qs-popover' || id === 'ag-prism-overlay-portal' || tid.includes('menu') || tid.includes('tooltip') || node.hasAttribute?.('data-base-ui-portal') || mtOf(node, OWN_POP_ALLOW) || hasKids)) {
+      lastPopAt = 0;
       if (!rcT.pop) scheduleReclaim('pop', 180, 1);
     }
     if (checkAux && (tid.includes('overview') || tid.includes('diff') || tid.includes('artifact') || tid.includes('terminal') || tid.includes('customizations') || node.hasAttribute?.('data-side-panel-body') || hasKids)) {
@@ -467,6 +529,7 @@ function createBusRouter(doc, opts = {}) {
       if (!rcT.aux) scheduleReclaim('aux', 220, 2);
     }
     if (checkSet && (role === 'dialog' || role === 'alertdialog' || tid.includes('settings') || id === 'ag-br-account-hero' || hasKids)) {
+      lastSetAt = 0;
       if (!rcT.set) scheduleReclaim('set', 180, 1);
     }
   }
@@ -622,17 +685,17 @@ function createBusRouter(doc, opts = {}) {
     else if (clOf(t, POP_TRIG_SEL)) warmSheet('pop', ms);
     if (clOf(t, AUX_TRIG_SEL)) warmSheet('aux', ms);
   };
-  const onPtrEnter = (ev) => {
-    if (dead) return;
-    warmByTarget(ev?.target, 420);
-  };
   const onPtrOut = () => {
-    if (dead || !hasSheet.pop) return;
+    if (dead || !hasSheet.pop || rcT.pop) return;
     const popEl = doc?.getElementById?.(SHEET_META.pop.id);
-    if (!popEl || popEl.disabled || !qsOf(doc, '[role="tooltip"],.compact-tooltip')) return;
+    if (!popEl || popEl.disabled) return;
+    const t = nowMs();
+    if (t - lastPtrOutAt < 200) return;
+    lastPtrOutAt = t;
+    if (!qsOf(doc, '[role="tooltip"],.compact-tooltip')) return;
     const rem = keepUntil.pop - Date.now();
     if (rem > 0) scheduleReclaim('pop', Math.max(80, Math.min(580, rem + 80)), 3);
-    else if (!rcT.pop) scheduleReclaim('pop', 260, 3);
+    else scheduleReclaim('pop', 260, 3);
   };
   const onPtrDown = (ev) => {
     if (dead) return;
@@ -647,6 +710,7 @@ function createBusRouter(doc, opts = {}) {
     const k = String(ev.key || '').toLowerCase();
     const mod = ev.ctrlKey || ev.metaKey;
     if (k === 'escape') {
+      lastSetAt = 0; lastPopAt = 0; lastAuxAt = 0;
       scheduleReclaim('set', 420);
       scheduleReclaim('pop', 420);
       scheduleReclaim('aux', 420);
@@ -666,7 +730,6 @@ function createBusRouter(doc, opts = {}) {
     scheduleReclaim('set', 560, 1);
   };
 
-  addL(doc, 'pointerenter', onPtrEnter, true);
   addL(doc, 'pointerout', onPtrOut, true);
   addL(doc, 'pointerdown', onPtrDown, true);
   addL(doc, 'contextmenu', onCtxMenu, true);
@@ -725,6 +788,8 @@ function createBusRouter(doc, opts = {}) {
       if (dragTimer) { root.clearTimeout?.(dragTimer); dragTimer = 0; }
       if (streamTimer) { root.clearTimeout?.(streamTimer); streamTimer = 0; }
       if (tfT) { root.clearTimeout?.(tfT); tfT = 0; }
+      lastAuxAt = lastPopAt = lastSetAt = lastPtrOutAt = 0;
+      lastAuxVal = lastPopVal = lastSetVal = false;
       lastConvMutAt = burstUntil = lastStopChkAt = 0;
       lastStopVal = false;
       pT.clear();

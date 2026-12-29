@@ -222,6 +222,8 @@ for (let i = 0; i < EFFORT_ORDER.length; i += 1) {
 const ef = EFFORT_ORDER[i];
 const seg = mk(doc, 'button', 'ag-br-mp-effort-seg', EFFORT_LABELS_ZH[ef] || EFFORT_LABELS[ef] || ef, { type: 'button', 'data-effort': ef, 'data-visible': 'true' });
 seg.addEventListener('pointerdown', () => { if (ga(seg, 'data-visible') !== 'false') applyPush(segs, seg); });
+seg.addEventListener('pointerup', () => clrPush(segs));
+seg.addEventListener('pointercancel', () => clrPush(segs));
 seg.addEventListener('pointerleave', () => clrPush(segs));
 seg.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); clrPush(segs); if (ga(seg, 'data-visible') !== 'false') onSel(ef); });
 ap(con, seg); segs.push(seg);
@@ -439,7 +441,35 @@ if (p && typeof p.open === 'function') return p.getStatus?.()?.mode !== 'off';
 const st = root.__agPrismPeriodicStub;
 return Boolean(st && st.getStatus?.()?.mode !== 'off');
 };
-const cancelHold = () => { if (!hold) return; if (hold.tm) root.clearTimeout?.(hold.tm); hold = null; };
+let holdBound = false;
+const onMv = (ev) => {
+if (!hold || dead) return;
+const dx = (Number(ev.clientX) || 0) - hold.x, dy = (Number(ev.clientY) || 0) - hold.y;
+if (dx * dx + dy * dy >= 64) { hold.dr = true; cancelHold(); }
+};
+const onUp = () => {
+clrPush();
+const st = hold;
+if (!st || dead) { cancelHold(); return; }
+cancelHold();
+if (st.fl || st.dr || isLocked(st.t, null)) return;
+supUntil = Date.now() + 550;
+if (open && actTrig === st.t) close(false); else tryOpen(st.t);
+};
+const onHoldCancel = () => { clrPush(); cancelHold(); };
+const holdCaps = [['pointermove', onMv], ['pointerup', onUp], ['pointercancel', onHoldCancel]];
+const bindHold = (on) => {
+if (on === holdBound) return;
+holdBound = on;
+const fn = on ? 'addEventListener' : 'removeEventListener';
+for (let i = 0; i < holdCaps.length; i += 1) host?.[fn]?.(holdCaps[i][0], holdCaps[i][1], true);
+};
+const cancelHold = () => {
+bindHold(false);
+if (!hold) return;
+if (hold.tm) root.clearTimeout?.(hold.tm);
+hold = null;
+};
 function openPer(trig, at, pid) {
 close(false); supUntil = Date.now() + 500;
 const p = root.__agPrismPeriodicPicker;
@@ -462,11 +492,13 @@ if (isPerOn() && typeof root.setTimeout === 'function') {
 cancelHold();
 const d = Date.now(), x = Number(ev.clientX) || 0, y = Number(ev.clientY) || 0, p = ev.pointerId;
 const st = { t: trig, d, x, y, p, dr: false, fl: false, tm: 0 };
+hold = st;
+bindHold(true);
 st.tm = root.setTimeout(() => {
 if (hold !== st || dead || isLocked(trig, null)) { cancelHold(); return; }
-st.tm = 0; st.fl = true; hold = null; openPer(trig, d, p);
+st.tm = 0; st.fl = true; hold = null; bindHold(false); openPer(trig, d, p);
 }, 420);
-hold = st; return;
+return;
 }
 } else if (Date.now() <= supUntil) return;
 if (open && actTrig === trig) close(false); else tryOpen(trig);
@@ -474,20 +506,6 @@ return;
 }
 if (open && ev.target && !inPopup(ev.target)) close(false);
 }
-const onMv = (ev) => {
-if (!hold || dead) return;
-const dx = (Number(ev.clientX) || 0) - hold.x, dy = (Number(ev.clientY) || 0) - hold.y;
-if (dx * dx + dy * dy >= 64) { hold.dr = true; cancelHold(); }
-};
-const onUp = () => {
-clrPush();
-const st = hold;
-if (!st || dead) return;
-cancelHold();
-if (st.fl || st.dr || isLocked(st.t, null)) return;
-supUntil = Date.now() + 550;
-if (open && actTrig === st.t) close(false); else tryOpen(st.t);
-};
 const onMd = (ev) => {
 if (dead || (ev.button != null && ev.button !== 0)) return;
 const trig = findTrig(ev);
@@ -526,8 +544,7 @@ selEffort(own.efforts[(Math.max(0, own.efforts.indexOf(selEf)) + dir + own.effor
 };
 const onSc = (ev) => { if (open && !(ev?.target && inPopup(ev.target))) schedPos(); };
 const caps = [
-['pointerdown', (e) => onAct(e, true)], ['pointermove', onMv], ['pointerup', onUp],
-['pointercancel', () => { clrPush(); cancelHold(); }], ['mousedown', onMd], ['click', (e) => onAct(e, false)], ['keydown', onKd],
+['pointerdown', (e) => onAct(e, true)], ['mousedown', onMd], ['click', (e) => onAct(e, false)], ['keydown', onKd],
 ];
 const bind = (add) => {
 const fn = add ? 'addEventListener' : 'removeEventListener';

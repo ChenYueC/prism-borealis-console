@@ -1,114 +1,113 @@
-(function (root) {
+(function(root){
 'use strict';
-if (!root) return;
-const mods = (root.__agPrismBorealisModules = root.__agPrismBorealisModules || {});
-const TWO_PI = Math.PI * 2, SQRT3 = Math.sqrt(3), FLOW_PERIOD_SEC = 1.8;
-const EXACT_ROLES = new Set(['research', 'browser', 'coder', 'review', 'image', 'self']);
-const ga = (e, k) => e?.getAttribute?.(k);
-const ap = (p, ...cs) => { for (let i = 0; i < cs.length; i += 1) if (cs[i]) p.appendChild(cs[i]); return p; };
-const bz = (c, a, b, e, f, g, h) => c.bezierCurveTo(a, b, e, f, g, h);
-const mkPal = (sky, cobalt, head, rgb, sa, ma, core, dm, da, ba, hh, hd, sage) => Object.freeze({
-sky, cobalt, head, cobaltRgb: rgb, cobaltSoft: `rgba(${rgb},${sa})`, cobaltSoftA: sa, cobaltMuted: `rgba(${rgb},${ma})`, cobaltMutedA: ma,
-coreInk: core, dormantInk: `rgba(${dm},${da})`, standbyBead: `rgba(${dm},${ba})`, hexHairline: hh, hexDormant: `rgba(${dm},${hd})`, sage,
+if(!root)return;
+const mods=(root.__agPrismBorealisModules=root.__agPrismBorealisModules||{});
+const TWO_PI=Math.PI*2,SQRT3=Math.sqrt(3),FLOW_PERIOD_SEC=1.8;
+const EXACT_ROLES=new Set(['research','browser','coder','review','image','self']);
+const ga=(e,k)=>e?.getAttribute?.(k);
+const ap=(p,...cs)=>{for(let i=0;i<cs.length;i+=1)if(cs[i])p.appendChild(cs[i]);return p;};
+const bz=(c,a,b,e,f,g,h)=>c.bezierCurveTo(a,b,e,f,g,h);
+const mkPal=(sky,cobalt,head,rgb,sa,ma,core,dm,da,ba,hh,hd,sage)=>Object.freeze({
+sky,cobalt,head,cobaltRgb:rgb,cobaltSoft:`rgba(${rgb},${sa})`,cobaltSoftA:sa,cobaltMuted:`rgba(${rgb},${ma})`,cobaltMutedA:ma,
+coreInk:core,dormantInk:`rgba(${dm},${da})`,standbyBead:`rgba(${dm},${ba})`,hexHairline:hh,hexDormant:`rgba(${dm},${hd})`,sage,
 });
-const PALETTE = Object.freeze({
-dark: mkPal('#38BDF8', '#5B9BFF', '#8AB8FF', [91, 155, 255], 0.44, 0.26, '#F2F3F5', '200,204,214', 0.54, 0.34, 'rgba(255,255,255,0.06)', 0.24, '#52C48A'),
-light: mkPal('#0EA5E9', '#2563EB', '#1D4ED8', [37, 99, 235], 0.36, 0.22, '#18191C', '43,46,54', 0.48, 0.28, 'rgba(24,25,28,0.06)', 0.20, '#249A64'),
+const PALETTE=Object.freeze({
+dark:mkPal('#38BDF8','#5B9BFF','#8AB8FF',[91,155,255],0.44,0.26,'#F2F3F5','200,204,214',0.54,0.34,'rgba(255,255,255,0.06)',0.24,'#52C48A'),
+light:mkPal('#0EA5E9','#2563EB','#1D4ED8',[37,99,235],0.36,0.22,'#18191C','43,46,54',0.48,0.28,'rgba(24,25,28,0.06)',0.20,'#249A64'),
 });
-const mkFlowGrad = (c, x0, y0, x1, y1, pal) => {
-if (typeof c?.createLinearGradient !== 'function') return pal.cobalt;
-const g = c.createLinearGradient(x0, y0, x1, y1);
-g.addColorStop(0, pal.sky || pal.cobalt); g.addColorStop(0.55, pal.cobalt); g.addColorStop(1, pal.head || pal.cobalt);
+const mkFlowGrad=(c,x0,y0,x1,y1,pal)=>{
+if(typeof c?.createLinearGradient!=='function')return pal.cobalt;
+const g=c.createLinearGradient(x0,y0,x1,y1);
+g.addColorStop(0,pal.sky||pal.cobalt);g.addColorStop(0.55,pal.cobalt);g.addColorStop(1,pal.head||pal.cobalt);
 return g;
 };
-const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
-const smoothstep = (e0, e1, x) => { if (e1 === e0) return x < e0 ? 0 : 1; const t = clamp01((x - e0) / (e1 - e0)); return t * t * (3 - 2 * t); };
-const cobaltRgba = (p, a) => `rgba(${p.cobaltRgb},${clamp01(a).toFixed(3)})`;
-const computeFlow = (tSec, red) => { const s = red ? 0.45 : tSec, ph = (TWO_PI * s) / FLOW_PERIOD_SEC; return { thetaDeg: 200 * s + 28 * Math.sin(ph), breath: 0.5 - 0.5 * Math.cos(ph) }; };
-function resolveSubagentRole(roleOrType, node) {
-const el = node || (roleOrType && typeof roleOrType === 'object' ? roleOrType : null);
-if (el) {
-const cid = ga(el, 'data-cascade-id');
-const rs = cid ? mods.resolveCascadeStatus?.(cid, el.ownerDocument) : null;
-if (rs?.subagentTypeName) return resolveSubagentRole(rs.subagentTypeName);
-const fb = mods.readStepFiber?.(el);
-if (fb) {
-if (/browser|computer/i.test(fb.stepCase) || /browser|computer/i.test(fb.toolName)) return 'browser';
-if (/image/i.test(fb.stepCase) || /image/i.test(fb.toolName)) return 'image';
+const clamp01=(v)=>(v<0?0:v>1?1:v);
+const smoothstep=(e0,e1,x)=>{if(e1===e0)return x<e0?0:1;const t=clamp01((x-e0)/(e1-e0));return t*t*(3-2*t);};
+const cobaltRgba=(p,a)=>`rgba(${p.cobaltRgb},${clamp01(a).toFixed(3)})`;
+const computeFlow=(tSec,red)=>{const s=red?0.45:tSec,ph=(TWO_PI*s)/FLOW_PERIOD_SEC;return{thetaDeg:200*s+28*Math.sin(ph),breath:0.5-0.5*Math.cos(ph)};};
+function resolveSubagentRole(roleOrType,node){
+const el=node||(roleOrType&&typeof roleOrType==='object'?roleOrType:null);
+if(el){
+const cid=ga(el,'data-cascade-id');
+const rs=cid?mods.resolveCascadeStatus?.(cid,el.ownerDocument):null;
+if(rs?.subagentTypeName)return resolveSubagentRole(rs.subagentTypeName);
+const fb=mods.readStepFiber?.(el);
+if(fb){
+if(/browser|computer/i.test(fb.stepCase)||/browser|computer/i.test(fb.toolName))return'browser';
+if(/image/i.test(fb.stepCase)||/image/i.test(fb.toolName))return'image';
 }
-const tid = String(ga(el, 'data-testid') || '').toLowerCase();
-if (tid.includes('browser') || tid.includes('computer')) return 'browser';
+const tid=String(ga(el,'data-testid')||'').toLowerCase();
+if(tid.includes('browser')||tid.includes('computer'))return'browser';
 }
-const n = String(typeof roleOrType === 'string' ? roleOrType : '').trim().toLowerCase();
-if (EXACT_ROLES.has(n)) return n;
-if (/browser|computer|playwright|chrome|cdp|dom|web|\u6d4f\u89c8|\u7f51\u9875|\u622a\u56fe/.test(n)) return 'browser';
-if (/image|imagen|art|visual|render|\u89c6\u89c9|\u751f\u56fe|\u753b|\u56fe/.test(n)) return 'image';
-if (/research|scout|explore|search|read|grep|find|investigat|\u8c03\u7814|\u63a2\u7d22|\u4fa6\u5bdf/.test(n)) return 'research';
-if (/coder|code|engineer|build|impl|dev|eng|edit|refactor|write|patch|craft|\u7f16\u7801|\u5f00\u53d1|\u5b9e\u88c5/.test(n)) return 'coder';
-if (/review|judge|qa|audit|verify|check|test|shield|guard|lint|monitor|\u5ba1\u67e5|\u5ba1\u8ba1|\u9a8c\u6536/.test(n)) return 'review';
-return 'self';
+const n=String(typeof roleOrType==='string'?roleOrType:'').trim().toLowerCase();
+if(EXACT_ROLES.has(n))return n;
+if(/browser|computer|playwright|chrome|cdp|dom|web|\u6d4f\u89c8|\u7f51\u9875|\u622a\u56fe/.test(n))return'browser';
+if(/image|imagen|art|visual|render|\u89c6\u89c9|\u751f\u56fe|\u753b|\u56fe/.test(n))return'image';
+if(/research|scout|explore|search|read|grep|find|investigat|\u8c03\u7814|\u63a2\u7d22|\u4fa6\u5bdf/.test(n))return'research';
+if(/coder|code|engineer|build|impl|dev|eng|edit|refactor|write|patch|craft|\u7f16\u7801|\u5f00\u53d1|\u5b9e\u88c5/.test(n))return'coder';
+if(/review|judge|qa|audit|verify|check|test|shield|guard|lint|monitor|\u5ba1\u67e5|\u5ba1\u8ba1|\u9a8c\u6536/.test(n))return'review';
+return'self';
 }
-const EXPAND_MORE_RE = /^(?:show\s+\d+\s+more|see\s+all|view\s+all|load\s+more|\+\s*\d+\s+more|\u67e5\u770b\u5168\u90e8|\u5c55\u5f00\u66f4\u591a|\u663e\u793a\u66f4\u591a|\u663e\u793a\u5176\u4f59)/i;
-const NATIVE_SPIN_SEL = '[data-testid="status-loading-spinner"], .animate-spin';
-const BG_TASK_EXCL_SEL = '[data-testid="background-task-row"], [data-testid="running-items-tasks"]';
-const SELF_HIDE_SEL = '[data-ag-br-status-replaced="1"], [data-ag-br-swarm-hidden-native="1"], [data-ag-br-orig-icon-hidden="1"]';
-const SUB_TERM_SEL = '[data-testid="agent-status-done"], [data-testid="agent-status-killed"], [data-testid="agent-status-canceled"]';
-const SUB_TIDS = new Set(['subagent-node', 'subagent-row', 'subagent-call-row', 'subagent-launch-row', 'browser-subagent-row', 'browser-subagent-step', 'computer-subagent-row', 'browser-subagent-outgoing-message-row', 'computer-subagent-outgoing-message-row']);
-const isNativeSpinnerAlive = (sp) => Boolean(sp && sp.isConnected !== false && !sp.hidden && !sp.closest?.(`[data-ag-prism-theme-pack-owned="1"], ${BG_TASK_EXCL_SEL}`)
-&& (sp.style?.display !== 'none' || sp.matches?.(SELF_HIDE_SEL) || sp.closest?.(SELF_HIDE_SEL)));
-function hasLiveNativeSpinner(node) {
-if (!node) return false;
-if (typeof node.querySelector === 'function') {
-const f = node.querySelector(NATIVE_SPIN_SEL);
-if (!f) return false;
-if (isNativeSpinnerAlive(f)) return true;
+const EXPAND_MORE_RE=/^(?:show\s+\d+\s+more|see\s+all|view\s+all|load\s+more|\+\s*\d+\s+more|\u67e5\u770b\u5168\u90e8|\u5c55\u5f00\u66f4\u591a|\u663e\u793a\u66f4\u591a|\u663e\u793a\u5176\u4f59)/i;
+const NATIVE_SPIN_SEL='[data-testid="status-loading-spinner"], .animate-spin';
+const BG_TASK_EXCL_SEL='[data-testid="background-task-row"], [data-testid="running-items-tasks"]';
+const SELF_HIDE_SEL='[data-ag-br-status-replaced="1"], [data-ag-br-swarm-hidden-native="1"], [data-ag-br-orig-icon-hidden="1"]';
+const SUB_TERM_SEL='[data-testid="agent-status-done"], [data-testid="agent-status-killed"], [data-testid="agent-status-canceled"]';
+const SUB_TIDS=new Set(['subagent-node','subagent-row','subagent-call-row','subagent-launch-row','browser-subagent-row','browser-subagent-step','computer-subagent-row','browser-subagent-outgoing-message-row','computer-subagent-outgoing-message-row']);
+const isNativeSpinnerAlive=(sp)=>Boolean(sp&&sp.isConnected!==false&&!sp.hidden&&!sp.closest?.(`[data-ag-prism-theme-pack-owned="1"], ${BG_TASK_EXCL_SEL}`)&&(sp.style?.display!=='none'||sp.matches?.(SELF_HIDE_SEL)||sp.closest?.(SELF_HIDE_SEL)));
+function hasLiveNativeSpinner(node){
+if(!node)return false;
+if(typeof node.querySelector==='function'){
+const f=node.querySelector(NATIVE_SPIN_SEL);
+if(!f)return false;
+if(isNativeSpinnerAlive(f))return true;
 }
-if (typeof node.querySelectorAll !== 'function') return false;
-const list = node.querySelectorAll(NATIVE_SPIN_SEL);
-for (let i = 0; i < list.length; i += 1) if (isNativeSpinnerAlive(list[i])) return true;
+if(typeof node.querySelectorAll!=='function')return false;
+const list=node.querySelectorAll(NATIVE_SPIN_SEL);
+for(let i=0;i<list.length;i+=1)if(isNativeSpinnerAlive(list[i]))return true;
 return false;
 }
-const isExpandMoreButton = (txt) => EXPAND_MORE_RE.test(String(txt || '').replace(/\s+/g, ' ').trim());
-const SKIP_TID = new Set(['worked-for-collapsible', 'thinking-collapsible-trigger', 'step-plan-item', 'subagent-stop', 'subagent-group-collapsible', 'background-task-row', 'running-row', 'running-items-tasks', 'conversation-pill-icon-subagent']);
-function isSubagentLaunchRow(el) {
-if (!el || el.nodeType === 3) return false;
-const tag = String(el.tagName || '').toLowerCase();
-if (tag === 'svg' || tag === 'path' || tag === 'g') return false;
-const tid = String(ga(el, 'data-testid') || '').toLowerCase();
-if (SKIP_TID.has(tid) || tid.startsWith('conversation-pill-icon-') || tid.includes('-icon-') || tid.endsWith('-icon')) return false;
-if (el.closest?.(BG_TASK_EXCL_SEL)) return false;
-if (SUB_TIDS.has(tid)) return true;
-if (el.classList?.contains?.('group/agent-ref')) return true;
-if (ga(el, 'role') === 'button' && el.querySelector?.(SUB_TERM_SEL) && !el.querySelector?.('.group\\/agent-ref')) return true;
-if (ga(el, 'data-ag-sub-running') === '1') return true;
-const cid = ga(el, 'data-cascade-id');
-if (cid && el.closest?.('[data-testid="overview-panel"], [data-testid="subagent-tab-sidebar"]')) {
-const rs = mods.resolveCascadeStatus?.(cid, el.ownerDocument);
-if (rs && !rs.background) return true;
+const isExpandMoreButton=(txt)=>EXPAND_MORE_RE.test(String(txt||'').replace(/\s+/g,' ').trim());
+const SKIP_TID=new Set(['worked-for-collapsible','thinking-collapsible-trigger','step-plan-item','subagent-stop','subagent-group-collapsible','background-task-row','running-row','running-items-tasks','conversation-pill-icon-subagent']);
+function isSubagentLaunchRow(el){
+if(!el||el.nodeType===3)return false;
+const tag=String(el.tagName||'').toLowerCase();
+if(tag==='svg'||tag==='path'||tag==='g')return false;
+const tid=String(ga(el,'data-testid')||'').toLowerCase();
+if(SKIP_TID.has(tid)||tid.startsWith('conversation-pill-icon-')||tid.includes('-icon-')||tid.endsWith('-icon'))return false;
+if(el.closest?.(BG_TASK_EXCL_SEL))return false;
+if(SUB_TIDS.has(tid))return true;
+if(el.classList?.contains?.('group/agent-ref'))return true;
+if(ga(el,'role')==='button'&&el.querySelector?.(SUB_TERM_SEL)&&!el.querySelector?.('.group\\/agent-ref'))return true;
+if(ga(el,'data-ag-sub-running')==='1')return true;
+const cid=ga(el,'data-cascade-id');
+if(cid&&el.closest?.('[data-testid="overview-panel"], [data-testid="subagent-tab-sidebar"]')){
+const rs=mods.resolveCascadeStatus?.(cid,el.ownerDocument);
+if(rs&&!rs.background)return true;
 }
-if (!el.querySelector?.('[data-step-index]') && (ga(el, 'role') === 'button' || el.hasAttribute?.('aria-expanded') || ga(el, 'data-step-index') !== null)) {
-const fb = mods.readStepFiber?.(el);
-if (fb?.isSubagent) return true;
+if(!el.querySelector?.('[data-step-index]')&&(ga(el,'role')==='button'||el.hasAttribute?.('aria-expanded')||ga(el,'data-step-index')!==null)){
+const fb=mods.readStepFiber?.(el);
+if(fb?.isSubagent)return true;
 }
 return false;
 }
-const COORD_FB_RE = /(?:\b(?:coordinator|orchestrator)\b|\u603b\u63a7|\u534f\u8c03\u8005)/;
-const SWARM_WORKER_LBL_RE = /\bswarm\s+worker\s*\(/i;
-function classifyMemberKind(node) {
-const exp = String(ga(node, 'data-member-kind') || '').toLowerCase();
-if (exp === 'coordinator' || exp === 'worker' || exp === 'subagent') return exp;
-const fb = mods.readStepFiber?.(node);
-const cid = ga(node, 'data-cascade-id') || fb?.subagentCascadeId || '';
-const rs = cid ? mods.resolveCascadeStatus?.(cid, node?.ownerDocument) : null;
-const lbl = [ga(node, 'data-swarm-role'), ga(node, 'data-member-name'), ga(node, 'aria-label'), String(node?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 80)].filter(Boolean).join(' ');
-if (rs) {
-if (rs.isCoordinator) return 'coordinator';
-if (String(rs.subagentTypeName || '').trim().toLowerCase() === 'worker' || SWARM_WORKER_LBL_RE.test(lbl)) return 'worker';
-return 'subagent';
+const COORD_FB_RE=/(?:\b(?:coordinator|orchestrator)\b|\u603b\u63a7|\u534f\u8c03\u8005)/;
+const SWARM_WORKER_LBL_RE=/\bswarm\s+worker\s*\(/i;
+function classifyMemberKind(node){
+const exp=String(ga(node,'data-member-kind')||'').toLowerCase();
+if(exp==='coordinator'||exp==='worker'||exp==='subagent')return exp;
+const fb=mods.readStepFiber?.(node);
+const cid=ga(node,'data-cascade-id')||fb?.subagentCascadeId||'';
+const rs=cid?mods.resolveCascadeStatus?.(cid,node?.ownerDocument):null;
+const lbl=[ga(node,'data-swarm-role'),ga(node,'data-member-name'),ga(node,'aria-label'),String(node?.textContent||'').replace(/\s+/g,' ').trim().slice(0,80)].filter(Boolean).join(' ');
+if(rs){
+if(rs.isCoordinator)return'coordinator';
+if(String(rs.subagentTypeName||'').trim().toLowerCase()==='worker'||SWARM_WORKER_LBL_RE.test(lbl))return'worker';
+return'subagent';
 }
-if (COORD_FB_RE.test(lbl.toLowerCase())) return 'coordinator';
-if (SWARM_WORKER_LBL_RE.test(lbl)) return 'worker';
-return 'subagent';
+if(COORD_FB_RE.test(lbl.toLowerCase()))return'coordinator';
+if(SWARM_WORKER_LBL_RE.test(lbl))return'worker';
+return'subagent';
 }
 function drawPill(c,x1,y1,x2,y2,r,col){
 c.save();c.beginPath();
@@ -381,25 +380,32 @@ return{activeD:d,trackD};
 }
 function createStepMorphScheduler(){
 const entries=new Map(),wavies=new Map(),sbs=new Map(),elToRef=new Map();
-let rafId=0,lastFrameMs=0,prevStepMs=0,startMs=0,groupCalcsLastFrame=0,boundDoc=null,io=null,attrObs=null,visBound=false;
-const nowMs=()=>(typeof root.performance?.now==='function'?root.performance.now():Date.now());
+let rafId=0,lastFrameMs=0,prevStepMs=0,startMs=0,groupCalcsLastFrame=0,boundDoc=null,io=null,ro=null,attrObs=null,visBound=false,rzBound=false;
+let cBlur=false,cStatic=false,cStream=false,fDoc=null;
+const isFn=(v)=>typeof v==='function';
+const nowMs=()=>(isFn(root.performance?.now)?root.performance.now():Date.now());
 const getDoc=(d)=>d||boundDoc||root.document||null;
 const isHidden=(d)=>Boolean(d&&(d.hidden===true||d.visibilityState==='hidden'));
-const isBlur=(d)=>ga(d?.documentElement,'data-ag-cs-win-blur')==='1';
-const isStream=(d)=>ga(d?.documentElement,'data-ag-cs-stream-active')==='1';
-const isStatic=(d)=>{
-const h=d?.documentElement;if(!h)return false;
+const readFlags=(d)=>{
+fDoc=d||null;const h=d?.documentElement;
+if(!h){cBlur=cStatic=cStream=false;return;}
+cBlur=ga(h,'data-ag-cs-win-blur')==='1';
+cStream=ga(h,'data-ag-cs-stream-active')==='1';
 const bm=String(ga(h,'data-ag-borealis-motion')||'').toLowerCase(),cm=String(ga(h,'data-ag-cs-motion')||'').toLowerCase(),pm=String(ga(h,'data-ag-cs-perf-mode')||'').toLowerCase();
-if(bm==='off'||bm==='reduced'||cm==='off'||pm==='performance'||pm==='eco')return true;
-if(ga(h,'data-ag-cs-ignore-rm')==='1'||RM_LIVE_RE.test(bm)||RM_LIVE_RE.test(cm))return false;
-try{return Boolean(typeof root.matchMedia==='function'&&root.matchMedia('(prefers-reduced-motion: reduce)').matches);}catch{return false;}
+if(bm==='off'||bm==='reduced'||cm==='off'||pm==='performance'||pm==='eco'){cStatic=true;return;}
+if(ga(h,'data-ag-cs-ignore-rm')==='1'||RM_LIVE_RE.test(bm)||RM_LIVE_RE.test(cm)){cStatic=false;return;}
+try{cStatic=Boolean(isFn(root.matchMedia)&&root.matchMedia('(prefers-reduced-motion: reduce)').matches);}catch{cStatic=false;}
 };
+const ensureFlags=(d)=>{if(d!==fDoc)readFlags(d);};
+const isBlur=(d)=>{ensureFlags(d);return cBlur;};
+const isStream=(d)=>{ensureFlags(d);return cStream;};
+const isStatic=(d)=>{ensureFlags(d);return cStatic;};
 const isSbHid=(b)=>Boolean(!b||b.isConnected===false||b.hidden||ga(b,'data-visible')==='false'||ga(b,'aria-hidden')==='true'||b.style?.display==='none');
 const sbLive=(r,d)=>Boolean(isStream(d)&&!isBlur(d)&&!isStatic(d)&&!isHidden(d)&&r.visible&&!isSbHid(r.btn)&&!r.hovered&&!r.focused);
-const sbShape64=(name)=>{const ke=root.__agPrismBorealisKitEngine;if(typeof ke?.getStaticShapePathD==='function')try{return ke.getStaticShapePathD(name,64)||FALLBACK_HALO_64;}catch{}return FALLBACK_HALO_64;};
+const sbShape64=(name)=>{const ke=root.__agPrismBorealisKitEngine;if(isFn(ke?.getStaticShapePathD))try{return ke.getStaticShapePathD(name,64)||FALLBACK_HALO_64;}catch{}return FALLBACK_HALO_64;};
 const paintHaloLayer=(ke,el,shapes,beatMs,tMs,rotRate,dx,dy,ph,prev)=>{
 const n=shapes.length,u=tMs/beatMs,idx=((Math.floor(u)%n)+n)%n,f=u-Math.floor(u),p=f*f*f*(f*(f*6-15)+10);
-let pd='';if(typeof ke?.getMorphPathD==='function')try{pd=ke.getMorphPathD(shapes[idx],shapes[(idx+1)%n],p,64);}catch{}
+let pd='';if(isFn(ke?.getMorphPathD))try{pd=ke.getMorphPathD(shapes[idx],shapes[(idx+1)%n],p,64);}catch{}
 pd=pd||sbShape64(shapes[0]);
 if(pd!==prev.d){el.setAttribute('d',pd);prev.d=pd;}
 const rot=(((tMs/1000)*rotRate)%360+360)%360,sc=1+0.032*Math.sin(tMs*0.0021+ph);
@@ -424,9 +430,12 @@ try{w.rail?.removeAttribute?.('data-wavy-phase');w.rail?.setAttribute?.('data-ac
 unregisterWavy(id);
 if(typeof cb==='function')try{cb();}catch{}
 };
-const flushExitingWavies=()=>{for(const[id,w]of Array.from(wavies.entries()))if(w.exiting)finishExitWavy(id);};
+const flushExitingWavies=()=>{for(const[id,w]of wavies)if(w.exiting)finishExitWavy(id);};
+const haltStatic=(d)=>{flushExitingWavies();stopRaf();groupCalcsLastFrame=0;for(const e of entries.values())paintStatic(e);setWavyAct(false);syncSbHalos(d);};
+const clampW=(v)=>Math.min(300,Math.max(48,Math.round(v||240)));
+const measureW=(rail)=>clampW(rail.clientWidth||rail.getBoundingClientRect?.().width||240);
 const paintWavy=(w,dt)=>{
-const rw=Math.min(300,Math.max(48,Math.round(w.rail.clientWidth||w.rail.getBoundingClientRect?.().width||240)));
+const rw=w.cachedW>0?w.cachedW:(w.cachedW=measureW(w.rail));
 if(w.exiting){
 w.exitMs+=dt;
 const fp=Math.min(1,w.exitMs/WAVY_FLATTEN_MS),rem=1-fp;
@@ -444,31 +453,40 @@ if(g.activeD!==w.lastA){w.active.setAttribute('d',g.activeD);w.lastA=g.activeD;}
 if(w.track&&g.trackD!==w.lastT){w.track.setAttribute('d',g.trackD);w.lastT=g.trackD;}
 };
 const ensureIo=()=>{
-if(io||typeof root.IntersectionObserver!=='function')return io;
-try{io=new root.IntersectionObserver((list)=>{let ch=false;for(let i=0;i<list.length;i+=1){const it=list[i],ref=elToRef.get(it.target);if(!ref)continue;const e=ref.k==='p'?entries.get(ref.id):(ref.k==='w'?wavies.get(ref.id):sbs.get(ref.id));if(!e)continue;const v=Boolean(it.isIntersecting);if(e.visible!==v){e.visible=v;ch=true;}}if(ch)syncLoop();},{rootMargin:'80px 0px',threshold:0});}catch{io=null;}
+if(io||!isFn(root.IntersectionObserver))return io;
+try{io=new root.IntersectionObserver((list)=>{let ch=false;for(const it of list){const ref=elToRef.get(it.target);if(!ref)continue;const e=ref.k==='p'?entries.get(ref.id):(ref.k==='w'?wavies.get(ref.id):sbs.get(ref.id));if(!e)continue;const v=Boolean(it.isIntersecting);if(e.visible!==v){e.visible=v;ch=true;}}if(ch)syncLoop();},{rootMargin:'80px 0px',threshold:0});}catch{io=null;}
 return io;
 };
+const ensureRo=()=>{
+if(ro||!isFn(root.ResizeObserver))return ro;
+try{ro=new root.ResizeObserver((list)=>{for(const it of list){const ref=elToRef.get(it.target);if(!ref||ref.k!=='w')continue;const w=wavies.get(ref.id);if(!w)continue;const mw=it.contentRect?.width;w.cachedW=mw>0?clampW(mw):0;}});}catch{ro=null;}
+return ro;
+};
 const onVis=()=>syncLoop();
+const onRz=()=>{if(!ro)for(const w of wavies.values())w.cachedW=0;};
 const bindDoc=(d)=>{
-if(!d||boundDoc===d)return;unbindDoc();boundDoc=d;
-if(!visBound&&typeof d.addEventListener==='function'){d.addEventListener('visibilitychange',onVis,false);visBound=true;}
-if(!attrObs&&d.documentElement&&typeof root.MutationObserver==='function'){
-try{attrObs=new root.MutationObserver(()=>syncLoop());attrObs.observe(d.documentElement,{attributes:true,attributeFilter:['data-ag-cs-win-blur','data-ag-borealis-motion','data-ag-cs-motion','data-ag-cs-perf-mode','data-ag-cs-ignore-rm','data-ag-cs-stream-active']});}catch{attrObs=null;}
+if(!d||boundDoc===d)return;unbindDoc();boundDoc=d;readFlags(d);
+if(!visBound&&isFn(d.addEventListener)){d.addEventListener('visibilitychange',onVis,false);visBound=true;}
+if(!rzBound&&isFn(root.addEventListener)){root.addEventListener('resize',onRz,{passive:true});rzBound=true;}
+if(!attrObs&&d.documentElement&&isFn(root.MutationObserver)){
+try{attrObs=new root.MutationObserver(()=>{readFlags(boundDoc);syncLoop();});attrObs.observe(d.documentElement,{attributes:true,attributeFilter:['data-ag-cs-win-blur','data-ag-borealis-motion','data-ag-cs-motion','data-ag-cs-perf-mode','data-ag-cs-ignore-rm','data-ag-cs-stream-active']});}catch{attrObs=null;}
 }
 };
-const unbindDoc=()=>{if(visBound&&boundDoc?.removeEventListener)boundDoc.removeEventListener('visibilitychange',onVis,false);visBound=false;try{attrObs?.disconnect?.();}catch{}attrObs=null;boundDoc=null;};
+const unbindDoc=()=>{if(visBound&&boundDoc?.removeEventListener)boundDoc.removeEventListener('visibilitychange',onVis,false);visBound=false;if(rzBound&&isFn(root.removeEventListener))root.removeEventListener('resize',onRz);rzBound=false;try{attrObs?.disconnect?.();}catch{}attrObs=null;boundDoc=null;fDoc=null;cBlur=cStatic=cStream=false;};
 const hasAny=()=>entries.size>0||wavies.size>0||sbs.size>0;
 const stepFrame=(ts)=>{
 const d=getDoc();
 if(!hasAny()||isHidden(d)){flushExitingWavies();syncSbHalos(d);stopRaf();groupCalcsLastFrame=0;return false;}
-if(isStatic(d)){flushExitingWavies();stopRaf();groupCalcsLastFrame=0;for(const e of entries.values())paintStatic(e);setWavyAct(false);syncSbHalos(d);return false;}
-const tNow=typeof ts==='number'&&Number.isFinite(ts)?ts:nowMs(),bl=isBlur(d),fMin=bl?(1000/24):(1000/60);
+if(isStatic(d)){haltStatic(d);return false;}
+const tNow=typeof ts==='number'&&Number.isFinite(ts)?ts:nowMs();
+let bl=isBlur(d);const fMin=bl?(1000/24):(1000/60);
 if(lastFrameMs&&(tNow-lastFrameMs)<(fMin-1.5))return true;
+if(!attrObs){readFlags(d);if(cStatic){haltStatic(d);return false;}bl=cBlur;}
 const dt=prevStepMs?Math.max(1,Math.min(80,tNow-prevStepMs)):16;
 lastFrameMs=tNow;prevStepMs=tNow;if(!startMs)startMs=tNow;
 const elapsed=Math.max(0,tNow-startMs),cache=Object.create(null),ke=root.__agPrismBorealisKitEngine;
 let calcs=0,live=0;
-for(const[id,e]of Array.from(entries.entries())){
+for(const[id,e]of entries){
 if(!e.el||!e.path||e.el.isConnected===false){unregister(id);continue;}
 if(!e.visible)continue;live+=1;
 const ck=`${e.group}:${e.size}`;let fr=cache[ck];
@@ -477,7 +495,7 @@ if(fr.pathD!==e.lastD){e.path.setAttribute('d',fr.pathD);e.lastD=fr.pathD;}
 const half=e.size*0.5,rot=`translate(${half} ${half}) rotate(${fr.rotationDeg.toFixed(2)}) scale(${(fr.scale||1).toFixed(4)}) translate(${-half} ${-half})`;
 if(rot!==e.lastRot){e.path.setAttribute('transform',rot);e.lastRot=rot;}
 }
-for(const[id,w]of Array.from(wavies.entries())){
+for(const[id,w]of wavies){
 if(!w.rail||!w.svg||w.rail.isConnected===false){if(w.exiting)finishExitWavy(id);else unregisterWavy(id);continue;}
 if(bl){if(w.exiting)finishExitWavy(id);else if(ga(w.rail,'data-active')!=='false')w.rail.setAttribute('data-active','false');continue;}
 if(w.exiting){
@@ -489,7 +507,7 @@ live+=1;continue;
 if(ga(w.rail,'data-active')!=='true')w.rail.setAttribute('data-active','true');
 if(!w.visible)continue;paintWavy(w,dt);live+=1;
 }
-for(const[btn,r]of Array.from(sbs.entries())){
+for(const[btn,r]of sbs){
 if(!btn||btn.isConnected===false){unregisterScrollBottom(btn);continue;}
 if(sbLive(r,d)){
 if(ga(btn,'data-ag-br-sb-halo')!=='1')btn.setAttribute('data-ag-br-sb-halo','1');
@@ -504,16 +522,16 @@ btn.setAttribute('data-ag-br-sb-halo','0');
 groupCalcsLastFrame=calcs;
 return live>0&&hasAny();
 };
-const tick=(ts)=>{rafId=0;if(stepFrame(ts)&&typeof root.requestAnimationFrame==='function')rafId=root.requestAnimationFrame(tick);else if(!hasAny())startMs=0;};
+const tick=(ts)=>{rafId=0;if(stepFrame(ts)&&isFn(root.requestAnimationFrame))rafId=root.requestAnimationFrame(tick);else if(!hasAny())startMs=0;};
 const syncLoop=()=>{
-const d=getDoc();
+const d=getDoc();readFlags(d);
 syncSbHalos(d);
 if(!hasAny()||isHidden(d)){flushExitingWavies();stopRaf();if(!entries.size&&!wavies.size)startMs=0;return;}
-if(isStatic(d)){flushExitingWavies();stopRaf();for(const e of entries.values())paintStatic(e);setWavyAct(false);return;}
-if(isBlur(d))flushExitingWavies();
-setWavyAct(!isBlur(d));
+if(cStatic){haltStatic(d);return;}
+if(cBlur)flushExitingWavies();
+setWavyAct(!cBlur);
 if(countWork(d).total<=0){stopRaf();return;}
-if(!rafId&&typeof root.requestAnimationFrame==='function')rafId=root.requestAnimationFrame(tick);
+if(!rafId&&isFn(root.requestAnimationFrame))rafId=root.requestAnimationFrame(tick);
 };
 function createMorphSvg(doc,group,size=16){
 const d=doc||getDoc(),sz=Number(size)||16,g=ACTION_MORPH_GROUPS[group]?group:'explore',fr=sampleGroupFrame(g,0,24,true);
@@ -542,17 +560,17 @@ if(!hasAny()){stopRaf();startMs=0;groupCalcsLastFrame=0;}else syncLoop();return 
 }
 function registerWavy(id,railEl,svgEl,activeEl,trackEl,doc){
 if(!id||!railEl||!svgEl||!activeEl)return false;
-const d=doc||railEl.ownerDocument||getDoc();if(d)bindDoc(d);
+const d=doc||railEl.ownerDocument||getDoc();if(d)bindDoc(d);readFlags(d);
 const prev=wavies.get(id);
 let rec;
 if(prev){
-if(prev.rail!==railEl){try{io?.unobserve?.(prev.rail);}catch{}elToRef.delete(prev.rail);elToRef.set(railEl,{k:'w',id});try{ensureIo()?.observe?.(railEl);}catch{}}
-prev.rail=railEl;prev.svg=svgEl;prev.active=activeEl;prev.track=trackEl||null;prev.visible=true;prev.exiting=false;prev.exitMs=0;prev.onExitDone=null;
+if(prev.rail!==railEl){try{io?.unobserve?.(prev.rail);ro?.unobserve?.(prev.rail);}catch{}elToRef.delete(prev.rail);elToRef.set(railEl,{k:'w',id});try{ensureIo()?.observe?.(railEl);ensureRo()?.observe?.(railEl);}catch{}}
+prev.rail=railEl;prev.svg=svgEl;prev.active=activeEl;prev.track=trackEl||null;prev.visible=true;prev.exiting=false;prev.exitMs=0;prev.onExitDone=null;prev.cachedW=measureW(railEl);
 const rem=Math.max(0,1-(prev.ampScale||0));prev.enterMs=WAVY_ENTER_MS*(1-Math.cbrt(rem));
 rec=prev;
 }else{
-rec={id,rail:railEl,svg:svgEl,active:activeEl,track:trackEl||null,visible:true,phaseSec:0,enterMs:0,exiting:false,exitMs:0,exitAmp:1,ampScale:0,onExitDone:null,lastW:0,lastA:'',lastT:''};
-wavies.set(id,rec);elToRef.set(railEl,{k:'w',id});try{ensureIo()?.observe?.(railEl);}catch{}
+rec={id,rail:railEl,svg:svgEl,active:activeEl,track:trackEl||null,visible:true,phaseSec:0,enterMs:0,exiting:false,exitMs:0,exitAmp:1,ampScale:0,onExitDone:null,cachedW:measureW(railEl),lastW:0,lastA:'',lastT:''};
+wavies.set(id,rec);elToRef.set(railEl,{k:'w',id});try{ensureIo()?.observe?.(railEl);ensureRo()?.observe?.(railEl);}catch{}
 }
 railEl.removeAttribute?.('data-wavy-phase');
 if(isStatic(d)||isBlur(d))railEl.setAttribute('data-active','false');else{railEl.setAttribute('data-active','true');paintWavy(rec,0);}
@@ -561,8 +579,8 @@ syncLoop();return true;
 function exitWavy(id,onDone){
 const w=wavies.get(id);
 if(!w){if(typeof onDone==='function')try{onDone();}catch{}return false;}
-const d=getDoc();
-if(isStatic(d)||isBlur(d)||isHidden(d)||!w.visible||w.rail?.isConnected===false){
+const d=getDoc();readFlags(d);
+if(cStatic||cBlur||isHidden(d)||!w.visible||w.rail?.isConnected===false){
 if(typeof onDone==='function')w.onExitDone=onDone;
 finishExitWavy(id);return true;
 }
@@ -575,13 +593,14 @@ syncLoop();return true;
 }
 function unregisterWavy(id){
 const w=wavies.get(id);if(!w)return false;
-wavies.delete(id);elToRef.delete(w.rail);try{io?.unobserve?.(w.rail);}catch{}
+wavies.delete(id);elToRef.delete(w.rail);try{io?.unobserve?.(w.rail);ro?.unobserve?.(w.rail);}catch{}
 if(!hasAny()){stopRaf();startMs=0;}else syncLoop();return true;
 }
+const bindSb=(b,r,on)=>{const m=on?'addEventListener':'removeEventListener';try{b[m]?.('pointerenter',r.onEnter,false);b[m]?.('pointerleave',r.onLeave,false);b[m]?.('focusin',r.onFocusIn,false);b[m]?.('focusout',r.onFocusOut,false);}catch{}};
 function unregisterScrollBottom(btn){
 const r=sbs.get(btn);if(!r)return false;
 sbs.delete(btn);elToRef.delete(btn);try{io?.unobserve?.(btn);}catch{}
-try{btn.removeEventListener?.('pointerenter',r.onEnter,false);btn.removeEventListener?.('pointerleave',r.onLeave,false);btn.removeEventListener?.('focusin',r.onFocusIn,false);btn.removeEventListener?.('focusout',r.onFocusOut,false);}catch{}
+bindSb(btn,r,false);
 try{r.svg?.remove?.();r.disc?.remove?.();btn.removeAttribute?.('data-ag-br-sb-morph');btn.removeAttribute?.('data-ag-br-sb-halo');}catch{}
 if(!hasAny()){stopRaf();startMs=0;}else syncLoop();return true;
 }
@@ -609,19 +628,19 @@ const r={btn,svg,disc,pathB,pathA,visible:true,hovered:false,focused:false,phase
 r.onEnter=()=>{r.hovered=true;syncLoop();};r.onLeave=()=>{r.hovered=false;syncLoop();};
 r.onFocusIn=()=>{let fv=true;try{fv=btn.matches(':focus-visible');}catch{}r.focused=fv;if(fv)syncLoop();};
 r.onFocusOut=()=>{r.focused=false;syncLoop();};
-try{btn.addEventListener?.('pointerenter',r.onEnter,false);btn.addEventListener?.('pointerleave',r.onLeave,false);btn.addEventListener?.('focusin',r.onFocusIn,false);btn.addEventListener?.('focusout',r.onFocusOut,false);}catch{}
+bindSb(btn,r,true);
 sbs.set(btn,r);elToRef.set(btn,{k:'s',id:btn});try{ensureIo()?.observe?.(btn);}catch{}
 syncLoop();return true;
 }
-function pruneScrollBottoms(validSet){for(const btn of Array.from(sbs.keys()))if(btn.isConnected===false||(validSet&&!validSet.has(btn)))unregisterScrollBottom(btn);}
+function pruneScrollBottoms(validSet){for(const btn of sbs.keys())if(btn.isConnected===false||(validSet&&!validSet.has(btn)))unregisterScrollBottom(btn);}
 function destroy(){
-stopRaf();try{io?.disconnect?.();}catch{}io=null;
+stopRaf();try{io?.disconnect?.();}catch{}io=null;try{ro?.disconnect?.();}catch{}ro=null;
 flushExitingWavies();
-for(const btn of Array.from(sbs.keys()))unregisterScrollBottom(btn);
+for(const btn of sbs.keys())unregisterScrollBottom(btn);
 entries.clear();wavies.clear();sbs.clear();elToRef.clear();unbindDoc();startMs=0;groupCalcsLastFrame=0;
 }
 function getDebugState(doc){
-const d=getDoc(doc),hid=isHidden(d),stat=isStatic(d),bl=isBlur(d),wk=countWork(d);
+const d=getDoc(doc);readFlags(d);const hid=isHidden(d),stat=cStatic,bl=cBlur,wk=countWork(d);
 const act=entries.size+(bl?0:wavies.size)+wk.sbAct,fps=(!act||hid||stat||wk.total<=0)?0:(bl?24:60);
 return{activeCount:act,visibleCount:wk.total,rafActive:Boolean(rafId),targetFps:fps,frameMinMs:fps?Number((1000/fps).toFixed(2)):0,isBlur:bl,isStatic:stat,isHidden:hid,groupCalcsLastFrame,wavyCount:wavies.size,scrollBottomCount:sbs.size};
 }

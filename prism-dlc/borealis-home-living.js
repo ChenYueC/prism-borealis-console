@@ -194,23 +194,30 @@ function createLivingTitleController(doc, titleEl, hooks = {}) {
     const ffVal = cs0?.fontFamily || 'var(--ag-borealis-sans, sans-serif)', host = doc.body || titleEl.parentElement;
     let maxW = 0;
     if (host && isFn(host.appendChild)) {
-      const probe = doc.createElement('span');
-      probe.setAttribute?.('aria-hidden', 'true');
-      if (probe.style) probe.style.cssText = `position:fixed;left:-9999px;top:-9999px;visibility:hidden;pointer-events:none;display:inline-flex;align-items:baseline;white-space:nowrap;font-family:${ffVal};font-size:${fsVal};font-weight:620;font-variation-settings:"wght" 620,"ROND" 20,"wdth" 99,"opsz" 144;letter-spacing:-0.028em;line-height:0.96;transform:none;`;
-      host.appendChild(probe);
+      const box = doc.createElement('div');
+      box.setAttribute?.('aria-hidden', 'true');
+      if (box.style) box.style.cssText = 'position:fixed;left:-9999px;top:-9999px;visibility:hidden;pointer-events:none;width:max-content;display:flex;flex-direction:column;align-items:flex-start;';
+      const rowCss = `display:inline-flex;align-items:baseline;white-space:nowrap;font-family:${ffVal};font-size:${fsVal};font-weight:620;font-variation-settings:"wght" 620,"ROND" 20,"wdth" 99,"opsz" 144;letter-spacing:-0.028em;line-height:0.96;transform:none;`;
+      const rows = [];
       for (let ti = 0; ti < LIVING_TITLES.length; ti += 1) {
-        const phrase = LIVING_TITLES[ti], parts = [];
+        const phrase = LIVING_TITLES[ti];
+        const row = doc.createElement('span');
+        if (row.style) row.style.cssText = rowCss;
         for (let i = 0; i < phrase.length; i += 1) {
           const sp = doc.createElement('span');
           if (phrase[i] === ' ') sp.className = 'ag-br-word-gap';
           else { sp.className = i === phrase.length - 1 ? 'ag-br-wing-char is-tail' : 'ag-br-wing-char'; sp.textContent = phrase[i]; }
-          parts.push(sp);
+          row.appendChild(sp);
         }
-        if (isFn(probe.replaceChildren)) probe.replaceChildren(...parts);
-        else { while (probe.firstChild) probe.removeChild(probe.firstChild); for (const p of parts) probe.appendChild(p); }
-        const r = rect(probe); if (r && r.width > maxW) maxW = r.width;
+        box.appendChild(row);
+        rows.push(row);
       }
-      probe.remove?.();
+      host.appendChild(box);
+      for (let ti = 0; ti < rows.length; ti += 1) {
+        const r = rect(rows[ti]);
+        if (r && r.width > maxW) maxW = r.width;
+      }
+      box.remove?.();
     }
     if (maxW > 40) { lockedW = Math.ceil(maxW + 2); titleEl.style.width = `${lockedW}px`; titleEl.style.minWidth = `${lockedW}px`; }
     return lockedW;
@@ -258,7 +265,7 @@ function createLivingTitleController(doc, titleEl, hooks = {}) {
       }
       const ch = mkNode(doc, 'span', i === curTxt.length - 1 ? 'ag-br-wing-char is-tail' : 'ag-br-wing-char', null, curTxt[i]);
       nodes.push(ch);
-      cs.push({ el: ch, i: cs.length, a: 0, sl: -1, op: 1, ly: 0, cx: 0, cy: 0, hr: false, st: false });
+      cs.push({ el: ch, i: cs.length, a: 0, sl: -1, op: 1, ly: 0, cx: 0, cy: 0, hr: false, st: false, fk: -1, tk: -1, ck: -1, ok: '' });
     }
     if (isFn(titleEl.replaceChildren)) titleEl.replaceChildren(...nodes);
     else {
@@ -333,7 +340,9 @@ function createLivingTitleController(doc, titleEl, hooks = {}) {
     for (const c of cs) {
       let tg = 0, sl = -1;
       if (!snap && !red && !fOn && px !== null && py !== null && c.hr) {
-        const dx = px - c.cx, dy = (py - c.cy) * 1.15, g = Math.exp(-(dx * dx + dy * dy) / ts2);
+        const dx = px - c.cx, dy = (py - c.cy) * 1.15;
+        let g = Math.exp(-(dx * dx + dy * dy) / ts2);
+        g = g < 0.002 ? 0 : g;
         if (g > tg) { tg = g; sl = dx >= 0 ? -1 : -0.82; }
       }
       if (!snap && !red) {
@@ -382,10 +391,32 @@ function createLivingTitleController(doc, titleEl, hooks = {}) {
       const slnt = clamp(-fK * 3.5 + a * 5 * c.sl, -8, 2);
       const grad = fOn ? clamp(-75 * fK + (1 - Math.abs(fK - 0.18) * 3.2 > 0 ? 40 * (1 - Math.abs(fK - 0.18) * 3.2) : 0) + a * 100, -75, 140) : clamp(a * 128, -75, 140);
       const sy = fOn ? clamp(1 - Math.max(0, fK) * 0.14, 0.86, 1.04) : 1;
-      s.fontVariationSettings = `"wght" 620, "ROND" ${fx(rond, 1)}, "slnt" ${fx(slnt)}, "wdth" 99, "GRAD" ${fx(grad, 1)}, "opsz" 144`;
-      s.transform = sy !== 1 ? `translate3d(0,${fx(-a * 6 + c.ly)}px,0) scaleY(${fx(sy, 3)})` : `translate3d(0,${fx(-a * 6 + c.ly)}px,0)`;
-      s.color = `rgba(${Math.round(rr + (dr - rr) * dye)},${Math.round(rg + (dg - rg) * dye)},${Math.round(rb + (db - rb) * dye)},${fx(ra0 + (1 - ra0) * dye, 3)})`;
-      if (c.op < 0.999) s.opacity = fx(c.op, 3); else if (s.opacity) s.opacity = '';
+      const qRond = Math.round(rond * 10), qSlnt = Math.round(slnt * 20), qGrad = Math.round(grad * 10);
+      const fk = qRond * 2097152 + (qSlnt + 200) * 4096 + (qGrad + 1000);
+      if (snap || c.fk !== fk) {
+        c.fk = fk;
+        s.fontVariationSettings = `"wght" 620, "ROND" ${fx(qRond / 10, 1)}, "slnt" ${fx(qSlnt / 20)}, "wdth" 99, "GRAD" ${fx(qGrad / 10, 1)}, "opsz" 144`;
+      }
+      const qTy = Math.round((-a * 6 + c.ly) * 20), qSy = Math.round(sy * 1000);
+      const tk = qSy * 16384 + (qTy + 4096);
+      if (snap || c.tk !== tk) {
+        c.tk = tk;
+        s.transform = qSy !== 1000 ? `translate3d(0,${fx(qTy / 20)}px,0) scaleY(${fx(qSy / 1000, 3)})` : `translate3d(0,${fx(qTy / 20)}px,0)`;
+      }
+      const cr = Math.round(rr + (dr - rr) * dye), cg = Math.round(rg + (dg - rg) * dye), cb = Math.round(rb + (db - rb) * dye);
+      const ca = Math.round((ra0 + (1 - ra0) * dye) * 1000);
+      const ck = ((cr * 256 + cg) * 256 + cb) * 1024 + ca;
+      if (snap || c.ck !== ck) {
+        c.ck = ck;
+        s.color = `rgba(${cr},${cg},${cb},${fx(ca / 1000, 3)})`;
+      }
+      if (c.op < 0.999) {
+        const opStr = fx(c.op, 3);
+        if (snap || c.ok !== opStr) { c.ok = opStr; s.opacity = opStr; }
+      } else if (c.ok || s.opacity) {
+        c.ok = '';
+        s.opacity = '';
+      }
     }
     return live;
   }
@@ -396,6 +427,10 @@ function createLivingTitleController(doc, titleEl, hooks = {}) {
     const tick = (ts) => {
       raf = 0;
       if (dead || hooks.isSuspended?.() || hooks.isReduced?.()) return;
+      if (pMs && ts >= pMs && ts - pMs < 15) {
+        raf = rAF(tick);
+        return;
+      }
       if (step(ts, false)) raf = rAF(tick);
       else pMs = 0;
     };
@@ -520,7 +555,7 @@ function createLivingTitleController(doc, titleEl, hooks = {}) {
       loop();
     },
     triggerSweep,
-    snapRest() { stop(); clearFlip(); dirty = true; for (const c of cs) { c.op = 1; c.ly = 0; c.st = false; } step(pnow(), true); },
+    snapRest() { stop(); clearFlip(); dirty = true; for (const c of cs) { c.op = 1; c.ly = 0; c.st = false; c.fk = c.tk = c.ck = -1; c.ok = ''; } step(pnow(), true); },
     stop() { stop(); clearFlip(); },
     destroy() {
       dead = true;
@@ -667,6 +702,18 @@ function createHomeLivingController(doc, hooks = {}) {
     if (!whisperedThisVisit) armWhisper();
   }
 
+  function armCursorRelease() {
+    if (cursorTmr || dead) return;
+    const wait = Math.max(16, CURSOR_RELEASE_MS - (pnow() - lastCursorMs));
+    cursorTmr = setT(() => {
+      cursorTmr = 0;
+      if (dead || !cursorActive) return;
+      const rem = CURSOR_RELEASE_MS - (pnow() - lastCursorMs);
+      if (rem > 16) armCursorRelease();
+      else releaseCursorGaze();
+    }, wait);
+  }
+
   function onPointerMove(ev) {
     if (!canAnimate() || hooks.isBusy?.() || !ev) return;
     const now = pnow();
@@ -678,8 +725,7 @@ function createHomeLivingController(doc, hooks = {}) {
     const dy = clamp((ev.clientY - o.cy) * 0.42, -220, 220);
     cursorActive = true;
     hooks.setGaze?.('cursor', o.cx + dx, o.cy + dy);
-    cursorTmr = clrT(cursorTmr);
-    cursorTmr = setT(releaseCursorGaze, CURSOR_RELEASE_MS);
+    if (!cursorTmr) armCursorRelease();
   }
 
   function onPointerLeave() {

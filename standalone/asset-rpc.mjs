@@ -25,7 +25,7 @@ function normalizeAssetRelPath(rawRel) {
   return candidate;
 }
 
-function readVerifiedAssetSync(realDlcDir, relPath, maxBytes) {
+function verifyAssetPathAndStatSync(realDlcDir, relPath, maxBytes) {
   const parts = relPath.split('/');
   let cur = realDlcDir;
   for (let i = 0; i < parts.length; i += 1) {
@@ -42,36 +42,63 @@ function readVerifiedAssetSync(realDlcDir, relPath, maxBytes) {
       if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) {
         throw new Error('asset_path_escape');
       }
-      const fd = fs.openSync(cur, 'r');
-      try {
-        const fstat = fs.fstatSync(fd);
-        if (!fstat.isFile() || fstat.nlink > 1 || fstat.size !== st.size) {
-          throw new Error('asset_changed_during_read');
-        }
-        const buf = Buffer.allocUnsafe(fstat.size);
-        let offset = 0;
-        while (offset < fstat.size) {
-          const read = fs.readSync(fd, buf, offset, fstat.size - offset, offset);
-          if (read <= 0) break;
-          offset += read;
-        }
-        if (offset !== fstat.size) throw new Error('asset_short_read');
-        return buf;
-      } finally {
-        fs.closeSync(fd);
-      }
+      return { absPath: realTarget, curPath: cur, st };
     }
   }
   throw new Error('asset_not_found');
 }
 
+function readAssetFdSync(curPath, st) {
+  const fd = fs.openSync(curPath, 'r');
+  try {
+    const fstat = fs.fstatSync(fd);
+    if (!fstat.isFile() || fstat.nlink > 1 || fstat.size !== st.size) {
+      throw new Error('asset_changed_during_read');
+    }
+    const buf = Buffer.allocUnsafe(fstat.size);
+    let offset = 0;
+    while (offset < fstat.size) {
+      const read = fs.readSync(fd, buf, offset, fstat.size - offset, offset);
+      if (read <= 0) break;
+      offset += read;
+    }
+    if (offset !== fstat.size) throw new Error('asset_short_read');
+    return buf;
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 export function createAssetRpcHandler(dlcDir, opts = {}) {
   const maxBytes = Math.max(1024, Math.min(MAX_ASSET_BYTES, Number(opts.maxAssetBytes) || MAX_ASSET_BYTES));
+  const maxCacheEntries = Math.max(0, Math.min(256, Number(opts.maxCacheEntries ?? 32) || 0));
+  const maxCacheBytes = Math.max(0, Number(opts.maxCacheBytes ?? 16 * 1024 * 1024) || 0);
   const expectedTheme = typeof opts.themeId === 'string' && opts.themeId.trim()
     ? opts.themeId.trim()
     : THEME_ID;
+  const cache = new Map();
+  let cachedBytes = 0;
 
-  return async function handleCall(rawPayload, sendResolve) {
+  const deleteCacheKey = (key) => {
+    const prev = cache.get(key);
+    if (!prev) return;
+    cache.delete(key);
+    cachedBytes -= prev.cacheBytes;
+  };
+
+  const putCache = (absPath, entry) => {
+    deleteCacheKey(absPath);
+    if (maxCacheEntries <= 0 || maxCacheBytes <= 0 || entry.cacheBytes > maxCacheBytes) return;
+    while (cache.size >= maxCacheEntries || cachedBytes + entry.cacheBytes > maxCacheBytes) {
+      const oldestKey = cache.keys().next().value;
+      if (oldestKey === undefined) break;
+      deleteCacheKey(oldestKey);
+    }
+    cache.set(absPath, entry);
+    cachedBytes += entry.cacheBytes;
+  };
+
+  const handleCall = async function handleCall(rawPayload, sendResolve) {
     let reqId = 0;
     const reply = async (errMsg, dataObj) => {
       if (typeof sendResolve === 'function') {
@@ -112,21 +139,55 @@ export function createAssetRpcHandler(dlcDir, opts = {}) {
         return { ok: false, error: 'dlc_dir_invalid' };
       }
       const realDlcDir = fs.realpathSync(resolvedRoot);
-      const buf = readVerifiedAssetSync(realDlcDir, relPath, maxBytes);
+      const { absPath, curPath, st } = verifyAssetPathAndStatSync(realDlcDir, relPath, maxBytes);
       const ext = path.posix.extname(relPath).toLowerCase();
       const mime = ALLOWED_MIME[ext];
+
+      const hit = cache.get(absPath);
+      if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size && hit.ino === st.ino) {
+        cache.delete(absPath);
+        cache.set(absPath, hit);
+        await reply(null, {
+          mime: hit.mime,
+          base64: hit.base64,
+          sizeBytes: hit.sizeBytes,
+          relPath,
+        });
+        return { ok: true, relPath, mime: hit.mime, sizeBytes: hit.sizeBytes, cached: true };
+      }
+
+      const buf = readAssetFdSync(curPath, st);
+      const base64 = buf.toString('base64');
+      putCache(absPath, {
+        mtimeMs: st.mtimeMs,
+        size: st.size,
+        ino: st.ino,
+        mime,
+        base64,
+        sizeBytes: buf.length,
+        cacheBytes: base64.length,
+      });
       const data = {
         mime,
-        base64: buf.toString('base64'),
+        base64,
         sizeBytes: buf.length,
         relPath,
       };
       await reply(null, data);
-      return { ok: true, relPath, mime, sizeBytes: buf.length };
+      return { ok: true, relPath, mime, sizeBytes: buf.length, cached: false };
     } catch (err) {
       const code = String(err?.message || 'asset_read_failed');
       await reply(code, null);
       return { ok: false, error: code };
     }
   };
+
+  handleCall.getCacheStats = () => ({
+    entries: cache.size,
+    bytes: cachedBytes,
+    maxEntries: maxCacheEntries,
+    maxBytes: maxCacheBytes,
+  });
+
+  return handleCall;
 }

@@ -53,7 +53,8 @@ border-radius:20px;border:0;background:var(--hc);box-shadow:var(--hs2);color:var
 .hv4-pool-hero-pct,.hv4-kpi-val{font-size:32px;font-weight:600;letter-spacing:-.03em;line-height:1.06;font-variant-numeric:tabular-nums;color:var(--h1)}
 .hv4-m3e-wavy-bar{width:100%;height:22px;border:0;padding:0;background:0 0;display:flex;align-items:center;gap:4px;cursor:pointer;transition:transform .22s var(--hsp);&[data-tapped="true"]{transform:scale(.985,1.06)}&.is-cobalt .hv4-wavy-fill{background:var(--i-c)}&.is-sage .hv4-wavy-fill{background:var(--i-s)}}
 .hv4-wavy-fill{flex:0 0 auto;width:max(0px,calc(var(--pct,0%) - 2px));min-width:0;height:20px;border-radius:99px;position:relative;overflow:hidden;transition:width .42s var(--hss)}
-.hv4-wavy-svg{position:absolute;left:0;top:0;width:200%;height:100%;pointer-events:none;animation:hv4-wavy-slide 3.4s linear infinite}
+.hv4-wavy-svg{position:absolute;left:0;top:0;width:200%;height:100%;pointer-events:none}
+.hv4-island-stack[data-open="true"] .hv4-wavy-svg{animation:hv4-wavy-slide 3.4s linear infinite}
 .hv4-wavy-crest{fill:#ffffff33}
 .hv4-wavy-sheen{stroke:#ffffff6b}
 .hv4-wavy-rem{flex:1;min-width:14px;height:14px;border-radius:99px;background:var(--ht);display:flex;align-items:center;justify-content:flex-end;padding-right:4px}

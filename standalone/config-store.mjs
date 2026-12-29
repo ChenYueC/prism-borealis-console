@@ -228,17 +228,86 @@ function resolveStateFile(statePathOrOpts) {
   return resolvePaths().statePath;
 }
 
+const MAX_CONFIG_CACHE_ENTRIES = 32;
+const configCache = new Map();
+
+function cloneConfig(cfg) {
+  return {
+    ...cfg,
+    themePrefs: {
+      borealis: { ...(cfg.themePrefs?.borealis || {}) },
+    },
+  };
+}
+
+function setConfigCache(filePath, entry) {
+  configCache.delete(filePath);
+  configCache.set(filePath, entry);
+  while (configCache.size > MAX_CONFIG_CACHE_ENTRIES) {
+    const oldestKey = configCache.keys().next().value;
+    configCache.delete(oldestKey);
+  }
+}
+
 export function readStandaloneConfig(configPathOrOpts) {
   const filePath = resolveConfigFile(configPathOrOpts);
-  const raw = readJsonSafe(filePath);
-  return sanitizeConfig(raw || DEFAULT_CONFIG);
+  let st;
+  try {
+    st = fs.lstatSync(filePath);
+  } catch {
+    configCache.delete(filePath);
+    return sanitizeConfig(DEFAULT_CONFIG);
+  }
+  if (st.isSymbolicLink() || !st.isFile() || st.size > 65536) {
+    configCache.delete(filePath);
+    return sanitizeConfig(DEFAULT_CONFIG);
+  }
+  const cached = configCache.get(filePath);
+  if (
+    cached
+    && cached.mtimeMs === st.mtimeMs
+    && cached.size === st.size
+    && cached.ino === st.ino
+  ) {
+    configCache.delete(filePath);
+    configCache.set(filePath, cached);
+    return cloneConfig(cached.value);
+  }
+  try {
+    const text = fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '');
+    const parsed = JSON.parse(text);
+    const raw = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+    const normalized = sanitizeConfig(raw || DEFAULT_CONFIG);
+    setConfigCache(filePath, {
+      mtimeMs: st.mtimeMs,
+      size: st.size,
+      ino: st.ino,
+      value: normalized,
+    });
+    return cloneConfig(normalized);
+  } catch {
+    configCache.delete(filePath);
+    return sanitizeConfig(DEFAULT_CONFIG);
+  }
 }
 
 export function writeStandaloneConfig(nextConfig, configPathOrOpts) {
   const filePath = resolveConfigFile(configPathOrOpts);
   const normalized = sanitizeConfig(nextConfig);
+  configCache.delete(filePath);
   writeFileAtomicSync(filePath, `${JSON.stringify(normalized, null, 2)}\n`);
-  return normalized;
+  try {
+    const st = fs.lstatSync(filePath);
+    if (!st.isSymbolicLink() && st.isFile() && st.size <= 65536) {
+      setConfigCache(filePath, {
+        mtimeMs: st.mtimeMs,
+        size: st.size,
+        ino: st.ino,
+        value: normalized,
+      });
+    }
+  } catch {}
+  return cloneConfig(normalized);
 }
 
 export function patchStandaloneConfig(patch, configPathOrOpts) {

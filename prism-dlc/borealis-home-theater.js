@@ -58,6 +58,9 @@ const CHIP_SEL=`${Ts('attached-context-pill','input-attachment','user-message-do
 const MENU_SEL=`${Ts('slash-command-menu','mention-menu','at-mention-menu')},${T('borealis-model-picker-popover')}[data-open="true"],[role="listbox"]:not([hidden])`;
 const ED_SEL='[data-lexical-editor="true"],[contenteditable="true"],textarea,input:not([type="file"]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"])';
 const SKIN_SW={classic:'linear-gradient(135deg,#c25e28 0%,#e8c29b 54%,#9ad6c4 100%)',aurora:'linear-gradient(135deg,#6254df 0%,#ca89ff 54%,#a8b4ff 100%)',mint_sky:'linear-gradient(135deg,#15aab7 0%,#94dce5 54%,#fff9e9 100%)',amber_gold:'#f7e86d'};
+const SKIN_META={classic:{name:'极光经典',en:'Borealis Classic',swatch:'linear-gradient(135deg,#456bd1 0%,#bba9f6 54%,#a0edf2 100%)'},aurora:{name:'星夜极光',en:'Gemini Aurora',swatch:'linear-gradient(135deg,#6254df 0%,#ca89ff 54%,#a8b4ff 100%)'},mint_sky:{name:'翡翠晴空',en:'Pixel Mint & Sky',swatch:'linear-gradient(135deg,#15aab7 0%,#94dce5 54%,#fff9e9 100%)'},amber_gold:{name:'晨曦琥珀金',en:'Solar Amber & Honey Gold',swatch:'linear-gradient(135deg,#d88123 0%,#f6cc84 56%,#fff6dc 100%)'}};
+const peekOwn=(o,k)=>{try{const d=o&&Object.getOwnPropertyDescriptor(o,k);return d&&'value'in d?d.value:null;}catch{return null;}};
+const velvetFallbackUrl=(rel)=>`data:image/png;base64,${String(rel).includes('normal')?VELVET_FALLBACK_B64.normal:VELVET_FALLBACK_B64.pile}`;
 const resolveWhipTintRgb=(pol,sid)=>{const m=hh.SKIN_LIGHT_WHIP_RGB||{};return pol==='dark'?[1,1,1]:(m[sid]||m.classic||[0.32,0.59,1]);};
 const readSt=(k)=>{try{return root.localStorage?.getItem?.(k)||null;}catch{return null;}};
 const writeSt=(k,v)=>{try{root.localStorage?.setItem?.(k,String(v));}catch{}};
@@ -73,6 +76,7 @@ try{const h=root.__agPrismComposerDraftsDom;raw=isFn(h?.readEditorPlainText)?h.r
 return String(raw||'').replace(ZW_RE,'').trim();
 }
 const hasComposerPayload=(box)=>Boolean(box&&(readComposerText(box).length>0||qs(box,CHIP_SEL)));
+const readComposerState=(box)=>{if(!box)return{has:false,len:0};const len=readComposerText(box).length;return{has:len>0||Boolean(qs(box,CHIP_SEL)),len};};
 function isCandidateMenuOpen(doc){
 const cs=isFn(root.getComputedStyle)?(n)=>{try{return root.getComputedStyle(n);}catch{return null;}}:null;
 for(const m of qsa(doc,MENU_SEL)){
@@ -211,7 +215,7 @@ function createOrbGazeController(hooks={}){
 const ORDER=['drag','popover','send','typing','hover','cursor','rail','idle'],slots=Object.create(null);let rTmr=0,locked=false,active=null,lx=null,ly=null;
 function flush(){let ns=null,nx=null,ny=null;if(!locked)for(const k of ORDER){const e=slots[k];if(e&&fin(e.x)&&fin(e.y)){ns=k;nx=e.x;ny=e.y;break;}}active=ns;if(nx===lx&&ny===ly)return;lx=nx;ly=ny;hooks.applyTarget?.(nx,ny,ns);}
 const setSource=(s,x,y)=>{if(x==null||y==null||!fin(x)||!fin(y))delete slots[s];else slots[s]={x,y};flush();};
-return{setSource,guideComposer(box){if(!box)return setSource('typing',null,null);const r=rect(findComposerEditor(box)||box);if(r&&r.width>0&&r.height>0)setSource('typing',r.left+r.width*Math.min(0.84,0.16+Math.min(readComposerText(box).length,42)*0.016),r.top+Math.min(r.height*0.52,26));},triggerRailGlance(open,o){rTmr=clearT(rTmr);if(!o||!fin(o.cx)||!fin(o.cy))return;setSource('rail',o.cx+(open?245:-245),o.cy-14);rTmr=setT(()=>{rTmr=0;setSource('rail',null,null);},400);},setLocked(f){locked=Boolean(f);flush();},getActiveSource:()=>active,clearAll(){rTmr=clearT(rTmr);for(const k of ORDER)delete slots[k];locked=false;flush();}};
+return{setSource,guideComposer(box,tLen){if(!box)return setSource('typing',null,null);const r=rect(findComposerEditor(box)||box);if(r&&r.width>0&&r.height>0){const n=typeof tLen==='number'?tLen:readComposerText(box).length;setSource('typing',r.left+r.width*Math.min(0.84,0.16+Math.min(n,42)*0.016),r.top+Math.min(r.height*0.52,26));}},triggerRailGlance(open,o){rTmr=clearT(rTmr);if(!o||!fin(o.cx)||!fin(o.cy))return;setSource('rail',o.cx+(open?245:-245),o.cy-14);rTmr=setT(()=>{rTmr=0;setSource('rail',null,null);},400);},setLocked(f){locked=Boolean(f);flush();},getActiveSource:()=>active,clearAll(){rTmr=clearT(rTmr);for(const k of ORDER)delete slots[k];locked=false;flush();}};
 }
 function createVelvetAssetLoader({isAlive,after,markReq}={}){
 let urls=[];
@@ -333,5 +337,5 @@ const QUICK_SEL='prompt-card starter quick-start suggestion-card example-prompt 
 const PROPS_UI_SEL=`button,a,input,select,[role="combobox"],[contenteditable="true"],.ag-br-home-bar,.ag-br-clock,.ag-br-glance-row,.ag-br-home-orb-slot,.ag-br-inspire-row,.hv4-island-stack,.surface-composer,${T('agent-input-box')},[${A_WS}="1"]`;
 const HOME_ATTRS=['data-ag-br-home-ready','data-island-open','data-retreating','data-prop-hover','data-prop-dragging','data-composer-focused'];
 function isHomeVis(el){if(!el||el.isConnected===false||el.hidden||isHidS(el.style)||ga(el,'aria-hidden')==='true')return false;for(let p=el.parentElement,d=0;p&&d<6;p=p.parentElement,d+=1)if(p.hidden||isHidS(p.style)||ga(p,'aria-hidden')==='true'||ga(p,'data-state')==='closed')return false;return true;}
-mods.homeTheater={DEFAULT_SUBTITLE,FOCUS_SUBTITLE,USAGE_CACHE_KEY,ORB_RETRY_MS,PROP_HINTS,INSPIRATION_BUBBLES,SKIN_SW,SEND_SEL,QUICK_SEL,PROPS_UI_SEL,HOME_ATTRS,isHomeVis,resolveWhipTintRgb,readClockPrefs,writeClockShape,writeClockMode,readSavedSkin,writeSavedSkin,readCachedUsage,writeCachedUsage,findComposerEditor,readComposerText,hasComposerPayload,isCandidateMenuOpen,isValidHomeEnter,writeComposerDraft,attachMagnetic6px,fillRuler,syncRailWidth,tagHomeAuxDom,clearHomeAuxDom,createInspirationRowController,createGlanceRowController,createHomeIntroController,createHomeRailJellyController,createOrbGazeController,createClockController,createVelvetAssetLoader,createIdleTheaterController};
+mods.homeTheater={DEFAULT_SUBTITLE,FOCUS_SUBTITLE,USAGE_CACHE_KEY,ORB_RETRY_MS,PROP_HINTS,INSPIRATION_BUBBLES,SKIN_SW,SKIN_META,WS_TRIG_SEL,SEND_SEL,QUICK_SEL,PROPS_UI_SEL,HOME_ATTRS,isHomeVis,peekOwn,velvetFallbackUrl,resolveWhipTintRgb,readClockPrefs,writeClockShape,writeClockMode,readSavedSkin,writeSavedSkin,readCachedUsage,writeCachedUsage,findComposerEditor,readComposerText,hasComposerPayload,readComposerState,isCandidateMenuOpen,isValidHomeEnter,writeComposerDraft,attachMagnetic6px,fillRuler,syncRailWidth,tagHomeAuxDom,clearHomeAuxDom,createInspirationRowController,createGlanceRowController,createHomeIntroController,createHomeRailJellyController,createOrbGazeController,createClockController,createVelvetAssetLoader,createIdleTheaterController};
 })(typeof window!=='undefined'?window:globalThis);

@@ -30,17 +30,18 @@ const doc=cv.ownerDocument||r.document,hm=doc?.documentElement,x=cv.getContext('
 cv._brLite=1;
 const dpr0=()=>min(Number(r.devicePixelRatio)||1,2),gaH=(k)=>hm?.getAttribute?.(k)||'';
 let sk=nSk(o.initialSkin),st=nSt(o.studioId),pl=o.polarity===DK||(o.initialBgHex&&parseInt(String(o.initialBgHex).slice(1,3),16)<48)?DK:'light';
-let sp=!!o.initialSuspended,rd=!!o.initialReducedMotion,dd=F,rdy=F,raf=0,dr=0,lTs=0,lDr=0,cw=148,ch=148,dpr=dpr0();
+let sp=!!o.initialSuspended,rd=!!o.initialReducedMotion,dd=F,rdy=F,raf=0,dr=0,lTs=0,lDr=0,cw=0,ch=0,dpr=dpr0();
 let cC=rCol(sk,st,pl),fC=[...cC],tC=[...cC],cT=1,ai='idle',nT=0,by=0,sq=0,sqV=0,rip=0,rPh=0;
 const rAF=(fn)=>isF(r.requestAnimationFrame)?r.requestAnimationFrame(fn):0,sRaf=()=>{if(raf){r.cancelAnimationFrame?.(raf);raf=0;lTs=0;}};
 const isFrz=()=>{const pm=gaH(CS+'perf-mode');return dd||sp||rd||!!doc?.hidden||gaH(CS+'win-blur')==='1'||pm==='performance'||pm==='eco';};
 const wk=()=>{if(!dd&&!sp){if(isFrz())sRaf();else if(!raf){lTs=0;raf=rAF(tick);}}};
-const sz=()=>{const b=cv.getBoundingClientRect?.(),w=max(72,round(b?.width||cv.clientWidth||148)),h=max(72,round(b?.height||cv.clientHeight||148)),d=dpr0();if(w!==cw||h!==ch||d!==dpr||cv.width!==round(w*d)||cv.height!==round(h*d)){cw=w;ch=h;dpr=d;cv.width=round(w*d);cv.height=round(h*d);}};
+const up=(w,h,d)=>{const W=round(w*d),H=round(h*d);if(w!==cw||h!==ch||d!==dpr||cv.width!==W||cv.height!==H){cw=w;ch=h;dpr=d;cv.width=W;cv.height=H;}};
+const sz=(b0)=>{const b=b0?.width>0?b0:cv.getBoundingClientRect?.();up(max(72,round(b?.width||cv.clientWidth||148)),max(72,round(b?.height||cv.clientHeight||148)),dpr0());};
 const aCol=(inst,bnc)=>{const nx=rCol(sk,st,pl);if(inst||rd||sp){cC=[...nx];fC=[...nx];tC=[...nx];cT=1;pnt();}else{fC=[...cC];tC=nx;cT=0;if(bnc){sqV+=2;rip=max(rip,.65);}wk();}};
 const bump=(s,rp)=>isFrz()?F:(rip=max(rip,rp||1),sqV+=s||-2.6,wk(),Y);
 const sv=(dx,dy,sx,sy,c,p)=>{x.save();x.translate(dx,dy);x.scale(sx,sy);x.fillStyle=c;trc(x,p);x.fill();x.restore();};
 const pnt=()=>{
-if(dd)return;sz();
+if(dd)return;if(!cw||!ch)sz();else up(cw,ch,dpr0());
 const w=cw,h=ch,R=min(w,h)*.348,sh=rSh(st,pl),x0=w*.5,y0=h*.5+by*R,q=cl(sq,-.2,.2),sx=1-q*.68,sy=1+q*.74,pts=bPts(R,nT,rip,rPh),rgb=`rgba(${sh[0]},${sh[1]},${sh[2]},`;
 x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,w,h);
 for(const[sc,wt]of[[1.105,.18],[1.068,.24],[1.032,.28],[.996,.3]])sv(x0+R*.105,y0+R*.132,sx*sc,sy*sc,rgb+(sh[3]*wt).toFixed(3)+')',pts);
@@ -56,7 +57,7 @@ sqV+=(-145*sq-13*sqV)*dt;sq+=sqV*dt;by=sin(nT*.9)*.014;pnt();if(!isFrz())raf=rAF
 const ls=[],onL=(t,e,fn,op)=>{if(t?.addEventListener){t.addEventListener(e,fn,op);ls.push([t,e,fn,op]);}};
 onL(cv,'pointerdown',()=>bump(-2.6,1),{passive:Y});onL(doc,'visibilitychange',()=>isFrz()?sRaf():(pnt(),wk()),F);
 let ro=null,mo=null;
-if(isF(r.ResizeObserver)){ro=new r.ResizeObserver(()=>{if(!dd){sz();pnt();}});ok(()=>ro.observe(cv));}
+if(isF(r.ResizeObserver)){ro=new r.ResizeObserver((e)=>{if(!dd){sz(e?.[0]?.contentRect);pnt();}});ok(()=>ro.observe(cv));}
 if(isF(r.MutationObserver)&&hm){mo=new r.MutationObserver(()=>isFrz()?sRaf():wk());ok(()=>mo.observe(hm,{attributes:Y,attributeFilter:[CS+'win-blur',CS+'perf-mode']}));}
 rdy=Y;pnt();if(!isFrz())wk();
 const api={

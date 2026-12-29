@@ -304,6 +304,7 @@ export function createStandaloneDaemon(opts = {}) {
     await Promise.allSettled(
       active.map(async ([, session]) => {
         try {
+          session.__brBound = false;
           if (sendTeardown && !session.closed) {
             await session.send('Runtime.evaluate', { expression: DESTROY_EXPR, returnByValue: true }, 1200);
           }
@@ -408,9 +409,18 @@ export function createStandaloneDaemon(opts = {}) {
   };
 
   const ensureBindings = async (session) => {
-    await session.send('Runtime.enable', {}, 3000);
-    for (const binding of BINDINGS) {
-      await session.send('Runtime.addBinding', { name: binding }, 3000).catch(() => {});
+    try {
+      await session.send('Runtime.enable', {}, 3000);
+      let allOk = true;
+      for (const binding of BINDINGS) {
+        await session.send('Runtime.addBinding', { name: binding }, 3000).catch(() => {
+          allOk = false;
+        });
+      }
+      session.__brBound = allOk;
+    } catch (err) {
+      session.__brBound = false;
+      throw err;
     }
   };
 
@@ -419,7 +429,14 @@ export function createStandaloneDaemon(opts = {}) {
     let session = sessions.get(id);
     if (!session || session.closed) {
       session = await CdpSession.connect(target.webSocketDebuggerUrl, opts);
-      session.onClose = () => { if (sessions.get(id) === session) sessions.delete(id); };
+      session.onClose = () => {
+        session.__brBound = false;
+        if (sessions.get(id) === session) sessions.delete(id);
+      };
+      session.onEvent('Runtime.executionContextsCleared', () => {
+        session.__brBound = false;
+        session.__brSyncSig = '';
+      });
       session.onEvent('Runtime.bindingCalled', (p) => { void handleBindingCall(session, p); });
       sessions.set(id, session);
     }
@@ -435,7 +452,10 @@ export function createStandaloneDaemon(opts = {}) {
       return 'yielded';
     }
 
-    await ensureBindings(session);
+    if (!session.__brBound || !probe.hasPack || !probe.hasStandalone) {
+      session.__brBound = false;
+      await ensureBindings(session);
+    }
     const syncSig = makeSyncSig(payload);
     if (probe.hasPack && probe.codeHash === payload.codeHash && probe.hasStandalone) {
       if (session.__brSyncSig === syncSig) return 'unchanged';
