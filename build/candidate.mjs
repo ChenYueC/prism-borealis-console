@@ -21,6 +21,10 @@ const cuts = {
 
 // Each factory runs immediately before its consumer, after the four original engines.
 const factories = {
+  'prism-compat': 'prism-surfaces',
+  'icons-status': 'status-rows',
+  'user-profile': 'cascade-state',
+  'icon-kit': 'icon-paths',
 };
 
 function divideStyle(file, bytes) {
