@@ -332,3 +332,28 @@ test('daemon retires the last page, rejects foreign sockets and drops a late han
   assert.equal(log.injects, 2);
   assert.equal(daemon.getSessionCount(), 0);
 });
+
+test('explicit ownership sleeps without polling and wakes on atomic plugins override', async t => {
+  const homeDir = makeTempRoot('br-watch-');
+  const configDir = path.join(homeDir, '.gemini', 'config');
+  const plugin = path.join(configDir, 'plugins', 'obsidian-prism');
+  writeJson(path.join(plugin, 'plugin.json'), { name: 'obsidian-prism' });
+  writeJson(path.join(configDir, 'config.json'), { plugins: { 'obsidian-prism': { enabled: true } } });
+  const daemon = createStandaloneDaemon({
+    homeDir, logger: null, portFiles: [path.join(homeDir, 'absent')], yieldPollIntervalMs: 60000,
+  });
+  t.after(async () => { await daemon.stop(); fs.rmSync(homeDir, { recursive: true, force: true }); });
+  await daemon.start();
+  assert.equal(daemon.getStats().watching, true);
+  assert.equal(daemon.getStats().polling, false);
+  writeJson(path.join(configDir, 'next'), { 'obsidian-prism': { enabled: false } });
+  fs.renameSync(path.join(configDir, 'next'), path.join(configDir, 'plugins.json'));
+  for (let i = 0; i < 100 && daemon.getMode() !== 'ALONE'; i++) {
+    await new Promise(resolve => setTimeout(resolve, 20));
+  }
+  assert.equal(daemon.getMode(), 'ALONE');
+  assert.equal(daemon.getStats().watching, false);
+  assert.equal(daemon.getStats().updaterActive, true);
+  await daemon.stop();
+  assert.equal(daemon.getStats().polling, false);
+});

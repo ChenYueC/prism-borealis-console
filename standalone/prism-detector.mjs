@@ -174,3 +174,40 @@ export function notifyPrismConfigRefresh(opts = {}) {
 
   return { ok: cacheCleared || configTouched, cacheCleared, configTouched };
 }
+
+// Explicit enablement survives PID changes. Watch parent directories so atomic
+// replacements and plugin removal wake the sidecar without a periodic timer.
+export function watchPrismOwnership(paths, persistent, wake) {
+  const targets = new Map();
+  for (const file of [paths.hostConfigPath, paths.pluginsConfigPath, paths.prismPluginDir,
+    path.join(paths.prismPluginDir, 'plugin.json')]) {
+    const parent = path.dirname(file);
+    if (!targets.has(parent)) targets.set(parent, new Set());
+    targets.get(parent).add(path.basename(file).toLowerCase());
+  }
+  const handles = [];
+  let active = true;
+  const close = () => {
+    active = false;
+    for (const watcher of handles.splice(0)) watcher.close();
+  };
+  const signal = () => {
+    if (!active) return;
+    close();
+    wake();
+  };
+  try {
+    for (const [dir, names] of targets) {
+      const watcher = fs.watch(dir, { persistent }, (_, name) => {
+        if (!name || names.has(String(name).toLowerCase())) signal();
+      });
+      handles.push(watcher);
+      watcher.once('error', signal);
+      watcher.once('close', signal);
+    }
+    return close;
+  } catch {
+    close();
+    return null;
+  }
+}

@@ -17,6 +17,7 @@ import { buildStandalonePayload, verifyDlcZipEntries } from './dlc-loader.mjs';
 import {
   defaultIsPidAlive,
   readDaemonLock,
+  watchPrismOwnership,
   detectPrismStatus,
   notifyPrismConfigRefresh,
 } from './prism-detector.mjs';
@@ -314,7 +315,10 @@ export function createStandaloneDaemon(opts = {}) {
     );
   };
 
+  let closeStandby = null;
   const clearPollTimer = () => {
+    closeStandby?.();
+    closeStandby = null;
     if (pollTimer) {
       clearTimeout(pollTimer);
       pollTimer = null;
@@ -324,14 +328,30 @@ export function createStandaloneDaemon(opts = {}) {
   const scheduleNext = () => {
     clearPollTimer();
     if (!running) return;
-    const waitMs = mode === 'YIELD_TO_PRISM' ? yieldPollMs : pollMs;
-    pollTimer = setTimeout(() => {
-      pollTimer = null;
-      void tick().catch(() => issue("tick_failed")).finally(() => {
-        if (running) scheduleNext();
+    const epoch = generation;
+    const schedule = ms => {
+      if (!running || epoch !== generation) return;
+      clearPollTimer();
+      pollTimer = setTimeout(() => {
+        pollTimer = null;
+        void tick().catch(() => issue('tick_failed'));
+      }, ms);
+      if (!keepAlive) pollTimer.unref?.();
+    };
+    const yielding = mode === 'YIELD_TO_PRISM';
+    if (yielding && prismCache?.status.explicitEnabled) {
+      closeStandby = watchPrismOwnership(paths, keepAlive, () => {
+        prismCache = null;
+        schedule(40);
       });
-    }, waitMs);
-    if (!keepAlive) pollTimer?.unref?.();
+      if (closeStandby) {
+        // Close the precheck-to-watch race before going fully idle.
+        if (!detectPrismStatusCached().explicitEnabled) schedule(40);
+        return;
+      }
+    }
+    // A PID alone can disappear without a filesystem event.
+    schedule(yielding ? yieldPollMs : pollMs);
   };
 
   const stopUpdater = () => {
@@ -356,7 +376,7 @@ export function createStandaloneDaemon(opts = {}) {
     cachedPayload = null;
     assetHandler = null;
     if (changed) {
-      logOnce(`yield:${reason}`, `[borealis-standalone] Yielding to Obsidian Prism (${reason}); 0-CDP standby (${yieldPollMs}ms poll).`);
+      logOnce(`yield:${reason}`, `[borealis-standalone] Yielding to Obsidian Prism (${reason}); 0-CDP standby.`);
     }
   };
 
@@ -545,7 +565,10 @@ export function createStandaloneDaemon(opts = {}) {
         if (outcome === 'yielded') break;
       }
     } finally {
-      if (generation === epoch) ticking = false;
+      if (generation === epoch) {
+        ticking = false;
+        scheduleNext();
+      }
     }
   };
 
@@ -585,7 +608,6 @@ export function createStandaloneDaemon(opts = {}) {
       return { ok: true, mode };
     }
     await tick().catch(() => issue('tick_failed'));
-    scheduleNext();
     return { ok: true, mode };
   };
 
@@ -616,6 +638,8 @@ export function createStandaloneDaemon(opts = {}) {
       mode,
       sessions: sessions.size,
       updaterActive,
+      watching: Boolean(closeStandby),
+      polling: Boolean(pollTimer),
       pollIntervalMs: pollMs,
       yieldPollIntervalMs: yieldPollMs,
       hasCachedPayload: Boolean(cachedPayload),
