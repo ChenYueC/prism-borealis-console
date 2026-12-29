@@ -10,11 +10,13 @@ import {
   patchStandaloneConfig,
   readStandaloneConfig,
   writeFileAtomicSync,
+  withWriteLock,
 } from './config-store.mjs';
 import { resolvePaths } from './constants.mjs';
 import { buildStandalonePayload, verifyDlcZipEntries } from './dlc-loader.mjs';
 import {
   defaultIsPidAlive,
+  readDaemonLock,
   detectPrismStatus,
   notifyPrismConfigRefresh,
 } from './prism-detector.mjs';
@@ -62,7 +64,7 @@ function claimPidLock(pidLockPath) {
       if (!st.isSymbolicLink() && st.isFile() && st.size <= 4096) {
         const cur = JSON.parse(fs.readFileSync(pidLockPath, 'utf8'));
         const prevPid = Number(cur?.pid);
-        if (Number.isInteger(prevPid) && prevPid > 0 && prevPid !== process.pid && defaultIsPidAlive(prevPid)) {
+        if (Number.isInteger(prevPid) && prevPid > 0 && defaultIsPidAlive(prevPid)) {
           return { ok: false, token: '', holderPid: prevPid };
         }
       }
@@ -160,25 +162,6 @@ function fileStatSig(filePath) {
   }
 }
 
-function readLockPidLite(pidFile) {
-  try {
-    const st = fs.lstatSync(pidFile);
-    if (st.isSymbolicLink() || !st.isFile() || st.size > 4096) return null;
-    const raw = fs.readFileSync(pidFile, 'utf8').trim();
-    if (!raw) return null;
-    if (/^\d+$/.test(raw)) {
-      const pid = Number.parseInt(raw, 10);
-      return pid > 0 ? { pid, token: '', valid: true } : null;
-    }
-    const parsed = JSON.parse(raw);
-    const pid = Number(parsed?.pid);
-    const token = typeof parsed?.token === 'string' ? parsed.token.trim() : '';
-    return Number.isInteger(pid) && pid > 0 ? { pid, token, valid: true } : null;
-  } catch {
-    return null;
-  }
-}
-
 export function createStandaloneDaemon(opts = {}) {
   const paths = resolvePaths({
     pluginDir: opts.pluginDir || path.resolve(__dirname, '..'),
@@ -233,7 +216,7 @@ export function createStandaloneDaemon(opts = {}) {
       && prismCache.pluginsCfgSig === pluginsCfgSig
       && prismCache.pidSig === pidSig
     ) {
-      if (!prismCache.status.installed || !prismCache.status.enabled || !prismCache.lock) {
+      if (!prismCache.status.installed || !prismCache.status.enabled || !prismCache.lock?.valid) {
         return prismCache.status;
       }
       let aliveNow = false;
@@ -242,7 +225,7 @@ export function createStandaloneDaemon(opts = {}) {
     }
     const status = detectPrismStatus(prismOpts);
     const lock = status.installed && status.enabled && pidSig !== 'MISSING'
-      ? readLockPidLite(prismPidPath)
+      ? readDaemonLock(prismPidPath)
       : null;
     prismCache = { manifestSig, hostCfgSig, pluginsCfgSig, pidSig, lock, status };
     return status;
@@ -589,7 +572,7 @@ export function createStandaloneDaemon(opts = {}) {
   const start = async ({ claimPid = true } = {}) => {
     if (running) return { ok: true, mode };
     if (claimPid) {
-      const lock = claimPidLock(paths.pidLockPath);
+      const lock = withWriteLock(paths.pidLockPath, () => claimPidLock(paths.pidLockPath));
       if (!lock.ok) return { ok: false, reason: 'already_running', holderPid: lock.holderPid };
       pidToken = lock.token;
     }

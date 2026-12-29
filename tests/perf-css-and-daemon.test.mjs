@@ -719,3 +719,15 @@ test('Hygiene gate: all owned CSS, daemon, and test files stay <= 40,960 B, LF, 
     }
   }
 });
+
+test('config patch refuses invalid data and conflicting transactions without clobbering bytes', t => {
+  const root = makeTempDir('br-config-conflict-');
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const file = path.join(root, 'prefs.json');
+  fs.writeFileSync(file, '{');
+  assert.throws(() => patchStandaloneConfig({ soundEnabled: false }, file), /invalid_standalone_config/);
+  assert.equal(fs.readFileSync(file, 'utf8'), '{');
+  fs.writeFileSync(file + '.write-lock', 'busy');
+  assert.throws(() => patchStandaloneConfig({}, file), { code: 'EEXIST' });
+  assert.equal(fs.readFileSync(file + '.write-lock', 'utf8'), 'busy');
+});

@@ -28,7 +28,7 @@ export function defaultIsPidAlive(pid) {
   }
 }
 
-function readDaemonLock(pidFile) {
+export function readDaemonLock(pidFile) {
   try {
     if (!pidFile || !fs.existsSync(pidFile)) return { pid: 0, token: '', valid: false };
     const st = fs.lstatSync(pidFile);

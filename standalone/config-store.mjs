@@ -180,13 +180,26 @@ function readJsonSafe(filePath, maxBytes = 65536) {
   }
 }
 
+// Serialize synchronous read/modify/rename operations across cooperating processes.
+// A busy or abandoned lock fails closed. Never unlink another writer's lock.
+export function withWriteLock(file, operation) {
+  const lock = file + '.write-lock';
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(lock, String(process.pid), { flag: 'wx', mode: 0o600 });
+  try {
+    return operation();
+  } finally {
+    fs.unlinkSync(lock);
+  }
+}
+
 export function writeFileAtomicSync(filePath, content, { mode = 0o600 } = {}) {
   const target = path.resolve(filePath);
   const dir = path.dirname(target);
   fs.mkdirSync(dir, { recursive: true });
   try {
     const existing = fs.lstatSync(target);
-    if (existing.isSymbolicLink()) {
+    if (existing.isSymbolicLink() || !existing.isFile() || existing.nlink > 1) {
       throw new Error(`Refusing to overwrite symlink: ${target}`);
     }
   } catch (err) {
@@ -265,6 +278,7 @@ export function readStandaloneConfig(configPathOrOpts) {
   const cached = configCache.get(filePath);
   if (
     cached
+    && cached.ctimeMs === st.ctimeMs
     && cached.mtimeMs === st.mtimeMs
     && cached.size === st.size
     && cached.ino === st.ino
@@ -279,6 +293,7 @@ export function readStandaloneConfig(configPathOrOpts) {
     const raw = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
     const normalized = sanitizeConfig(raw || DEFAULT_CONFIG);
     setConfigCache(filePath, {
+      ctimeMs: st.ctimeMs,
       mtimeMs: st.mtimeMs,
       size: st.size,
       ino: st.ino,
@@ -293,6 +308,10 @@ export function readStandaloneConfig(configPathOrOpts) {
 
 export function writeStandaloneConfig(nextConfig, configPathOrOpts) {
   const filePath = resolveConfigFile(configPathOrOpts);
+  return withWriteLock(filePath, () => saveConfig(nextConfig, filePath));
+}
+
+function saveConfig(nextConfig, filePath) {
   const normalized = sanitizeConfig(nextConfig);
   configCache.delete(filePath);
   writeFileAtomicSync(filePath, `${JSON.stringify(normalized, null, 2)}\n`);
@@ -300,6 +319,7 @@ export function writeStandaloneConfig(nextConfig, configPathOrOpts) {
     const st = fs.lstatSync(filePath);
     if (!st.isSymbolicLink() && st.isFile() && st.size <= 65536) {
       setConfigCache(filePath, {
+        ctimeMs: st.ctimeMs,
         mtimeMs: st.mtimeMs,
         size: st.size,
         ino: st.ino,
@@ -312,7 +332,17 @@ export function writeStandaloneConfig(nextConfig, configPathOrOpts) {
 
 export function patchStandaloneConfig(patch, configPathOrOpts) {
   const filePath = resolveConfigFile(configPathOrOpts);
-  const cur = readStandaloneConfig(filePath);
+  return withWriteLock(filePath, () => mergeConfig(patch, filePath));
+}
+
+function mergeConfig(patch, filePath) {
+  // Display reads may fall back to defaults. A write must preserve a broken original.
+  let cur = sanitizeConfig(DEFAULT_CONFIG);
+  if (fs.existsSync(filePath)) {
+    const raw = readJsonSafe(filePath);
+    if (!raw) throw new Error('invalid_standalone_config');
+    cur = sanitizeConfig(raw);
+  }
   const safePatch = patch && typeof patch === 'object' && !Array.isArray(patch) ? patch : {};
   const merged = { ...cur };
   for (const key of Object.keys(DEFAULT_CONFIG)) {
@@ -335,7 +365,7 @@ export function patchStandaloneConfig(patch, configPathOrOpts) {
     merged.soundEnabled = patchBorealis.soundEnabled;
   }
   merged.themePrefs = { borealis: mergedBorealis };
-  return writeStandaloneConfig(merged, filePath);
+  return saveConfig(merged, filePath);
 }
 
 export function readUpdateState(statePathOrOpts) {
