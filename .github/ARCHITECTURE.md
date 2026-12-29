@@ -25,7 +25,7 @@ borealis-v<version>.zip
 | :--- | :--- | :--- |
 | **Native `/theme`** | Instant zero-script palette, syntax colors, and subtle SVG backdrop | Prevents white flash on cold start; safe fallback after host updates |
 | **Signed `prism-dlc/`** | Full ceramic UI, 4×2 studio presets, living orb, and motion system | Loaded identically by standalone runner or Obsidian Prism (`v1.1.0+`) |
-| **Standalone Runner** | CDP attachment, asset RPC, QuickSettings update card, silent updates | Yields rendering to active Obsidian Prism while keeping update watch alive |
+| **Standalone Runner** | CDP attachment, asset RPC, QuickSettings update card, silent updates | Stops CDP and updates on yield. Watches explicit enablement on disk and checks PID-only ownership periodically |
 
 - **No separate editions**: Obsidian Prism extracts `prism-dlc/` from the same single archive after verifying its signature; standalone users run the outer shell directly.
 - **No native `.exe` binaries**: Windows shortcut patching uses pure Node binary MS-SHLLINK editing (`standalone/win-lnk.cjs`) to avoid antivirus false positives.
@@ -40,6 +40,8 @@ To stay focused, fast, and maintainable, Borealis intentionally does **not** inc
 - Bloated toggle stacks or decorative chrome that breaks calm workspace negative space.
 
 ## 4. Security, Hygiene & Quality Gates
+
+The [offline review build](../docs/health-review.md) keeps unsigned changes separate from the signed release. Each factory precedes its consumer in the candidate entry list. The updater accepts outer replacements only when the V2 manifest binds every eligible path and digest in integrity.outerFiles. Legacy V2 manifests authorize DLC updates alone.
 
 Every change passes `npm test` (`tests/run-all.mjs`) and `npm run pack` before release:
 
