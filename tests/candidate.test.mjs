@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import vm from 'node:vm';
+import { test } from 'node:test';
+import { execFileSync } from 'node:child_process';
+import { candidate, emit } from '../build/candidate.mjs';
+
+const signed = new URL('../prism-dlc/', import.meta.url);
+const manifest = JSON.parse(fs.readFileSync(new URL('dlc.manifest.json', signed)));
+const { files, plan } = candidate();
+
+test('two offline builds reproduce every byte, signable inventory and entry order', t => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'br-rebuild-'));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const output = path.join(tmp, 'prism-dlc');
+  assert.deepEqual(emit(tmp), plan);
+  const snapshot = () => [...files.keys()].map(rel => fs.readFileSync(path.join(output, rel)));
+  const first = snapshot();
+  assert.deepEqual(first, [...files.values()]);
+  emit(tmp);
+  assert.deepEqual(first, snapshot());
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(tmp, 'signing-plan.json'))), plan);
+  assert.equal(fs.existsSync(path.join(output, 'dlc.manifest.json')), false);
+  assert.ok(files.size <= 128);
+  assert.deepEqual(plan.entry.engines, manifest.entry.engines);
+  assert.deepEqual(plan.entry.scripts.filter(file => manifest.entry.scripts.includes(file)), manifest.entry.scripts);
+  for (const [key, styles] of Object.entries(manifest.entry.styles)) {
+    const original = Buffer.concat(styles.map(f => fs.readFileSync(new URL(f, signed))));
+    assert.deepEqual(Buffer.concat(plan.entry.styles[key].map(f => files.get(f))), original);
+  }
+  let selectors = 0;
+  for (const [rel, bytes] of files) {
+    if (!/\.(js|css)$/.test(rel)) continue;
+    const text = bytes.toString('utf8');
+    assert.ok(bytes.equals(Buffer.from(text)) && !/^\uFEFF|\r/.test(text), rel);
+    if (rel.startsWith('engines/')) assert.equal(plan.hashes[rel], manifest.integrity.files[rel]);
+    else assert.ok(bytes.length <= 40960, rel);
+    if (rel.endsWith('.js')) {
+      assert.doesNotMatch(text, /\b(?:innerHTML|outerHTML|insertAdjacentHTML|eval|new\s+Function)\b/, rel);
+      execFileSync(process.execPath, ['--check', path.join(output, rel)]);
+    } else {
+      assert.doesNotMatch(text, /[^\x00-\x7f]|:has\s*\(|backdrop-filter\s*:(?!\s*none\b)/i, rel);
+      const css = text.replace(/\/\*[\s\S]*?\*\//g, '');
+      selectors += (css.match(/(?:^|[\s,>+~(])\*(?!\s*\.?\d)(?=\s*[,{.):>+~#\[])/gm) || []).length;
+      for (const tag of ['HOME', 'WS', 'SET', 'AUX', 'POP']) {
+        assert.equal(text.split('@BR_' + tag + '_S').length, text.split('@BR_' + tag + '_E').length);
+      }
+    }
+  }
+  assert.ok(selectors <= 4);
+  assert.ok(plan.budget.jsBytes <= plan.budget.limit);
+});
+
+test('candidate registers the same public module surface and keeps WebGL lazy', () => {
+  function boot(scripts, read) {
+    const context = vm.createContext({});
+    context.window = context;
+    for (const file of [...manifest.entry.engines, ...scripts]) {
+      vm.runInContext(read(file).toString(), context, { filename: file });
+    }
+    for (const name of ['Orb', 'Props3D']) {
+      assert.equal(typeof Object.getOwnPropertyDescriptor(context, '__agPrismBorealis' + name + 'Engine').get, 'function');
+    }
+    return {
+      modules: Object.keys(context.__agPrismBorealisModules).filter(k => !k.endsWith('Unit')).sort(),
+      pack: Object.keys(context.__agPrismThemePack).sort(),
+    };
+  }
+  assert.deepEqual(boot(plan.entry.scripts, f => files.get(f)),
+    boot(manifest.entry.scripts, f => fs.readFileSync(new URL(f, signed))));
+});

@@ -21,7 +21,7 @@ function walkFiles(dir, out = []) {
 
 function checkRepoHygiene() {
   const errors = [];
-  const checkDirs = ['standalone', 'tools', 'tests'];
+  const checkDirs = ['standalone', 'tools', 'tests', 'build'];
   for (const sub of checkDirs) {
     const dir = path.join(ROOT_DIR, sub);
     if (!fs.existsSync(dir)) {
@@ -107,7 +107,7 @@ function checkRepoHygiene() {
   };
   dirCheck(ROOT_DIR);
   const scanRoots = [
-    ...['standalone', 'tools', 'tests', '.github', 'themes', 'assets/native-theme'].map((d) => path.join(ROOT_DIR, d)),
+    ...['standalone', 'tools', 'tests', 'docs', 'prism-dlc', 'src', 'build', '.github', 'themes', 'assets/native-theme'].map((d) => path.join(ROOT_DIR, d)),
     path.join(ROOT_DIR, 'README.md'),
     path.join(ROOT_DIR, 'README.zh-CN.md'),
   ];
