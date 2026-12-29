@@ -21,6 +21,10 @@ const cuts = {
 
 // Each factory runs immediately before its consumer, after the four original engines.
 const factories = {
+  'client': 'client-bindings',
+  'quick-settings': 'settings-controls',
+  'account-hero': 'account-data',
+  'session-masthead': 'masthead-fields',
   'home-popovers': 'home-stats',
   'home-stage': 'home-mount',
   'home-theater': 'home-interactions',
