@@ -189,22 +189,42 @@
       for (const el of hotBranch) ra(el, LVB);
       hotBranch.clear();
     };
-    const addTransientClass = (el, cls, ms) => {
-      if (!el?.classList) return;
+    const transients = new Map();
+    function clearTransient(el, cls) {
+      const classes = transients.get(el);
+      const active = classes?.get(cls);
+      if (!active) return;
+      if (active.frame) rObj.cancelAnimationFrame?.(active.frame);
+      if (active.timer) {
+        rObj.clearTimeout?.(active.timer);
+        timers.delete(active.timer);
+      }
+      el.classList?.remove?.(cls);
+      classes.delete(cls);
+      if (!classes.size) transients.delete(el);
+    }
+    function clearTransients() {
+      for (const [el, classes] of transients) {
+        for (const cls of classes.keys()) clearTransient(el, cls);
+      }
+    }
+    function addTransientClass(el, cls, ms) {
+      if (dead || !el?.classList) return;
       const had = el.classList.contains(cls);
+      clearTransient(el, cls);
       el.classList.remove(cls);
+      const classes = transients.get(el) || new Map();
+      transients.set(el, classes);
+      const active = { frame: 0, timer: 0 };
+      classes.set(cls, active);
       const apply = () => {
-        try {
-          if (!dead && el.isConnected !== false) el.classList.add(cls);
-        } catch {}
+        active.frame = 0;
+        if (!dead && classes.get(cls) === active && el.isConnected !== false) el.classList.add(cls);
       };
-      if (had && typeof rObj.requestAnimationFrame === 'function') rObj.requestAnimationFrame(apply);else apply();
-      addTimer(() => {
-        try {
-          el.classList?.remove?.(cls);
-        } catch {}
-      }, ms);
-    };
+      if (had && typeof rObj.requestAnimationFrame === 'function') active.frame = rObj.requestAnimationFrame(apply);
+      else apply();
+      active.timer = addTimer(() => clearTransient(el, cls), ms);
+    }
     const trackBurst = (node, parent, ms) => {
       if (!node || !parent?.appendChild) return;
       parent.appendChild(node);
@@ -943,6 +963,7 @@
       preset = typeof cfg?.preset === 'string' ? cfg.preset : readPreset();
       polarity = typeof cfg?.polarity === 'string' ? cfg.polarity === 'light' ? 'light' : 'dark' : readPolarity();
       if (motionLevel === 'off') {
+        clearTransients();
         clearHot();
         for (const b of bursts) rm(b);
         bursts.clear();
@@ -957,6 +978,7 @@
     function destroy() {
       if (dead) return;
       dead = true;
+      clearTransients();
       doc.removeEventListener?.('pointerover', onPointerOver, true);
       doc.removeEventListener?.('pointerout', onPointerOut, true);
       doc.removeEventListener?.('click', onClick, true);

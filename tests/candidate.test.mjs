@@ -148,3 +148,39 @@ test('offline folding preserves strings, adjacent operators and line-sensitive r
   assert.throws(() => compact('const x = `one\n two`;'), /single-line/);
   assert.equal(vm.runInNewContext(compact('(() => {\nreturn\n 7;\n})()')), undefined);
 });
+
+test('destroy cancels transient animation frames, classes and the pending view transition observer', async () => {
+  const { win, doc, MiniNode, rafs, timers } = createRuntimeEnv();
+  for (const name of ['celebrate-fx', 'client']) {
+    for (const rel of plan.groups['borealis-' + name + '.js']) {
+      vm.runInNewContext(files.get(rel).toString(), win, { filename: rel });
+    }
+  }
+  const moments = win.__agPrismBorealisModules.celebrateFx.create({ doc, root: win });
+  const el = new MiniNode('div');
+  doc.body.appendChild(el);
+  moments.triggerMoment('complete', el);
+  assert.ok(el.classList.contains('ag-br-lv-flower-bloom'));
+  moments.triggerMoment('complete', el);
+  assert.ok(rafs.size > 0);
+  moments.destroy();
+  assert.equal(rafs.size, 0);
+  assert.ok(!el.classList.contains('ag-br-lv-flower-bloom'));
+
+  const observers = new Set();
+  win.MutationObserver = class {
+    observe() { observers.add(this); }
+    disconnect() { observers.delete(this); }
+  };
+  let finished;
+  doc.startViewTransition = run => ({ finished: finished = run() });
+  const pack = win.__agPrismThemePack;
+  pack.init({ themeId: 'borealis', cssText: 'html{}' });
+  const before = observers.size;
+  win.__agBrAnchorReveal(null, () => new Promise(() => {}));
+  assert.ok(observers.size > before);
+  pack.destroy();
+  await finished;
+  assert.equal(observers.size, 0);
+  assert.equal(timers.size, 0);
+});

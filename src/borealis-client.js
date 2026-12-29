@@ -407,7 +407,9 @@
     }
     fixHV(doc);
   }
+  let finishTransition = null;
   function aRv(origin, applyFn) {
+    if (dead) return;
     const doc = root.document,
       h = de(doc);
     let applied = false,
@@ -439,7 +441,7 @@
         } catch {}
       }
     };
-    if (dead || !h || vtF || isDocSusp(doc) || !isF(doc[SVT])) return runApply();
+    if (!h || vtF || isDocSusp(doc) || !isF(doc[SVT])) return runApply();
     const vw = Math.max(1, +root.innerWidth || 1280),
       vh = Math.max(1, +root.innerHeight || 800);
     let x = vw * .5,
@@ -469,6 +471,7 @@
     const cleanup = () => {
       if (cleaned || dead) return;
       cleaned = true;
+      finishTransition?.();
       setVtFrz(doc, false);
       if (!applied) runApply();
       if (vtF) {
@@ -479,6 +482,7 @@
     if (hSt()) vT = sT(cleanup, 2200);
     try {
       const vt = doc[SVT](() => new Promise(resolve => {
+        if (dead || cleaned) return resolve();
         try {
           const sp = h.style?.setProperty?.bind(h.style);
           sp?.('--vt-x', `${Math.round(x)}px`);
@@ -487,17 +491,20 @@
         } catch {}
         let done = false,
           mObs = null,
-          hardT = 0;
+          hardT = 0, settleTimer = 0;
         const finish = () => {
           if (done) return;
           done = true;
           ct(hardT);
+          ct(settleTimer);
+          if (finishTransition === finish) finishTransition = null;
           try {
             mObs?.disconnect?.();
           } catch {}
           mObs = null;
           resolve();
         };
+        finishTransition = finish;
         if (hSt()) hardT = sT(finish, 150);
         const snap = () => `${ga(h, AP)}|${ga(h, AR)}|${ga(h, AT)}|${h.className || ''}`,
           before = snap();
@@ -515,7 +522,9 @@
           });
         } catch {}
         PR(runApply()).then(() => {
-          if (snap() !== before) finish();else if (hSt()) sT(finish, 32);else finish();
+          if (done) return;
+          if (snap() !== before || !hSt()) finish();
+          else settleTimer = sT(finish, 32);
         }).catch(finish);
       }));
       PR(vt?.finished).then(cleanup, cleanup);
@@ -1644,6 +1653,7 @@
   function destroy() {
     if (dead) return;
     dead = true;
+    finishTransition?.();
     status = 'destroyed';
     dbgRun = null;
     lastRun = false;

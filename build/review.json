@@ -181,8 +181,8 @@
     "borealis-action-orb.js": 29722,
     "borealis-ambient-stage.js": 25525,
     "borealis-bus-router.js": 30780,
-    "borealis-celebrate-fx.js": 25252,
-    "borealis-client.js": 32705,
+    "borealis-celebrate-fx.js": 25969,
+    "borealis-client.js": 32933,
     "borealis-conversation-fx.js": 29165,
     "borealis-home-living.js": 26124,
     "borealis-home-popovers.js": 23460,
@@ -240,9 +240,9 @@
     "borealis-action-orb.js": "1dff64a8ccd52998963be98201d65b181f2454c8285b56f190692b4ae8176fc2",
     "borealis-ambient-stage.js": "a2028532526c49bcdce2f400ffc1a3dab7c5b231a777b27cb90684b12dc38829",
     "borealis-bus-router.js": "dbe3bd97be19dd2e9f4f32df801871c7d2a4a482291189079bdc9b1428c097f0",
-    "borealis-celebrate-fx.js": "efe9bf0ed8d84fc0ffc6cbad6c538a1e64b2d9c50d8464b1f49053c948575c41",
+    "borealis-celebrate-fx.js": "b95e5615a312950bd4666481ec0e067edc4f366c57fe2255097b928193393416",
     "borealis-ceramic-audio.js": "fd523ac985fc4d7fd840f5ba199a5244b32dcd6f2f261259afefcc42d67a254c",
-    "borealis-client.js": "e1a4f681e4e6dd5f418e54261988bb045c23b1781be6cc3df9d8dd41903bc3cb",
+    "borealis-client.js": "7424fec2acf703f005a1ea8d64874e691cbf9d5f7b32014afc9186f3c8c28d1a",
     "borealis-composer-attachments.js": "11f53f7cef73d7b971f592e33a309588cbd841c369d49d88b4b03a95455f6212",
     "borealis-conversation-fx.js": "ab63fce71ab105de127b33c2c7ef56dd6a104060c1b722f5b078240f1c3e681c",
     "borealis-dock-themes-slot.js": "39f1b91db2f26820bcafad7939cc0f6595abc02222e16d6f3cec4a32bab4c02c",
@@ -303,9 +303,9 @@
     "borealis-client-bindings.js": "0709427b4c0ead6c2683198e567451846378481651fa0fb728a632204b394b8b"
   },
   "budget": {
-    "jsBytes": 1845265,
+    "jsBytes": 1846210,
     "cssBytes": 367749,
-    "rawBytes": 2213014,
+    "rawBytes": 2213959,
     "limit": 1966080
   },
   "blockers": [
@@ -313,6 +313,6 @@
     "engines/borealis-kit-status.bundle.js exceeds 40960 B by 19558",
     "engines/borealis-orb-v7.bundle.js exceeds 40960 B by 263985",
     "engines/borealis-props-3d.bundle.js exceeds 40960 B by 508105",
-    "Combined JS and CSS exceed limit by 246934"
+    "Combined JS and CSS exceed limit by 247879"
   ]
 }
