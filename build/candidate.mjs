@@ -21,6 +21,12 @@ const cuts = {
 
 // Each factory runs immediately before its consumer, after the four original engines.
 const factories = {
+  'action-orb': 'orb-gestures',
+  'ambient-stage': 'ambient-field',
+  'celebrate-fx': 'celebration-shapes',
+  'conversation-fx': 'conversation-shapes',
+  'swarm-glyphs': 'swarm-drawing',
+  'workspace-fx': 'workspace-transitions',
   'client': 'client-bindings',
   'quick-settings': 'settings-controls',
   'account-hero': 'account-data',

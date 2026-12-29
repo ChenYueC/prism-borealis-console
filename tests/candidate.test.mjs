@@ -118,3 +118,22 @@ test('Home releases partially configured engines and ignores late ready after re
   assert.ok(paints > before);
   stage.destroy();
 });
+
+test('missing model context forwards one host click, never after destroy', () => {
+  const { win, doc, MiniNode, winBus, flushTimers } = createRuntimeEnv();
+  vm.runInNewContext(files.get('borealis-model-picker.js').toString(), win);
+  const trigger = new MiniNode('button');
+  trigger.setAttribute('data-testid', 'model-selector-trigger');
+  doc.body.appendChild(trigger);
+  let clicks = 0;
+  trigger.click = () => { clicks++; };
+  const picker = win.__agPrismBorealisModules.createModelPickerController();
+  const press = () => winBus.dispatch('keydown', { key: 'Enter', target: trigger });
+  press();
+  flushTimers(1);
+  assert.equal(clicks, 1);
+  press();
+  picker.destroy();
+  flushTimers(1);
+  assert.equal(clicks, 1);
+});
