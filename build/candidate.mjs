@@ -10,15 +10,7 @@ const root = path.resolve(path.dirname(here), '..');
 const source = path.join(root, 'src');
 const target = path.join(root, 'dist', 'health');
 const digest = data => crypto.createHash('sha256').update(data).digest('hex');
-const cuts = {
-  composer: [160, 'WS'],
-  'host-native': [75, 'AUX'],
-  islands: [151, 'POP'],
-  motion: [205, 'POP'],
-  'prism-addons': [130, 'WS'],
-  sidebar: [13, 'html'],
-  workspace: [100, 'html'],
-};
+const sheetBoundary = '/* @next-sheet */\n';
 
 // Each factory runs immediately before its consumer, after the four original engines.
 const factories = {
@@ -42,14 +34,12 @@ const factories = {
 };
 
 function divideStyle(file, bytes) {
-  const name = file.slice('borealis-styles-'.length, -4);
-  if (!cuts[name]) return [[file, bytes]];
-  const [line, section] = cuts[name];
-  const lines = bytes.toString().split('\n');
-  const anchor = section === 'html' ? 'html[' : '/*!@BR_' + section + '_S*/';
-  if (!lines[line]?.startsWith(anchor)) throw new Error('Review changed CSS boundary in ' + file);
-  const head = Buffer.from(lines.slice(0, line).join('\n') + '\n');
-  return [[file, head], [file.replace('.css', '-continued.css'), bytes.subarray(head.length)]];
+  const pieces = bytes.toString().split(sheetBoundary);
+  if (pieces.length === 1) return [[file, bytes]];
+  if (pieces.length !== 2 || !pieces[0].endsWith('\n') || !pieces[1].trim()) {
+    throw new Error('Invalid CSS split in ' + file);
+  }
+  return [[file, Buffer.from(pieces[0])], [file.replace('.css', '-continued.css'), Buffer.from(pieces[1])]];
 }
 
 export function candidate() {
@@ -59,14 +49,18 @@ export function candidate() {
   const files = new Map(filesMap);
   const entry = structuredClone(manifest.entry);
   const groups = {};
+  const used = new Set();
+  const logicalStyles = new Map();
   for (const key of Object.keys(entry.styles)) {
     entry.styles[key] = entry.styles[key].flatMap(file => {
-      const chunks = divideStyle(file, files.get(file));
+      const src = path.join(source, file);
+      if (fs.existsSync(src)) used.add(file);
+      const chunks = divideStyle(file, used.has(file) ? fs.readFileSync(src) : files.get(file));
+      logicalStyles.set(file, Buffer.concat(chunks.map(([, data]) => data)));
       for (const [name, buf] of chunks) files.set(name, buf);
       return chunks.map(([name]) => name);
     });
   }
-  const used = new Set();
   entry.scripts = entry.scripts.flatMap(file => {
     const name = file.slice('borealis-'.length, -3);
     const factory = factories[name];
@@ -88,7 +82,7 @@ export function candidate() {
     for (const name of fs.readdirSync(source)) if (!used.has(name)) throw new Error('Orphan source ' + name);
   }
   const css = splitBorealisCss({ entry }, files);
-  const baseline = splitBorealisCss(manifest, filesMap);
+  const baseline = splitBorealisCss(manifest, logicalStyles);
   // The host trims each core piece. Splitting can remove empty lines between rules.
   const routed = text => text.replace(/}\n{2,}(?=html\[)/g, '}\n');
   if (routed(css) !== routed(baseline)) throw new Error('CSS routing or bytes changed');
