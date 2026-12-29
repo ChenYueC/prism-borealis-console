@@ -26,17 +26,21 @@ const BINDINGS = Object.freeze([
 ]);
 
 const DESTROY_EXPR = `(() => {
-  const owned = Boolean(window.__agBrStandaloneInjected || window.__agBorealisStandalone);
-  try { window.__agBorealisStandalone?.destroy?.(); } catch {}
+  const pack = window.__agBrStandalonePack;
+  const owned = Boolean(pack && pack === window.__agPrismThemePack);
   if (owned) {
-    try { window.__agPrismThemePack?.destroy?.(); } catch {}
+    try { pack.destroy?.(); } catch {}
   }
+  try { window.__agBorealisStandalone?.destroy?.(); } catch {}
+  delete window.__agBrStandalonePack;
+  delete window.__agBrStandaloneInit;
+  if (owned) delete window.__agPrismBorealisCss;
   try { delete window.__agBrStandaloneInjected; } catch {}
   return { ok: true, owned };
 })()`;
 
 const PROBE_EXPR = `(() => {
-  const hasRealPrism = Boolean(window.__agPrism) && !window.__agBrStandaloneInjected;
+  const hasRealPrism = Boolean(window.__agPrism) && window.__agPrism.__borealisStandalone !== true;
   const pack = window.__agPrismThemePack;
   const st = pack?.getStatus?.()?.status || '';
   return {
@@ -104,6 +108,10 @@ function buildInjectExpr(payload) {
   return `(() => {
     const __c = ${initJson};
     const __css = ${cssJson};
+    if (window.__agPrism && window.__agPrism.__borealisStandalone !== true) return { ok: false };
+    if (window.__agBrStandalonePack === window.__agPrismThemePack) {
+      window.__agBrStandalonePack?.destroy?.();
+    }
     window.__agBrStandaloneInjected = true;
     window.__agBrStandaloneInit = __c;
     window.__agPrismBorealisCss = __css;
@@ -112,6 +120,7 @@ function buildInjectExpr(payload) {
     if (!api || typeof api.init !== 'function') return { ok: false, reason: 'pack-mount-failed' };
     api.__borealisCodeHash = ${hashJson};
     const cfg = Object.assign({}, __c, { cssText: __css });
+    window.__agBrStandalonePack = api;
     api.init(cfg);
     return { ok: true, codeHash: ${hashJson} };
   })()`;
@@ -127,12 +136,13 @@ function buildSyncExpr(payload, includeCss = false) {
     ? 'window.__agPrismBorealisCss = __c.cssText;'
     : "if (typeof window.__agPrismBorealisCss === 'string') __c.cssText = window.__agPrismBorealisCss;";
   return `(() => {
+    if (!window.__agBrStandalonePack || window.__agBrStandalonePack !== window.__agPrismThemePack) return { ok: false };
     const __c = ${cfgJson};
     ${cssAssign}
     window.__agBrStandaloneInit = __c;
     try { window.__agBorealisStandalone?.syncConfig?.(__c); } catch {}
     try { window.__agBorealisStandalone?.syncUpdateState?.(${updJson}); } catch {}
-    try { window.__agPrismThemePack?.syncConfig?.(__c); } catch {}
+    window.__agBrStandalonePack.syncConfig?.(__c);
     return { ok: true, mode: 'sync' };
   })()`;
 }
@@ -181,7 +191,14 @@ export function createStandaloneDaemon(opts = {}) {
   const sessions = new Map();
   let mode = 'INIT';
   let running = false;
+  let generation = 0;
   let ticking = false;
+  const issue = (key) => logOnce(key, '[borealis-standalone] ' + key);
+  const checked = response => {
+    const value = response?.result?.value;
+    if (response?.exceptionDetails || !value || value.ok === false) throw new Error('cdp_evaluation_failed');
+    return value;
+  };
   let pollTimer = null;
   let pidToken = '';
   let cachedPayload = null;
@@ -292,7 +309,7 @@ export function createStandaloneDaemon(opts = {}) {
     await Promise.allSettled(
       [...sessions.values()].map(async (s) => {
         if (s.closed || s.__brSyncSig === sig) return;
-        await s.send('Runtime.evaluate', { expression: expr, returnByValue: true }, 2500);
+        checked(await s.send('Runtime.evaluate', { expression: expr, returnByValue: true }, 2500));
         s.__brSyncSig = sig;
       }),
     );
@@ -327,7 +344,7 @@ export function createStandaloneDaemon(opts = {}) {
     const waitMs = mode === 'YIELD_TO_PRISM' ? yieldPollMs : pollMs;
     pollTimer = setTimeout(() => {
       pollTimer = null;
-      void tick().finally(() => {
+      void tick().catch(() => issue("tick_failed")).finally(() => {
         if (running) scheduleNext();
       });
     }, waitMs);
@@ -337,7 +354,8 @@ export function createStandaloneDaemon(opts = {}) {
   const stopUpdater = () => {
     if (!updaterActive) return;
     updaterActive = false;
-    try { updater?.stop?.(); } catch {}
+    updater?.stop();
+    updater = null;
   };
 
   const startUpdater = () => {
@@ -417,18 +435,29 @@ export function createStandaloneDaemon(opts = {}) {
           allOk = false;
         });
       }
-      session.__brBound = allOk;
+      if (!allOk) throw new Error('cdp_binding_failed');
+      session.__brBound = true;
     } catch (err) {
       session.__brBound = false;
       throw err;
     }
   };
 
-  const attachAndSyncTarget = async (target, payload) => {
+  const attachAndSyncTarget = async (target, payload, epoch) => {
     const id = String(target.id || target.webSocketDebuggerUrl);
     let session = sessions.get(id);
+    if (session && session.endpoint !== target.webSocketDebuggerUrl) {
+      session.close();
+      session = null;
+    }
     if (!session || session.closed) {
       session = await CdpSession.connect(target.webSocketDebuggerUrl, opts);
+      if (!running || epoch !== generation || detectPrismStatusCached().shouldYield) {
+        session.close();
+        if (running && epoch === generation) await enterYield();
+        return 'yielded';
+      }
+      session.endpoint = target.webSocketDebuggerUrl;
       session.onClose = () => {
         session.__brBound = false;
         if (sessions.get(id) === session) sessions.delete(id);
@@ -437,7 +466,11 @@ export function createStandaloneDaemon(opts = {}) {
         session.__brBound = false;
         session.__brSyncSig = '';
       });
-      session.onEvent('Runtime.bindingCalled', (p) => { void handleBindingCall(session, p); });
+      session.onEvent('Runtime.bindingCalled', (p) => {
+        if (running && sessions.get(id) === session) {
+          void handleBindingCall(session, p).catch(() => issue('binding_failed'));
+        }
+      });
       sessions.set(id, session);
     }
 
@@ -446,9 +479,11 @@ export function createStandaloneDaemon(opts = {}) {
       { expression: PROBE_EXPR, returnByValue: true },
       3000,
     );
-    const probe = probeRes?.result?.value || {};
+    if (epoch !== generation || session.closed) return 'cancelled';
+    const probe = checked(probeRes);
+    if (typeof probe.hasRealPrism !== 'boolean') throw new Error('invalid_probe');
     if (probe.hasRealPrism) {
-      await enterYield(Boolean(probe.hasStandalone), 'runtime-prism-detected');
+      await enterYield(true, 'runtime-prism-detected');
       return 'yielded';
     }
 
@@ -456,28 +491,34 @@ export function createStandaloneDaemon(opts = {}) {
       session.__brBound = false;
       await ensureBindings(session);
     }
+    if (epoch !== generation || session.closed) return 'cancelled';
+    if (detectPrismStatusCached().shouldYield) {
+      await enterYield();
+      return 'yielded';
+    }
     const syncSig = makeSyncSig(payload);
     if (probe.hasPack && probe.codeHash === payload.codeHash && probe.hasStandalone) {
       if (session.__brSyncSig === syncSig) return 'unchanged';
-      await session.send(
+      checked(await session.send(
         'Runtime.evaluate',
         { expression: buildSyncExpr(payload, false), returnByValue: true },
         3500,
-      );
+      ));
       session.__brSyncSig = syncSig;
       return 'synced';
     }
-    await session.send(
+    checked(await session.send(
       'Runtime.evaluate',
       { expression: buildInjectExpr(payload), returnByValue: true },
       8000,
-    );
+    ));
     session.__brSyncSig = syncSig;
     return 'injected';
   };
 
   const tick = async () => {
     if (!running || ticking) return;
+    const epoch = generation;
     ticking = true;
     try {
       const prism = detectPrismStatusCached();
@@ -500,8 +541,8 @@ export function createStandaloneDaemon(opts = {}) {
         await destroyAndDetachAll(false);
         return;
       }
-      const pages = await listPages(port, opts).catch(() => []);
-      if (!pages.length) return;
+      const pages = await listPages(port, opts).catch(() => null);
+      if (!pages || !running || generation !== epoch) return;
       const aliveIds = new Set(pages.map((t) => String(t.id || t.webSocketDebuggerUrl)));
       for (const [id, session] of [...sessions.entries()]) {
         if (!aliveIds.has(id) || session.closed) {
@@ -509,15 +550,19 @@ export function createStandaloneDaemon(opts = {}) {
           session.close();
         }
       }
+      if (!pages.length) return;
       const payload = loadPayload(false);
-      if (!payload.ok) return;
+      if (!payload.ok) return issue('payload_verification_failed');
       for (const page of pages) {
-        if (!running) break;
-        const outcome = await attachAndSyncTarget(page, payload).catch(() => 'error');
+        if (!running || generation !== epoch) break;
+        const outcome = await attachAndSyncTarget(page, payload, epoch).catch(() => {
+          issue('target_sync_failed');
+          return 'error';
+        });
         if (outcome === 'yielded') break;
       }
     } finally {
-      ticking = false;
+      if (generation === epoch) ticking = false;
     }
   };
 
@@ -534,7 +579,7 @@ export function createStandaloneDaemon(opts = {}) {
       onApplied: () => {
         cachedPayload = null;
         assetHandler = null;
-        void tick();
+        void tick().catch(() => issue('tick_failed'));
       },
       fetchImpl: opts.fetchImpl,
       pubkeys: opts.pubkeys,
@@ -556,7 +601,7 @@ export function createStandaloneDaemon(opts = {}) {
       scheduleNext();
       return { ok: true, mode };
     }
-    await tick();
+    await tick().catch(() => issue('tick_failed'));
     scheduleNext();
     return { ok: true, mode };
   };
@@ -564,15 +609,13 @@ export function createStandaloneDaemon(opts = {}) {
   const stop = async () => {
     if (!running) return;
     running = false;
+    generation++;
+    ticking = false;
+    cachedPayload = assetHandler = null;
     clearPollTimer();
     stopUpdater();
-    await Promise.race([
-      destroyAndDetachAll(true),
-      new Promise((resolve) => {
-        const t = setTimeout(resolve, 2000);
-        t?.unref?.();
-      }),
-    ]);
+    // Each teardown request already has its own bounded timeout.
+    await destroyAndDetachAll(true);
     if (pidToken) {
       releasePidLock(paths.pidLockPath, pidToken);
       pidToken = '';

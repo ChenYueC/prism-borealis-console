@@ -1,16 +1,6 @@
 import fs from 'node:fs';
 import { resolveDevToolsPortCandidates } from './constants.mjs';
 
-function resolveSafeNativePath(filePath) {
-  try {
-    return typeof fs.realpathSync?.native === 'function'
-      ? fs.realpathSync.native(filePath)
-      : fs.realpathSync(filePath);
-  } catch {
-    return filePath;
-  }
-}
-
 export function discoverActivePort(opts = {}) {
   const override = Number(opts.port || opts.env?.AG_CDP_PORT || process.env.AG_CDP_PORT || 0);
   if (Number.isInteger(override) && override >= 1 && override <= 65535) {
@@ -19,7 +9,7 @@ export function discoverActivePort(opts = {}) {
   const candidates = resolveDevToolsPortCandidates(opts);
   for (const rawPath of candidates) {
     try {
-      const filePath = resolveSafeNativePath(rawPath);
+      const filePath = rawPath;
       const st = fs.lstatSync(filePath);
       if (st.isSymbolicLink() || !st.isFile() || st.size <= 0 || st.size > 4096) continue;
       const text = fs.readFileSync(filePath, 'utf8');
@@ -70,11 +60,22 @@ export async function listPages(port, opts = {}) {
   if (typeof fetchImpl !== 'function') return [];
   const timeoutMs = Math.max(500, Number(opts.timeoutMs) || 3000);
   const res = await fetchImpl(`http://127.0.0.1:${port}/json/list`, {
+    redirect: 'error',
     signal: AbortSignal.timeout(timeoutMs),
   });
-  if (!res.ok) return [];
+  if (!res.ok) throw new Error('cdp_list_http_error');
   const targets = await res.json();
-  return Array.isArray(targets) ? targets.filter(isEligibleTarget) : [];
+  if (!Array.isArray(targets)) throw new Error('invalid_cdp_list');
+  return targets.filter(target => {
+    if (!isEligibleTarget(target)) return false;
+    try {
+      const ws = new URL(target.webSocketDebuggerUrl);
+      return ws.protocol === 'ws:' && !ws.username && !ws.password
+        && ['127.0.0.1', 'localhost', '[::1]'].includes(ws.hostname)
+        && Number(ws.port || 80) === Number(port)
+        && /^\/devtools\/page\/[^/]+$/.test(ws.pathname);
+    } catch { return false; }
+  });
 }
 
 export class CdpSession {
@@ -140,9 +141,10 @@ export class CdpSession {
       }
     };
 
+    this.markClosed = markClosed;
     ws.addEventListener('message', handleMessage);
     ws.addEventListener('close', () => markClosed('CDP connection closed'));
-    ws.addEventListener('error', () => markClosed('CDP socket error'));
+    ws.addEventListener('error', () => this.close('CDP socket error'));
 
     const hbMs = Number(opts.heartbeatMs ?? 15_000);
     const idleSkipMs = Number(opts.heartbeatIdleSkipMs ?? Math.min(12_000, Math.floor(hbMs * 0.8)));
@@ -178,22 +180,24 @@ export class CdpSession {
         reject(err);
         return;
       }
-      const timer = setTimeout(() => {
+      let done = false;
+      const fail = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
         try { ws.close(); } catch {}
-        reject(new Error('CDP connect timeout'));
-      }, timeoutMs);
-      timer?.unref?.();
-
-      const onOpen = () => {
-        clearTimeout(timer);
-        resolve(new CdpSession(ws, opts));
-      };
-      const onError = () => {
-        clearTimeout(timer);
         reject(new Error('CDP connect failed'));
       };
-      ws.addEventListener('open', onOpen, { once: true });
-      ws.addEventListener('error', onError, { once: true });
+      const timer = setTimeout(fail, timeoutMs);
+      timer.unref?.();
+      ws.addEventListener('open', () => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve(new CdpSession(ws, opts));
+      }, { once: true });
+      ws.addEventListener('error', fail, { once: true });
+      ws.addEventListener('close', fail, { once: true });
     });
   }
 
@@ -229,22 +233,9 @@ export class CdpSession {
     };
   }
 
-  close() {
-    if (this._hbTimer) {
-      clearInterval(this._hbTimer);
-      this._hbTimer = null;
-    }
-    try {
-      if (!this.closed) {
-        this.closed = true;
-        for (const entry of this.pending.values()) {
-          clearTimeout(entry.timer);
-          entry.reject(new Error('CDP connection closed'));
-        }
-        this.pending.clear();
-        this.listeners.clear();
-        this.ws?.close?.();
-      }
-    } catch {}
+  close(reason = 'CDP connection closed') {
+    if (this.closed) return;
+    this.markClosed(reason);
+    try { this.ws.close(); } catch { /* pending requests were already rejected */ }
   }
 }

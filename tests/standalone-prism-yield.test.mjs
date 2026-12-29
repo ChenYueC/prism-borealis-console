@@ -294,3 +294,41 @@ test('modified standalone files stay within 40,960 B, LF, no BOM, and contain ze
     assert.equal(/\bTH-\d{3}\b/.test(txt), false, `internal code forbidden in ${rel}`);
   }
 });
+
+test('daemon retires the last page, rejects foreign sockets and drops a late handshake after stop', async t => {
+  const root = makeTempRoot('br-targets-');
+  const dlcDir = path.join(root, 'prism-dlc');
+  const pub = createSignedTempDlc(dlcDir);
+  let pages = ['first', 'second', 'remote'];
+  const log = { connects: 0, injects: 0, destroys: 0, closes: 0 };
+  let open;
+  class DelayedSocket extends makeMockWsFactory(log) {
+    _emit(type, evt) {
+      if (type === 'open' && this.url.endsWith('/later')) open = () => super._emit(type, evt);
+      else super._emit(type, evt);
+    }
+  }
+  const daemon = createStandaloneDaemon({
+    homeDir: root, pluginDir: root, dlcDir, pubkeys: [pub], port: 9444,
+    WebSocketImpl: DelayedSocket, logger: null, pollIntervalMs: 10000,
+    fetchImpl: async () => ({ ok: true, json: async () => pages.map(id => ({
+      id, type: 'page', url: 'app://-/workbench.html',
+      webSocketDebuggerUrl: 'ws://' + (id === 'remote' ? 'example.invalid' : '127.0.0.1') + ':9444/devtools/page/' + id,
+    })) }),
+  });
+  t.after(async () => { await daemon.stop(); fs.rmSync(root, { recursive: true, force: true }); });
+  await daemon.start();
+  assert.equal(daemon.getSessionCount(), 2);
+  pages = [];
+  await daemon.tick();
+  assert.equal(log.closes, 2);
+  pages = ['later'];
+  const pending = daemon.tick();
+  await new Promise(resolve => setImmediate(resolve));
+  await daemon.stop();
+  open();
+  await pending;
+  assert.equal(log.closes, 3);
+  assert.equal(log.injects, 2);
+  assert.equal(daemon.getSessionCount(), 0);
+});
