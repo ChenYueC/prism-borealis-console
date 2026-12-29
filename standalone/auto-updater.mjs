@@ -125,13 +125,14 @@ async function readResponseWithLimit(res, maxBytes) {
   return Buffer.concat(chunks, total);
 }
 
-async function fetchWithRedirects(fetchImpl, url, apiBaseOverride, maxBytes, timeoutMs = 60_000, headers = {}) {
+async function fetchWithRedirects(fetchImpl, lifetime, url, apiBaseOverride, maxBytes, timeoutMs = 60_000, headers = {}) {
+  const signal = AbortSignal.any([lifetime, AbortSignal.timeout(timeoutMs)]);
   let cur = url;
   for (let hop = 0; hop <= 5; hop += 1) {
     if (!isAllowedUrl(cur, apiBaseOverride)) throw new Error('untrusted_update_url');
     const res = await fetchImpl(cur, {
       redirect: 'manual',
-      signal: typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(timeoutMs) : undefined,
+      signal,
       headers: {
         'User-Agent': 'Borealis-Standalone-Updater/0.2',
         ...headers,
@@ -254,7 +255,7 @@ function writeEntriesAtomicIntoDir(targetDir, entries, stagingParent, { keepBack
   const backup = path.join(absParent, `.${path.basename(absTarget)}.bak-${process.pid}-${crypto.randomBytes(4).toString('hex')}`);
   let existed = false;
   try {
-    fs.mkdirSync(stage, { recursive: true });
+    fs.mkdirSync(stage);
     for (const e of entries) {
       const rel = String(e.path ?? e.name ?? '');
       const dest = path.resolve(stage, ...rel.split('/'));
@@ -304,6 +305,9 @@ function applyOuterEntriesAtomically(pluginDir, outerEntries, stagingDir) {
       const destTarget = path.resolve(absPlugin, ...key.split('/'));
       if (destTarget !== absPlugin && !destTarget.startsWith(`${absPlugin}${path.sep}`)) {
         throw new Error('unsafe_outer_path');
+      }
+      for (const dir of [absPlugin, path.dirname(destTarget), destTarget]) {
+        if (fs.lstatSync(dir, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error('linked_outer_target');
       }
       if (items.length === 1 && items[0].path === key) {
         const tmp = path.join(path.dirname(destTarget), `.${path.basename(destTarget)}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`);
@@ -359,6 +363,7 @@ export function createAutoUpdater(opts = {}) {
   const onStateChangeFn = typeof opts.onStateChange === 'function' ? opts.onStateChange : () => {};
 
   let timer = null;
+  const lifetime = new AbortController();
   let stopped = false;
   let pendingBundle = null;
   let inFlightCheck = null;
@@ -420,14 +425,14 @@ export function createAutoUpdater(opts = {}) {
     const hdrs = { Accept: 'application/vnd.github+json' };
     if (!cfg.allowPrerelease) {
       try {
-        const body = await fetchWithRedirects(fetchImpl, `${apiRoot}/releases/latest`, base, 512 * 1024, 15_000, hdrs);
+        const body = await fetchWithRedirects(fetchImpl, lifetime.signal, `${apiRoot}/releases/latest`, base, 512 * 1024, 15_000, hdrs);
         const asset = pickReleaseAsset(JSON.parse(body.toString('utf8')));
         if (asset) return { ok: true, asset, apiBase: base };
       } catch (err) {
         if (String(err?.message || err) !== 'http_404') throw err;
       }
     }
-    const listBody = await fetchWithRedirects(fetchImpl, `${apiRoot}/releases?per_page=10`, base, 512 * 1024, 15_000, hdrs);
+    const listBody = await fetchWithRedirects(fetchImpl, lifetime.signal, `${apiRoot}/releases?per_page=10`, base, 512 * 1024, 15_000, hdrs);
     const asset = pickBestReleaseAsset(JSON.parse(listBody.toString('utf8')));
     if (!asset) return { ok: false, error: 'no_matching_release_asset' };
     return { ok: true, asset, apiBase: base };
@@ -437,7 +442,8 @@ export function createAutoUpdater(opts = {}) {
     state.downloading = true;
     emitState();
     try {
-      const zipBuf = await fetchWithRedirects(fetchImpl, asset.url, apiBase, MAX_ZIP_BYTES, 90_000);
+      const zipBuf = await fetchWithRedirects(fetchImpl, lifetime.signal, asset.url, apiBase, MAX_ZIP_BYTES, 90_000);
+      if (stopped) return { ok: false, error: 'updater_stopped' };
       const parsed = parseZipBuffer(zipBuf, { maxArchiveBytes: MAX_ZIP_BYTES });
       if (!parsed.ok) return { ok: false, error: parsed.error || 'zip_parse_failed' };
 
@@ -452,6 +458,9 @@ export function createAutoUpdater(opts = {}) {
       if (!parseSemver(nextVersion) || nextVersion !== asset.tag.replace(/^v/i, '')) {
         return { ok: false, error: 'signed_version_mismatch' };
       }
+      if (!extracted.entries.some(entry => entry.path === 'dlc.manifest.json')) {
+        return { ok: false, error: 'canonical_manifest_missing' };
+      }
       const outerEntries = verifiedOuterEntries(parsed.entries, extracted.mode, verified.manifest);
       return {
         ok: true,
@@ -459,7 +468,8 @@ export function createAutoUpdater(opts = {}) {
           version: nextVersion,
           sha256: crypto.createHash('sha256').update(zipBuf).digest('hex'),
           outerEntries,
-          dlcEntries: extracted.entries,
+          dlcEntries: extracted.entries.filter(entry =>
+            entry.path === 'dlc.manifest.json' || verified.filesMap.has(entry.path)),
         },
       };
     } catch (err) {
@@ -591,6 +601,7 @@ export function createAutoUpdater(opts = {}) {
           latestVersion: verified.bundle.version,
         };
       } catch (err) {
+        if (stopped) return { ok: false, error: 'updater_stopped' };
         state.lastCheckedAt = Date.now();
         state.lastError = String(err?.message || err);
         persistState();
@@ -639,6 +650,7 @@ export function createAutoUpdater(opts = {}) {
 
   function stop() {
     stopped = true;
+    lifetime.abort();
     pendingBundle = null;
     if (timer) {
       clearInterval(timer);

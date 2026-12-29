@@ -432,3 +432,19 @@ test('updates bind the signed version and shell bytes, old releases update DLC o
   assert.equal((await updater.applyPending()).error, 'stale_signed_version');
   updater.stop();
 });
+
+test('yield aborts a pending request without writing update state or starting another download', async t => {
+  const tmp = makeTempDir('br-abort-');
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const env = seedInstall(tmp, { version: '0.1.0' });
+  let observed;
+  const updater = createAutoUpdater({ ...env, fetchImpl: (_url, { signal }) => {
+    observed = signal;
+    return new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
+  } });
+  const checking = updater.checkNow();
+  updater.stop();
+  assert.equal(observed.aborted, true);
+  assert.equal((await checking).error, 'updater_stopped');
+  assert.equal(fs.existsSync(env.statePath), false);
+});
