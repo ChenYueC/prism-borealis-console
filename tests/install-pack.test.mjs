@@ -161,3 +161,21 @@ test('install.mjs sandbox handles install, old-DLC warning, status, and uninstal
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('failed install preserves prior plugin and host settings before and after the staged swap', t => {
+  const root = makeTempDir('br-install-preserve-');
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const dir = path.join(root, '.gemini', 'config');
+  const installed = path.join(dir, 'plugins', 'prism-borealis-console');
+  const cfg = path.join(dir, 'config.json');
+  fs.mkdirSync(installed, { recursive: true });
+  fs.writeFileSync(path.join(installed, 'previous'), 'intact');
+  fs.mkdirSync(cfg + '.bak');
+  for (const data of ['{broken', '{"plugins":[]}','{"keep":1}']) {
+    fs.writeFileSync(cfg, data);
+    assert.throws(() => execFileSync(process.execPath, [INSTALL_SCRIPT, '--target-home', root, '--install', '--no-shortcut'], { stdio: 'pipe' }));
+    assert.equal(fs.readFileSync(cfg, 'utf8'), data);
+    assert.deepEqual(fs.readdirSync(installed), ['previous']);
+    assert.deepEqual(fs.readdirSync(path.dirname(installed)), ['prism-borealis-console']);
+  }
+});

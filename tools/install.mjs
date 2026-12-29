@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { withWriteLock, writeFileAtomicSync } from '../standalone/config-store.mjs';
 import { PLUGIN_ID, resolvePaths } from '../standalone/constants.mjs';
 import { verifyDlcDirectory } from '../standalone/dlc-loader.mjs';
 
@@ -71,25 +72,38 @@ function readJsonSafe(fp) {
   }
 }
 
-function writeJsonAtomicWithBackup(fp, data) {
-  const dir = path.dirname(fp);
-  fs.mkdirSync(dir, { recursive: true });
-  if (fs.existsSync(fp)) {
-    fs.copyFileSync(fp, `${fp}.bak`);
+function validatePath(home, target) {
+  const rel = path.relative(home, target);
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) throw new Error('unsafe_install_path');
+  let current = home;
+  for (const name of rel.split(path.sep)) {
+    current = path.join(current, name);
+    const st = fs.lstatSync(current, { throwIfNoEntry: false });
+    if (!st) break;
+    if (st.isSymbolicLink()) throw new Error('linked_install_path');
   }
-  const tmp = path.join(dir, `.${path.basename(fp)}.tmp-${process.pid}-${Date.now()}`);
-  try {
-    fs.writeFileSync(tmp, `${JSON.stringify(data, null, 2)}\n`, { encoding: 'utf8', flag: 'wx' });
-    fs.renameSync(tmp, fp);
-  } catch (err) {
-    try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch {}
-    throw err;
-  }
+}
+
+function readHostConfig(file) {
+  const st = fs.lstatSync(file, { throwIfNoEntry: false });
+  if (!st) return { raw: null, data: {} };
+  if (!st.isFile() || st.nlink !== 1 || st.size > 8 * 1024 * 1024) throw new Error('unsafe_host_config');
+  const raw = fs.readFileSync(file, 'utf8');
+  const data = JSON.parse(raw.replace(/^\uFEFF/, ''));
+  const record = x => x && typeof x === 'object' && !Array.isArray(x);
+  if (!record(data) || ('plugins' in data && !record(data.plugins))) throw new Error('invalid_host_config');
+  return { raw, data };
+}
+
+function saveHostConfig(file, snapshot, data) {
+  if (readHostConfig(file).raw !== snapshot.raw) throw new Error('host_config_changed');
+  if (snapshot.raw !== null) writeFileAtomicSync(file + '.bak', snapshot.raw);
+  writeFileAtomicSync(file, JSON.stringify(data, null, 2) + '\n');
 }
 
 function copyTreeClean(src, dst) {
   const st = fs.lstatSync(src);
-  if (st.isSymbolicLink()) return 0;
+  if (st.isSymbolicLink()) throw new Error('linked_install_source');
   if (st.isDirectory()) {
     fs.mkdirSync(dst, { recursive: true });
     let count = 0;
@@ -103,7 +117,7 @@ function copyTreeClean(src, dst) {
     fs.mkdirSync(path.dirname(dst), { recursive: true });
     fs.copyFileSync(src, dst);
     if (process.platform !== 'win32' && src.endsWith('.sh')) {
-      try { fs.chmodSync(dst, 0o755); } catch {}
+      fs.chmodSync(dst, 0o755);
     }
     return 1;
   }
@@ -155,6 +169,11 @@ function ensureShortcutPatched(paths, homeDir, isSandbox) {
     if (!isSandbox && !fs.existsSync(targetApp)) return { action: 'none-found', patched: [] };
     const macOsDir = path.join(appPath, 'Contents', 'MacOS');
     const resDir = path.join(appPath, 'Contents', 'Resources');
+    validatePath(homeDir, macOsDir);
+    validatePath(homeDir, resDir);
+    if (fs.existsSync(appPath) && readJsonSafe(path.join(appPath, markerRel))?.managedBy !== PLUGIN_ID) {
+      throw new Error('unmanaged_launcher');
+    }
     fs.mkdirSync(macOsDir, { recursive: true });
     fs.mkdirSync(resDir, { recursive: true });
     const execPath = path.join(macOsDir, 'launcher');
@@ -163,8 +182,7 @@ function ensureShortcutPatched(paths, homeDir, isSandbox) {
       `exec /usr/bin/open -na "${targetApp}" --args ${CDP_FLAG} "$@"`,
       '',
     ].join('\n');
-    fs.writeFileSync(execPath, script, 'utf8');
-    try { fs.chmodSync(execPath, 0o755); } catch {}
+    writeFileAtomicSync(execPath, script, { mode: 0o755 });
     const plist = [
       '<?xml version="1.0" encoding="UTF-8"?>',
       '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
@@ -176,13 +194,17 @@ function ensureShortcutPatched(paths, homeDir, isSandbox) {
       '</dict></plist>',
       '',
     ].join('\n');
-    fs.writeFileSync(path.join(appPath, 'Contents', 'Info.plist'), plist, 'utf8');
-    fs.writeFileSync(path.join(appPath, markerRel), `${JSON.stringify({ managedBy: PLUGIN_ID }, null, 2)}\n`, 'utf8');
+    writeFileAtomicSync(path.join(appPath, 'Contents', 'Info.plist'), plist, { mode: 0o644 });
+    writeFileAtomicSync(path.join(appPath, markerRel), `${JSON.stringify({ managedBy: PLUGIN_ID }, null, 2)}\n`);
     return { action: 'created-launcher', patched: [appPath] };
   }
 
   if (process.platform === 'linux') {
     const { desktopPath } = getManagedLauncherPaths(homeDir, 'linux');
+    validatePath(homeDir, desktopPath);
+    if (fs.existsSync(desktopPath) && !/^X-Borealis-Managed=true$/m.test(fs.readFileSync(desktopPath, 'utf8'))) {
+      throw new Error('unmanaged_launcher');
+    }
     fs.mkdirSync(path.dirname(desktopPath), { recursive: true });
     const desktop = [
       '[Desktop Entry]',
@@ -195,7 +217,7 @@ function ensureShortcutPatched(paths, homeDir, isSandbox) {
       `X-Borealis-Managed=true`,
       '',
     ].join('\n');
-    fs.writeFileSync(desktopPath, desktop, 'utf8');
+    writeFileAtomicSync(desktopPath, desktop, { mode: 0o644 });
     return { action: 'created-launcher', patched: [desktopPath] };
   }
 
@@ -223,6 +245,7 @@ function stripShortcutIfSafe(paths, homeDir, isSandbox) {
   }
   if (process.platform === 'darwin') {
     const { appPath, markerRel } = getManagedLauncherPaths(homeDir, 'darwin');
+    validatePath(homeDir, path.join(appPath, markerRel));
     const marker = readJsonSafe(path.join(appPath, markerRel));
     if (marker?.managedBy === PLUGIN_ID) {
       fs.rmSync(appPath, { recursive: true, force: true });
@@ -232,6 +255,7 @@ function stripShortcutIfSafe(paths, homeDir, isSandbox) {
   }
   if (process.platform === 'linux') {
     const { desktopPath } = getManagedLauncherPaths(homeDir, 'linux');
+    validatePath(homeDir, desktopPath);
     if (fs.existsSync(desktopPath)) {
       const content = fs.readFileSync(desktopPath, 'utf8');
       if (/^X-Borealis-Managed=true$/m.test(content)) {
@@ -254,48 +278,45 @@ function runInstall(args) {
     throw new Error(`Borealis prism-dlc signature check failed: ${verified?.error || verified?.reason || 'unknown'}`);
   }
 
+  const snapshot = readHostConfig(paths.hostConfigPath);
+  const plugins = snapshot.data.plugins || {};
+  const next = { ...snapshot.data, plugins: {
+    ...plugins, [PLUGIN_ID]: { ...plugins[PLUGIN_ID], enabled: true },
+  } };
   const stageDir = path.join(paths.pluginsDir, `.${PLUGIN_ID}.stage-${process.pid}-${Date.now()}`);
   fs.mkdirSync(paths.pluginsDir, { recursive: true });
   let copiedFiles = 0;
   try {
-    fs.mkdirSync(stageDir, { recursive: true });
+    fs.mkdirSync(stageDir);
     for (const item of INSTALL_ITEMS) {
       const src = path.join(args.sourceDir, item);
       if (!fs.existsSync(src)) continue;
       copiedFiles += copyTreeClean(src, path.join(stageDir, item));
     }
-    if (fs.existsSync(paths.pluginDir)) {
-      const backupDir = path.join(paths.pluginsDir, `.${PLUGIN_ID}.bak-${process.pid}-${Date.now()}`);
-      fs.renameSync(paths.pluginDir, backupDir);
+    const staged = verifyDlcDirectory(path.join(stageDir, 'prism-dlc'));
+    if (!staged.ok || staged.manifest.integrity.signature !== verified.manifest.integrity.signature) {
+      throw new Error('staged_dlc_changed');
+    }
+    const backup = stageDir + '.previous';
+    const replacing = fs.existsSync(paths.pluginDir);
+    if (replacing) fs.renameSync(paths.pluginDir, backup);
+    try {
+      fs.renameSync(stageDir, paths.pluginDir);
       try {
-        fs.renameSync(stageDir, paths.pluginDir);
-        fs.rmSync(backupDir, { recursive: true, force: true });
+        saveHostConfig(paths.hostConfigPath, snapshot, next);
       } catch (err) {
-        if (!fs.existsSync(paths.pluginDir) && fs.existsSync(backupDir)) {
-          fs.renameSync(backupDir, paths.pluginDir);
-        }
+        fs.renameSync(paths.pluginDir, stageDir);
         throw err;
       }
-    } else {
-      fs.renameSync(stageDir, paths.pluginDir);
+    } catch (err) {
+      if (replacing) fs.renameSync(backup, paths.pluginDir);
+      throw err;
     }
+    if (replacing) fs.rmSync(backup, { recursive: true, force: true });
   } catch (err) {
-    try { fs.rmSync(stageDir, { recursive: true, force: true }); } catch {}
+    fs.rmSync(stageDir, { recursive: true, force: true });
     throw err;
   }
-
-  const hostCfg = readJsonSafe(paths.hostConfigPath) || {};
-  const prevPlugins = hostCfg.plugins && typeof hostCfg.plugins === 'object' && !Array.isArray(hostCfg.plugins)
-    ? hostCfg.plugins
-    : {};
-  const nextHostCfg = {
-    ...hostCfg,
-    plugins: {
-      ...prevPlugins,
-      [PLUGIN_ID]: { ...(prevPlugins[PLUGIN_ID] || {}), enabled: true },
-    },
-  };
-  writeJsonAtomicWithBackup(paths.hostConfigPath, nextHostCfg);
 
   const shortcut = args.noShortcut
     ? { action: 'skipped', patched: [] }
@@ -337,12 +358,13 @@ function runUninstall(args) {
   const isSandbox = Boolean(args.targetHome);
   const paths = resolvePaths({ homeDir });
 
-  const hostCfg = readJsonSafe(paths.hostConfigPath);
+  const snapshot = readHostConfig(paths.hostConfigPath);
+  const hostCfg = snapshot.data;
   let configUpdated = false;
   if (hostCfg && hostCfg.plugins && Object.prototype.hasOwnProperty.call(hostCfg.plugins, PLUGIN_ID)) {
     const nextPlugins = { ...hostCfg.plugins };
     delete nextPlugins[PLUGIN_ID];
-    writeJsonAtomicWithBackup(paths.hostConfigPath, { ...hostCfg, plugins: nextPlugins });
+    saveHostConfig(paths.hostConfigPath, snapshot, { ...hostCfg, plugins: nextPlugins });
     configUpdated = true;
   }
 
@@ -418,11 +440,15 @@ function main() {
     console.log('Usage: node tools/install.mjs [--install|--uninstall|--status] [--clean-prism-dlc] [--no-shortcut] [--target-home <dir>] [--json]');
     return;
   }
-  const result = args.action === 'install'
-    ? runInstall(args)
-    : args.action === 'uninstall'
-      ? runUninstall(args)
-      : runStatus(args);
+  const home = args.targetHome || os.homedir();
+  const paths = resolvePaths({ homeDir: home });
+  for (const file of [paths.pluginDir, paths.dataDir, paths.hostConfigPath]) validatePath(home, file);
+  if (args.cleanPrismDlc) {
+    validatePath(home, paths.prismOldDlcDir);
+    validatePath(home, paths.prismBundleCachePath);
+  }
+  const result = args.action === 'status' ? runStatus(args)
+    : withWriteLock(paths.hostConfigPath, () => args.action === 'install' ? runInstall(args) : runUninstall(args));
   if (args.json) console.log(JSON.stringify(result, null, 2));
   else printHuman(result);
 }

@@ -204,16 +204,17 @@ function updateLnkArguments(buf, nextArgs) {
 
 function readSafeLnk(lnkPath) {
   const st = fs.lstatSync(lnkPath);
-  if (st.isSymbolicLink() || !st.isFile()) throw new Error('lnk_not_regular_file');
+  if (st.isSymbolicLink() || !st.isFile() || st.nlink > 1) throw new Error('lnk_not_regular_file');
   if (st.size > LNK_MAX_BYTES) throw new Error('lnk_too_large');
   return fs.readFileSync(lnkPath);
 }
 
-function writeAtomicLnk(lnkPath, data) {
+function writeAtomicLnk(lnkPath, data, original) {
   const dir = path.dirname(lnkPath);
   const tmp = path.join(dir, `.${path.basename(lnkPath)}.tmp-${process.pid}-${Date.now()}`);
   try {
     fs.writeFileSync(tmp, data, { flag: 'wx' });
+    if (!readSafeLnk(lnkPath).equals(original)) throw new Error('lnk_changed_during_patch');
     fs.renameSync(tmp, lnkPath);
   } catch (err) {
     try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch {}
@@ -263,7 +264,7 @@ function patchShortcutArg(lnkPath, flag) {
   const nextBuf = updateLnkArguments(buf, nextArgs);
   const verify = parseLnkBuffer(nextBuf, lnkPath);
   if (verify.arguments !== nextArgs) throw new Error('lnk_roundtrip_mismatch');
-  writeAtomicLnk(lnkPath, nextBuf);
+  writeAtomicLnk(lnkPath, nextBuf, buf);
   return { ok: true, changed: true, lnkPath, arguments: verify.arguments };
 }
 
@@ -279,7 +280,7 @@ function removeShortcutArg(lnkPath, flag) {
   const nextBuf = updateLnkArguments(buf, nextArgs);
   const verify = parseLnkBuffer(nextBuf, lnkPath);
   if (verify.arguments !== nextArgs) throw new Error('lnk_roundtrip_mismatch');
-  writeAtomicLnk(lnkPath, nextBuf);
+  writeAtomicLnk(lnkPath, nextBuf, buf);
   return { ok: true, changed: true, lnkPath, arguments: verify.arguments };
 }
 
