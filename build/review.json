@@ -1,0 +1,318 @@
+{
+  "base": "0.2.4",
+  "entry": {
+    "styles": {
+      "core": [
+        "borealis-styles-tokens.css",
+        "borealis-styles-host-native.css",
+        "borealis-styles-host-native-continued.css",
+        "borealis-styles-composer.css",
+        "borealis-styles-composer-continued.css",
+        "borealis-styles-sidebar.css",
+        "borealis-styles-sidebar-continued.css",
+        "borealis-styles-islands.css",
+        "borealis-styles-islands-continued.css",
+        "borealis-styles-prism-addons.css",
+        "borealis-styles-prism-addons-continued.css",
+        "borealis-styles-motion.css",
+        "borealis-styles-motion-continued.css"
+      ],
+      "home": [
+        "borealis-styles-home.css"
+      ],
+      "workspace": [
+        "borealis-styles-workspace.css",
+        "borealis-styles-workspace-continued.css",
+        "borealis-styles-living.css"
+      ]
+    },
+    "engines": [
+      "engines/borealis-orb-v7.bundle.js",
+      "engines/borealis-props-3d.bundle.js",
+      "engines/borealis-kit-status.bundle.js",
+      "engines/borealis-fluid-stage.bundle.js"
+    ],
+    "scripts": [
+      "borealis-prism-surfaces.js",
+      "borealis-prism-compat.js",
+      "borealis-bus-router.js",
+      "borealis-ceramic-audio.js",
+      "borealis-cascade-state.js",
+      "borealis-user-profile.js",
+      "borealis-icon-paths.js",
+      "borealis-icon-kit.js",
+      "borealis-status-rows.js",
+      "borealis-icons-status.js",
+      "borealis-orb-gestures.js",
+      "borealis-action-orb.js",
+      "borealis-model-fiber.js",
+      "borealis-model-picker.js",
+      "borealis-workspace-transitions.js",
+      "borealis-workspace-fx.js",
+      "borealis-composer-attachments.js",
+      "borealis-conversation-shapes.js",
+      "borealis-conversation-fx.js",
+      "borealis-home-stats.js",
+      "borealis-home-popovers.js",
+      "borealis-home-interactions.js",
+      "borealis-home-theater.js",
+      "borealis-home-living.js",
+      "borealis-home-orb-lite.js",
+      "borealis-home-mount.js",
+      "borealis-home-stage.js",
+      "borealis-settings-controls.js",
+      "borealis-quick-settings.js",
+      "borealis-swarm-drawing.js",
+      "borealis-swarm-glyphs.js",
+      "borealis-masthead-fields.js",
+      "borealis-session-masthead.js",
+      "borealis-account-data.js",
+      "borealis-account-hero.js",
+      "borealis-dock-themes-slot.js",
+      "borealis-ambient-field.js",
+      "borealis-ambient-stage.js",
+      "borealis-celebration-shapes.js",
+      "borealis-celebrate-fx.js",
+      "borealis-client-bindings.js",
+      "borealis-client.js"
+    ],
+    "dockSlot": "borealis-dock-themes-slot.js",
+    "covers": {
+      "dark": "covers/borealis-dark.webp",
+      "light": "covers/borealis-light.webp"
+    }
+  },
+  "groups": {
+    "borealis-prism-compat.js": [
+      "borealis-prism-surfaces.js",
+      "borealis-prism-compat.js"
+    ],
+    "borealis-bus-router.js": [
+      "borealis-bus-router.js"
+    ],
+    "borealis-ceramic-audio.js": [
+      "borealis-ceramic-audio.js"
+    ],
+    "borealis-user-profile.js": [
+      "borealis-cascade-state.js",
+      "borealis-user-profile.js"
+    ],
+    "borealis-icon-kit.js": [
+      "borealis-icon-paths.js",
+      "borealis-icon-kit.js"
+    ],
+    "borealis-icons-status.js": [
+      "borealis-status-rows.js",
+      "borealis-icons-status.js"
+    ],
+    "borealis-action-orb.js": [
+      "borealis-orb-gestures.js",
+      "borealis-action-orb.js"
+    ],
+    "borealis-model-fiber.js": [
+      "borealis-model-fiber.js"
+    ],
+    "borealis-model-picker.js": [
+      "borealis-model-picker.js"
+    ],
+    "borealis-workspace-fx.js": [
+      "borealis-workspace-transitions.js",
+      "borealis-workspace-fx.js"
+    ],
+    "borealis-composer-attachments.js": [
+      "borealis-composer-attachments.js"
+    ],
+    "borealis-conversation-fx.js": [
+      "borealis-conversation-shapes.js",
+      "borealis-conversation-fx.js"
+    ],
+    "borealis-home-popovers.js": [
+      "borealis-home-stats.js",
+      "borealis-home-popovers.js"
+    ],
+    "borealis-home-theater.js": [
+      "borealis-home-interactions.js",
+      "borealis-home-theater.js"
+    ],
+    "borealis-home-living.js": [
+      "borealis-home-living.js"
+    ],
+    "borealis-home-orb-lite.js": [
+      "borealis-home-orb-lite.js"
+    ],
+    "borealis-home-stage.js": [
+      "borealis-home-mount.js",
+      "borealis-home-stage.js"
+    ],
+    "borealis-quick-settings.js": [
+      "borealis-settings-controls.js",
+      "borealis-quick-settings.js"
+    ],
+    "borealis-swarm-glyphs.js": [
+      "borealis-swarm-drawing.js",
+      "borealis-swarm-glyphs.js"
+    ],
+    "borealis-session-masthead.js": [
+      "borealis-masthead-fields.js",
+      "borealis-session-masthead.js"
+    ],
+    "borealis-account-hero.js": [
+      "borealis-account-data.js",
+      "borealis-account-hero.js"
+    ],
+    "borealis-dock-themes-slot.js": [
+      "borealis-dock-themes-slot.js"
+    ],
+    "borealis-ambient-stage.js": [
+      "borealis-ambient-field.js",
+      "borealis-ambient-stage.js"
+    ],
+    "borealis-celebrate-fx.js": [
+      "borealis-celebration-shapes.js",
+      "borealis-celebrate-fx.js"
+    ],
+    "borealis-client.js": [
+      "borealis-client-bindings.js",
+      "borealis-client.js"
+    ]
+  },
+  "changed": {
+    "borealis-account-hero.js": 22104,
+    "borealis-action-orb.js": 29722,
+    "borealis-ambient-stage.js": 25525,
+    "borealis-bus-router.js": 30780,
+    "borealis-celebrate-fx.js": 25252,
+    "borealis-client.js": 32705,
+    "borealis-conversation-fx.js": 29165,
+    "borealis-home-living.js": 26124,
+    "borealis-home-popovers.js": 23460,
+    "borealis-home-stage.js": 28701,
+    "borealis-home-theater.js": 21593,
+    "borealis-icon-kit.js": 27404,
+    "borealis-icons-status.js": 30446,
+    "borealis-model-picker.js": 27972,
+    "borealis-prism-compat.js": 25631,
+    "borealis-quick-settings.js": 22513,
+    "borealis-session-masthead.js": 32135,
+    "borealis-styles-composer.css": 20484,
+    "borealis-styles-host-native.css": 18409,
+    "borealis-styles-islands.css": 19080,
+    "borealis-styles-motion.css": 23605,
+    "borealis-styles-prism-addons.css": 16961,
+    "borealis-styles-sidebar.css": 23707,
+    "borealis-styles-workspace.css": 14141,
+    "borealis-swarm-glyphs.js": 29436,
+    "borealis-user-profile.js": 27611,
+    "borealis-workspace-fx.js": 27348,
+    "borealis-styles-host-native-continued.css": 22480,
+    "borealis-styles-composer-continued.css": 20172,
+    "borealis-styles-sidebar-continued.css": 16918,
+    "borealis-styles-islands-continued.css": 21767,
+    "borealis-styles-prism-addons-continued.css": 23801,
+    "borealis-styles-motion-continued.css": 17246,
+    "borealis-styles-workspace-continued.css": 26731,
+    "borealis-prism-surfaces.js": 18138,
+    "borealis-cascade-state.js": 15018,
+    "borealis-icon-paths.js": 13863,
+    "borealis-status-rows.js": 12915,
+    "borealis-orb-gestures.js": 9917,
+    "borealis-workspace-transitions.js": 14000,
+    "borealis-conversation-shapes.js": 12375,
+    "borealis-home-stats.js": 18489,
+    "borealis-home-interactions.js": 20548,
+    "borealis-home-mount.js": 20524,
+    "borealis-settings-controls.js": 15490,
+    "borealis-swarm-drawing.js": 11932,
+    "borealis-masthead-fields.js": 9188,
+    "borealis-account-data.js": 15121,
+    "borealis-ambient-field.js": 7656,
+    "borealis-celebration-shapes.js": 7426,
+    "borealis-client-bindings.js": 12467
+  },
+  "hashes": {
+    "assets/google-sans-flex-latin-full-normal.woff2": "87218291dc2464e35c34d2a21f7127bdba4d7beee22975d3552245d2293a6d38",
+    "assets/shaders/props-ltc.glsl": "7e271215bbaf494a6e805bbc77a3667d9393ec5239efa8bb848e99605e9b7831",
+    "assets/sticker_banana.png": "a533a46ec018608f7573ad83bff1f2b2c6f11748d42d50d05a1ba50fcbf483aa",
+    "assets/sticker_lab_tag.png": "8f51c770dfaaef2863afe6104d12aa04e956bab38ae3a3f70c07d8e7ee9c00fa",
+    "assets/velvet_micro_normal_2k.webp": "62821ef122da6ca05fd45b66b8813343919a55131525e5c0784e6db9e5aa1e08",
+    "assets/velvet_micro_pile_2k.webp": "3bc0b1c3bdf6a4a45432af7634b72bffea9aacd89932b2b25ce1902ec33d7794",
+    "borealis-account-hero.js": "36db9bd671f85b029cfe5fd9d87f065a73fb52206ca44b928a8d382d78146d2e",
+    "borealis-action-orb.js": "1dff64a8ccd52998963be98201d65b181f2454c8285b56f190692b4ae8176fc2",
+    "borealis-ambient-stage.js": "a2028532526c49bcdce2f400ffc1a3dab7c5b231a777b27cb90684b12dc38829",
+    "borealis-bus-router.js": "dbe3bd97be19dd2e9f4f32df801871c7d2a4a482291189079bdc9b1428c097f0",
+    "borealis-celebrate-fx.js": "efe9bf0ed8d84fc0ffc6cbad6c538a1e64b2d9c50d8464b1f49053c948575c41",
+    "borealis-ceramic-audio.js": "fd523ac985fc4d7fd840f5ba199a5244b32dcd6f2f261259afefcc42d67a254c",
+    "borealis-client.js": "e1a4f681e4e6dd5f418e54261988bb045c23b1781be6cc3df9d8dd41903bc3cb",
+    "borealis-composer-attachments.js": "11f53f7cef73d7b971f592e33a309588cbd841c369d49d88b4b03a95455f6212",
+    "borealis-conversation-fx.js": "ab63fce71ab105de127b33c2c7ef56dd6a104060c1b722f5b078240f1c3e681c",
+    "borealis-dock-themes-slot.js": "39f1b91db2f26820bcafad7939cc0f6595abc02222e16d6f3cec4a32bab4c02c",
+    "borealis-home-living.js": "caa61f48c5d83378a8d6d151f56cf0dd82b72446232ec5972827019e794c5760",
+    "borealis-home-orb-lite.js": "6aa77e2d38e859537d6e2fcf6c2cc6f70d04974ce57a7412feb7446c425e1058",
+    "borealis-home-popovers.js": "23e72fca699ec46f946504f0e065cd81a441fec11d7aba9a88ea1d9283aee073",
+    "borealis-home-stage.js": "be6b8fff936254ea68b293e2a3127c067538cb558eefaeb983c0d1f7de13a935",
+    "borealis-home-theater.js": "90053dd5ecf163ab84ae5308c6605f2fd23d68c56a75bd816c586aa97b71d1d3",
+    "borealis-icon-kit.js": "8894200ebcf2cd5c37d6e264478f2549be6d23ee4e0933daa571f95f284cb8da",
+    "borealis-icons-status.js": "4250f90e79ca9c192507db358b711de36bdf8641910b69ef0e20b8491dacce4c",
+    "borealis-model-fiber.js": "bf83387a54377e3f8fe36cc69488d41a849cd9a0f2a901b2c913cb0442ed24c2",
+    "borealis-model-picker.js": "14116acfcc207421e02e910de627bbd371c69b5bd51bc9d291e932531000d28d",
+    "borealis-prism-compat.js": "e667fbfd24af086593693561b9e77513d29dea0302da0427afed057fa3ec634b",
+    "borealis-quick-settings.js": "631dfc01690132e18f7aef9d8f92c4ffe9cf3998eb89ef5c2fe0b50ead72f841",
+    "borealis-session-masthead.js": "07fe25b53875cf52aac56cacb6f8a9af0150c890f8c254d55a8d769599d9d40c",
+    "borealis-styles-composer.css": "82c17cb7f63003e0719c74f1f6bd31b51494604c7465dbaa864ff5257abae423",
+    "borealis-styles-home.css": "74ecd30f236df7aac2dc77bd6aca2beb21f93cc2f0669e94032661f07d380999",
+    "borealis-styles-host-native.css": "95554b589d3706c3240ffc13034c167b725ec70400726b16c49dd9af1b63a244",
+    "borealis-styles-islands.css": "5b2bf59275c152da36d55d495268f10ad4ada756e13b0af933b68c85714040ae",
+    "borealis-styles-living.css": "2774cdefb7342a2b5dc872ab76d45fb9d1adfe08c232877eff56f4d45be3188b",
+    "borealis-styles-motion.css": "f9d9b88dc0fbd9def9daf72968bb53fa6101e2c1152762bf4e548431910bd440",
+    "borealis-styles-prism-addons.css": "40ceb99952f8cb0cf1a8699633b8aae77b4d7df49eaa46f7c82320a50e9602ed",
+    "borealis-styles-sidebar.css": "b9dc9980a7af4d8d89b6388dcd563dba4078c3546244326d3d7c4f198413ea1c",
+    "borealis-styles-tokens.css": "77627cd23d043308cc10600e87bcb026553ca2a23f8befb7c7654001e1b77d6e",
+    "borealis-styles-workspace.css": "30cc2d2f571faf50b9fb5409913c619af5b0f315b80ba746fa7f3cca1c32657b",
+    "borealis-swarm-glyphs.js": "5410acc2de9ee6adeb39d80153b1e68abc664c9d52aaf355a3ea4e4f6f9bf2ce",
+    "borealis-user-profile.js": "19d55b5795cb3bd3e140fff75d1df917323e6863d1e081ff55c763cbfdd3481e",
+    "borealis-workspace-fx.js": "d0d1ea1447388f0779dceaa3db4d80d8209a07b6e6b8fb31f15f44d01c5bba83",
+    "covers/borealis-dark.webp": "b54b8f3bac5d8b729f20e0dec9c6f7aaefe3ac120ba2fe10f8b23af6ef3d43c6",
+    "covers/borealis-light.webp": "9f9503e36d93555c387532f8d28600c2db61e91527a7ee3693b6d718a58e0eb9",
+    "engines/borealis-fluid-stage.bundle.js": "845bd266c08681d54ba8e9594ec2d71621bd73797ba30e31d4ec158e4a1cd387",
+    "engines/borealis-kit-status.bundle.js": "4d9333fe91912b5a49bbd76f1e489dac75cb22f462f1cea74190d4b923aecedd",
+    "engines/borealis-orb-v7.bundle.js": "598f617ca5625574cf0cba038f2d5bf8e60dfbdcd98ee66c2292cc6b389ab8ab",
+    "engines/borealis-props-3d.bundle.js": "3e7ff4ad9af888b717631cb5706687b27bce6b0d1ca3a5e9c2c857687fe4010d",
+    "borealis-styles-host-native-continued.css": "cde2e5df6525d013c8b04d16639663c6252e0c1ae90d5b1a335543157fb00753",
+    "borealis-styles-composer-continued.css": "abf0ea2f79d386d377e95b521aa6ed8a5e340b5ac88db6371e0061419e793550",
+    "borealis-styles-sidebar-continued.css": "1aeeb737861075b25dda4e809cf66326a0383abdd337ebadcf7cae087361a9e0",
+    "borealis-styles-islands-continued.css": "00d52b8367afce2f1c91c85d35aee01c46061722a231f23ca6c6fe1dbe555650",
+    "borealis-styles-prism-addons-continued.css": "9df4ee793237de572729d483dc65a48e292ff820b33a86522e6debcf92108cff",
+    "borealis-styles-motion-continued.css": "fdf9707d7cc249c1cbaeb293ca36e1206f9f8ef8e56dd486962e4f4fae6d5031",
+    "borealis-styles-workspace-continued.css": "2b81301109638a202b7b44331d903dc85a2ee58f8f519a33add049af43aab33b",
+    "borealis-prism-surfaces.js": "ceeb9c9ea437b3db6856299bc45e8511dddd2ec88297979a31b1aa7e313c9b1b",
+    "borealis-cascade-state.js": "9b8eff117caee9deb459c2e9410e8348fc2530af39824378bc297d44bd4354f5",
+    "borealis-icon-paths.js": "3a17e567023944347a70071dcc3f6d8aa9bb5f7b9fd14a0c95188f5c87ccd267",
+    "borealis-status-rows.js": "d074a97e0a1f0fc20d53601f58935993b9328c80ec4e7ed6c20a23ff72e68c84",
+    "borealis-orb-gestures.js": "bde20f4bec0c668dac8bdd84bfcc952abd4c0ba70feaf777e0d27d8bc34fd327",
+    "borealis-workspace-transitions.js": "657264add87881bca4092e64167bf1bc230d6a506d17ff48c9763b471737480b",
+    "borealis-conversation-shapes.js": "ed5d1842c6dacb56643b1944a8a1877e1e00715dc60fd4d386932c4066776b03",
+    "borealis-home-stats.js": "85c0aed975350d590ae050cc74e2d4b731fda06662821754a94e27e8ad5087c5",
+    "borealis-home-interactions.js": "cbcf7886e480647a483d9ce023574ea0d7f38e9f864bc4aff2c25a37f13740f0",
+    "borealis-home-mount.js": "1c128e06d0bf72766d84f92cef71c92fae4aee7a7e60656cbd9755b17629d126",
+    "borealis-settings-controls.js": "6c1a76f6572bcc9aff60b4fc62bce6d57417b7898b19d5b2f2b992de0486cedb",
+    "borealis-swarm-drawing.js": "2e546fc0d859dbf27485e16482e7853641f3522b9d18d6e81818e69b11763563",
+    "borealis-masthead-fields.js": "fe3f5f84fb38211c045d5c7bbbda4c8b8f230ca48521fcbbd252dd3d5cbde1b2",
+    "borealis-account-data.js": "8e4f477fbd772fd19ce7fb6f57fb4cbebe8c9366a80b3523a73ef69b112a64c6",
+    "borealis-ambient-field.js": "f183e1360d5ffeefdda5c6c876b33b7ba938662832f95aadd485f05459709584",
+    "borealis-celebration-shapes.js": "920034ff8430e4d1614f698fae36933595ffd12c658679311ebdf9164fb2421f",
+    "borealis-client-bindings.js": "0709427b4c0ead6c2683198e567451846378481651fa0fb728a632204b394b8b"
+  },
+  "budget": {
+    "jsBytes": 1845265,
+    "cssBytes": 367749,
+    "rawBytes": 2213014,
+    "limit": 1966080
+  },
+  "blockers": [
+    "engines/borealis-fluid-stage.bundle.js exceeds 40960 B by 38626",
+    "engines/borealis-kit-status.bundle.js exceeds 40960 B by 19558",
+    "engines/borealis-orb-v7.bundle.js exceeds 40960 B by 263985",
+    "engines/borealis-props-3d.bundle.js exceeds 40960 B by 508105",
+    "Combined JS and CSS exceed limit by 246934"
+  ]
+}

@@ -5,6 +5,8 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { test } from 'node:test';
 import { execFileSync } from 'node:child_process';
+import { createRuntimeEnv } from './home-runtime-fixture.mjs';
+import { compact } from '../build/compact.mjs';
 import { candidate, emit } from '../build/candidate.mjs';
 
 const signed = new URL('../prism-dlc/', import.meta.url);
@@ -15,6 +17,8 @@ test('two offline builds reproduce every byte, signable inventory and entry orde
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'br-rebuild-'));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
   const output = path.join(tmp, 'prism-dlc');
+  const approvedBytes = JSON.parse(fs.readFileSync(new URL('../build/review.json', import.meta.url)));
+  assert.deepEqual(plan, approvedBytes, 'source differs from review inventory, inspect build before --record');
   assert.deepEqual(emit(tmp), plan);
   const snapshot = () => [...files.keys()].map(rel => fs.readFileSync(path.join(output, rel)));
   const first = snapshot();
@@ -51,6 +55,8 @@ test('two offline builds reproduce every byte, signable inventory and entry orde
   }
   assert.ok(selectors <= 4);
   assert.ok(plan.budget.jsBytes <= plan.budget.limit);
+  assert.equal(plan.blockers.length, plan.entry.engines.length + Number(plan.budget.rawBytes > plan.budget.limit));
+  assert.ok(plan.budget.rawBytes <= 2220748, 'must not grow past signed baseline');
 });
 
 test('candidate registers the same public module surface and keeps WebGL lazy', () => {
@@ -71,8 +77,6 @@ test('candidate registers the same public module surface and keeps WebGL lazy', 
   assert.deepEqual(boot(plan.entry.scripts, f => files.get(f)),
     boot(manifest.entry.scripts, f => fs.readFileSync(new URL(f, signed))));
 });
-
-import { createRuntimeEnv } from './home-runtime-fixture.mjs';
 
 test('Home releases partially configured engines and ignores late ready after replacing the orb', () => {
   const { win, doc, MiniNode, flushTimers, stepRaf } = createRuntimeEnv();
@@ -136,4 +140,11 @@ test('missing model context forwards one host click, never after destroy', () =>
   picker.destroy();
   flushTimers(1);
   assert.equal(clicks, 1);
+});
+
+test('offline folding preserves strings, adjacent operators and line-sensitive returns', () => {
+  const input = "(() => {\n const msg = 'x   y';\n let n = 2;\n const k = n + ++n;\n return [msg,k,/a  b/.source];\n})()";
+  assert.equal(JSON.stringify(vm.runInNewContext(compact(input))), JSON.stringify(vm.runInNewContext(input)));
+  assert.throws(() => compact('const x = `one\n two`;'), /single-line/);
+  assert.equal(vm.runInNewContext(compact('(() => {\nreturn\n 7;\n})()')), undefined);
 });

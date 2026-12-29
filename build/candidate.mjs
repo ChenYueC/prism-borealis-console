@@ -1,3 +1,4 @@
+import { compact } from './compact.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -72,12 +73,13 @@ export function candidate() {
     const paths = factory ? ['borealis-' + factory + '.js', file] : [file];
     for (const rel of paths) {
       const src = path.join(source, rel);
-      if (!factory && !fs.existsSync(src)) continue;
-      used.add(rel);
-      const text = fs.readFileSync(src, 'utf8');
+      const authored = factory || fs.existsSync(src);
+      if (authored) used.add(rel);
+      if (!authored && !['bus-router', 'home-living'].includes(name)) continue;
+      const text = authored ? fs.readFileSync(src, 'utf8') : files.get(rel).toString();
       if (text.includes('\r') || text.startsWith('\uFEFF')) throw new Error('Invalid encoding ' + rel);
       // All indentation-sensitive literals in these sources occupy one physical line.
-      files.set(rel, Buffer.from(text.replace(/^[ \t]+/gm, '')));
+      files.set(rel, Buffer.from(compact(text)));
     }
     groups[file] = paths;
     return paths;
@@ -101,7 +103,10 @@ export function candidate() {
     if (hashes[rel] !== manifest.integrity.files[rel]) changed[rel] = bytes.length;
   }
   const budget = { jsBytes, cssBytes, rawBytes: jsBytes + cssBytes, limit: 1966080 };
-  const plan = { base: manifest.version, entry, groups, changed, hashes, budget };
+  const blockers = [...files].filter(([file, data]) => /\.(js|css)$/.test(file) && data.length > 40960)
+    .map(([file, data]) => file + ' exceeds 40960 B by ' + (data.length - 40960));
+  if (budget.rawBytes > budget.limit) blockers.push('Combined JS and CSS exceed limit by ' + (budget.rawBytes - budget.limit));
+  const plan = { base: manifest.version, entry, groups, changed, hashes, budget, blockers };
   return { files, plan };
 }
 
@@ -109,6 +114,9 @@ export function emit(directory) {
   const { files, plan } = candidate();
   // Refuse stale files and links. Never delete an old release or copy a stale signature.
   const payload = path.join(directory, 'prism-dlc');
+  for (const item of [directory, payload, path.join(directory, 'signing-plan.json')]) {
+    if (fs.lstatSync(item, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error('Linked output');
+  }
   if (fs.existsSync(payload)) {
     const previous = fs.readdirSync(payload, { recursive: true, withFileTypes: true });
     for (const item of previous) {
@@ -128,5 +136,10 @@ export function emit(directory) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === here) {
   const plan = emit(target);
+  if (process.argv.includes('--record')) {
+    fs.writeFileSync(path.join(root, 'build', 'review.json'), JSON.stringify(plan, null, 2) + '\n');
+  }
   console.log('Unsigned review build in dist/health', plan.budget);
+  for (const reason of plan.blockers) console.warn('BLOCKED', reason);
+  if (process.argv.includes('--release-check') && plan.blockers.length) process.exitCode = 1;
 }
