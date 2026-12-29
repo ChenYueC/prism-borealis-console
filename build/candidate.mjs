@@ -21,6 +21,9 @@ const cuts = {
 
 // Each factory runs immediately before its consumer, after the four original engines.
 const factories = {
+  'home-popovers': 'home-stats',
+  'home-stage': 'home-mount',
+  'home-theater': 'home-interactions',
   'prism-compat': 'prism-surfaces',
   'icons-status': 'status-rows',
   'user-profile': 'cascade-state',

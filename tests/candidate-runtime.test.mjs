@@ -16,7 +16,7 @@ const suites = [
   'scroll-anchor-approval-card', 'sidebar-drag-lock', 'v023-craft-finale', 'v023-home-orb-lite',
   'v023-motion-unified', 'voice-qs-browser-hole', 'ui-polish-4fixes',
 ];
-const physical = 'budget|hygiene|hard gates|all 6 workspace runtime modules|stays <= 40,960';
+const physical = '[Bb]udget|[Hh]ygiene|hard gates|all 6 workspace runtime modules|stays <= 40,960';
 
 test('replay renderer and controller behavior on the offline build', t => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'br-replay-'));
@@ -37,7 +37,7 @@ test('replay renderer and controller behavior on the offline build', t => {
       write('prism-dlc/' + file, tail ? Buffer.concat([buf, tail]) : buf);
     }
   }
-  for (const rel of ['standalone/standalone-shim.js', 'standalone/constants.mjs', 'standalone/config-store.mjs']) {
+  for (const rel of ['tests/home-runtime-fixture.mjs', 'standalone/standalone-shim.js', 'standalone/constants.mjs', 'standalone/config-store.mjs']) {
     write(rel, fs.readFileSync(new URL('../' + rel, import.meta.url)));
   }
   const paths = suites.map(name => 'tests/' + name + '.test.mjs');

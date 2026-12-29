@@ -71,3 +71,50 @@ test('candidate registers the same public module surface and keeps WebGL lazy', 
   assert.deepEqual(boot(plan.entry.scripts, f => files.get(f)),
     boot(manifest.entry.scripts, f => fs.readFileSync(new URL(f, signed))));
 });
+
+import { createRuntimeEnv } from './home-runtime-fixture.mjs';
+
+test('Home releases partially configured engines and ignores late ready after replacing the orb', () => {
+  const { win, doc, MiniNode, flushTimers, stepRaf } = createRuntimeEnv();
+  const disposed = [];
+  const ready = [];
+  let paints = 0;
+  win.__agPrismBorealisFluidEngine = { createFluidBackdrop: () => ({
+    setPalette() { throw new Error('palette'); },
+    destroy() { disposed.push('fluid'); },
+  }) };
+  win.__agPrismBorealisProps3DEngine = { createProps3DStage: () => ({
+    setSafeLeftInset() { throw new Error('layout'); },
+    destroy() { disposed.push('props'); },
+  }) };
+  win.__agPrismBorealisOrbEngine = { createBorealisOrbHost(opts) {
+    const orb = {
+      setBgHex() { paints++; }, setReducedMotion() {}, paintNow() {}, destroy() {},
+      getDrawCount: () => 1, isReady: () => true, getSkin: () => 'classic',
+    };
+    ready.push(() => opts.onReady(orb));
+    return orb;
+  } };
+  for (const name of ['home-popovers', 'home-theater', 'home-living', 'home-orb-lite', 'home-stage']) {
+    for (const rel of plan.groups['borealis-' + name + '.js']) {
+      vm.runInNewContext(files.get(rel).toString(), win, { filename: rel });
+    }
+  }
+  const home = new MiniNode('div');
+  home.className = 'agy-home';
+  doc.body.appendChild(home);
+  const stage = win.__agPrismBorealisModules.homeStage.createHomeStageController(doc, { initialOrbMode: 'velvet3d' });
+  stage.syncVisibility();
+  flushTimers(400);
+  stepRaf(20);
+  assert.deepEqual(disposed.sort(), ['fluid', 'props']);
+  stage.setOrbMode('static');
+  stage.setOrbMode('velvet3d');
+  assert.equal(ready.length, 2);
+  const before = paints;
+  ready[0]();
+  assert.equal(paints, before);
+  ready[1]();
+  assert.ok(paints > before);
+  stage.destroy();
+});
