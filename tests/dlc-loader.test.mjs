@@ -168,3 +168,20 @@ test('asset-rpc loads valid font/cover assets and blocks traversal/disallowed pa
   assert.equal(badTheme.ok, false);
   assert.equal(badTheme.error, 'unsupported_theme_id');
 });
+
+test('asset replies reserve bytes until settled and transport failure is never retried', async () => {
+  const rpc = createAssetRpcHandler(REAL_DLC_DIR);
+  const req = { reqId: 1, relPath: 'covers/borealis-dark.webp' };
+  let calls = 0;
+  const result = await rpc(req, async () => {
+    calls++;
+    assert.ok(rpc.getCacheStats().inFlightBytes > 0);
+    throw new Error('offline');
+  });
+  assert.equal(result.error, 'asset_delivery_failed');
+  assert.equal(calls, 1);
+  assert.equal(rpc.getCacheStats().inFlightBytes, 0);
+  for (const relPath of ['assets/CON.png', '/assets/x.png', 'assets/file:stream.png']) {
+    assert.equal((await rpc({ ...req, relPath })).error, 'forbidden_asset_path');
+  }
+});

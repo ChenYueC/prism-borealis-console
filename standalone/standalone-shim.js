@@ -3,7 +3,7 @@
 if (!root || !root.document) return;
 
 // 1. Dual-mode safety shield: immediately yield if real Obsidian Prism owns this page.
-const isRealPrismActive = () => Boolean(root.__agPrism) && root.__agPrism.__borealisStandalone !== true && !root.__agBrStandaloneInjected;
+const isRealPrismActive = () => Boolean(root.__agPrism) && root.__agPrism.__borealisStandalone !== true;
 if (isRealPrismActive()) return;
 
 // Tear down any previous standalone shim cleanly on hot reload.
@@ -632,20 +632,25 @@ function mountUpdateCard(popEl) {
   renderUpdateCard();
 }
 
-function attachPopoverObserver(popEl) {
-  if (!popEl || popEl === observedPop) return;
+function releasePopover() {
   ok(() => popObs?.disconnect?.());
   popObs = null;
+  observedPop = null;
+  const card = cardRefs?.root;
+  cardRefs = null;
+  rm(card);
+}
+
+function attachPopoverObserver(popEl) {
+  if (!popEl || popEl === observedPop) return;
+  releasePopover();
   observedPop = popEl;
   mountUpdateCard(popEl);
   if (isFn(root.MutationObserver)) {
     popObs = new root.MutationObserver(() => {
       if (destroyed) return;
-      if (observedPop && observedPop.isConnected === false) {
-        ok(() => popObs?.disconnect?.());
-        popObs = null; observedPop = null; cardRefs = null;
-        return;
-      }
+      if (popEl !== observedPop) return;
+      if (popEl.isConnected === false) return releasePopover();
       if (ga(popEl, 'data-open') === 'true' || !qs(popEl, `#${CARD_ID}`)) mountUpdateCard(popEl);
     });
     ok(() => popObs.observe(popEl, { attributes: true, attributeFilter: ['data-open'] }));
@@ -663,6 +668,7 @@ function setupObservers(doc) {
   if (doc.body) {
     bodyObs = new root.MutationObserver((muts) => {
       if (destroyed) return;
+      if (observedPop?.isConnected === false) releasePopover();
       for (const m of muts) {
         if (!m.addedNodes?.length) continue;
         for (const n of m.addedNodes) {
@@ -722,15 +728,11 @@ function destroy() {
   if (destroyed) return;
   destroyed = true;
   ok(() => bodyObs?.disconnect?.()); bodyObs = null;
-  ok(() => popObs?.disconnect?.()); popObs = null;
+  releasePopover();
   ok(() => langObs?.disconnect?.()); langObs = null;
-  observedPop = null;
   while (lsCleanups.length) ok(lsCleanups.pop());
   assetBridge.destroy();
   const doc = root.document;
-  rm(cardRefs?.root);
-  rm(doc?.getElementById?.(CARD_ID));
-  cardRefs = null;
   rm(styleEl);
   rm(doc?.getElementById?.(STYLE_ID));
   styleEl = null;

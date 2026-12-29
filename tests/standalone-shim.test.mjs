@@ -121,6 +121,7 @@ function createFakeEnv(initialWindowProps = {}) {
       if (idx >= 0) p.children.splice(idx, 1);
       this.parentNode = null;
       this.parentElement = null;
+      notifyObservers('childList', { target: p, addedNodes: [] });
     }
     querySelector(sel) {
       for (const ch of this.children) {
@@ -411,6 +412,14 @@ test('standalone-shim mounts fallback CSS, asset bridge dedup, theme toggle, QS 
   assert.equal(actBtn.textContent, 'Update now');
   actBtn.click();
   assert.deepEqual(actions.pop(), { action: 'apply-update' });
+
+  const observerCount = env.observerInstances.size;
+  pop.remove();
+  assert.equal(env.observerInstances.size, observerCount - 1);
+  assert.equal(mid.querySelector('#ag-br-standalone-update-card'), null);
+  env.document.body.appendChild(pop);
+  assert.equal(env.observerInstances.size, observerCount);
+  assert.ok(mid.querySelector('#ag-br-standalone-update-card'));
 
   // Re-create one cached Blob URL before destroy() to assert destroy revokes it
   const p3 = env.win.__agPrismBorealisAssetBridge.loadAssetObjectUrl('sticker_lab_tag.png', 'borealis');

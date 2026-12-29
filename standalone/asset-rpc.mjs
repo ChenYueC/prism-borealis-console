@@ -11,13 +11,13 @@ const ALLOWED_MIME = Object.freeze({
 
 function normalizeAssetRelPath(rawRel) {
   if (typeof rawRel !== 'string') return '';
-  const trimmed = rawRel.trim().replace(/^\/+/, '');
+  const trimmed = rawRel.trim();
   if (!trimmed || trimmed.length > 200) return '';
-  if (trimmed.includes('\\') || trimmed.includes('\0') || /^[A-Za-z]:/.test(trimmed)) return '';
+  if (trimmed.includes('\\') || trimmed.includes('\0') || /[:\x00-\x1f]/.test(trimmed)) return '';
   const candidate = trimmed.includes('/') ? trimmed : `assets/${trimmed}`;
   const parts = candidate.split('/');
   if (parts.length < 2 || parts.length > 6) return '';
-  if (parts.some((seg) => !seg || seg === '.' || seg === '..')) return '';
+  if (parts.some((seg) => !seg || /[. ]$/.test(seg) || /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(seg))) return '';
   const top = parts[0];
   if (top !== 'assets' && top !== 'covers') return '';
   const ext = path.posix.extname(candidate).toLowerCase();
@@ -52,7 +52,8 @@ function readAssetFdSync(curPath, st) {
   const fd = fs.openSync(curPath, 'r');
   try {
     const fstat = fs.fstatSync(fd);
-    if (!fstat.isFile() || fstat.nlink > 1 || fstat.size !== st.size) {
+    if (!fstat.isFile() || fstat.nlink > 1 || fstat.size !== st.size
+        || fstat.dev !== st.dev || fstat.ino !== st.ino || fstat.ctimeMs !== st.ctimeMs) {
       throw new Error('asset_changed_during_read');
     }
     const buf = Buffer.allocUnsafe(fstat.size);
@@ -78,6 +79,8 @@ export function createAssetRpcHandler(dlcDir, opts = {}) {
     : THEME_ID;
   const cache = new Map();
   let cachedBytes = 0;
+  const maxInFlight = 32 * 1024 * 1024;
+  let inFlightBytes = 0;
 
   const deleteCacheKey = (key) => {
     const prev = cache.get(key);
@@ -100,13 +103,17 @@ export function createAssetRpcHandler(dlcDir, opts = {}) {
 
   const handleCall = async function handleCall(rawPayload, sendResolve) {
     let reqId = 0;
+    let replied = false;
+    let reserved = 0;
     const reply = async (errMsg, dataObj) => {
+      replied = true;
       if (typeof sendResolve === 'function') {
         await sendResolve(reqId, errMsg || null, dataObj || null);
       }
     };
 
     try {
+      if (typeof rawPayload === 'string' && rawPayload.length > 4096) throw new Error('invalid_asset_request');
       const payload = typeof rawPayload === 'string' ? JSON.parse(rawPayload) : rawPayload;
       if (!payload || typeof payload !== 'object') {
         await reply('invalid_asset_request', null);
@@ -143,8 +150,12 @@ export function createAssetRpcHandler(dlcDir, opts = {}) {
       const ext = path.posix.extname(relPath).toLowerCase();
       const mime = ALLOWED_MIME[ext];
 
+      const encodedSize = Math.ceil(st.size / 3) * 4;
+      if (inFlightBytes + encodedSize > maxInFlight) throw new Error('asset_busy');
+      reserved = encodedSize;
+      inFlightBytes += reserved;
       const hit = cache.get(absPath);
-      if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size && hit.ino === st.ino) {
+      if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size && hit.ino === st.ino && hit.ctimeMs === st.ctimeMs) {
         cache.delete(absPath);
         cache.set(absPath, hit);
         await reply(null, {
@@ -160,6 +171,7 @@ export function createAssetRpcHandler(dlcDir, opts = {}) {
       const base64 = buf.toString('base64');
       putCache(absPath, {
         mtimeMs: st.mtimeMs,
+        ctimeMs: st.ctimeMs,
         size: st.size,
         ino: st.ino,
         mime,
@@ -176,15 +188,19 @@ export function createAssetRpcHandler(dlcDir, opts = {}) {
       await reply(null, data);
       return { ok: true, relPath, mime, sizeBytes: buf.length, cached: false };
     } catch (err) {
-      const code = String(err?.message || 'asset_read_failed');
+      if (replied) return { ok: false, error: 'asset_delivery_failed' };
+      const code = /^([a-z_]+)$/.test(err.message) ? err.message : 'asset_read_failed';
       await reply(code, null);
       return { ok: false, error: code };
+    } finally {
+      inFlightBytes -= reserved;
     }
   };
 
   handleCall.getCacheStats = () => ({
     entries: cache.size,
     bytes: cachedBytes,
+    inFlightBytes,
     maxEntries: maxCacheEntries,
     maxBytes: maxCacheBytes,
   });
