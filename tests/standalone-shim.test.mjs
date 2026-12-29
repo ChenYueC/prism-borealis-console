@@ -440,3 +440,17 @@ test('standalone-shim mounts fallback CSS, asset bridge dedup, theme toggle, QS 
   assert.equal(html.getAttribute('data-ag-br-update-dot'), null);
   assert.equal(env.win.__agBorealisStandalone, undefined);
 });
+
+test('offline preferences persist only normalized presentation fields', () => {
+  const env = createFakeEnv();
+  env.runShim();
+  env.win.__agPrismSetting(JSON.stringify({ action: 'patch-batch', entries: {
+    soundEnabled: false, themePrefs: { borealis: { orbMode: 'static', note: 'private-marker' } },
+    updateApiBase: 'private-marker', conversation: 'private-marker', language: 'private-marker',
+  } }));
+  const raw = env.win.localStorage.getItem('ag_br_standalone_cfg_v1');
+  assert.equal(JSON.parse(raw).themePrefs.borealis.orbMode, 'static');
+  assert.equal(JSON.parse(raw).soundEnabled, false);
+  assert.doesNotMatch(raw, /private-marker/);
+  env.win.__agBorealisStandalone.destroy();
+});

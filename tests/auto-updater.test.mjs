@@ -448,3 +448,18 @@ test('yield aborts a pending request without writing update state or starting an
   assert.equal((await checking).error, 'updater_stopped');
   assert.equal(fs.existsSync(env.statePath), false);
 });
+
+test('update errors never propagate raw exception data to state or the renderer', async t => {
+  const root = makeTempDir('br-private-error-');
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const env = seedInstall(root, { version: '0.1.0' });
+  const events = [];
+  const updater = createAutoUpdater({ ...env,
+    onStateChange: event => events.push(event),
+    fetchImpl: async () => { throw new Error('private-marker/files?session=private-marker'); },
+  });
+  const res = await updater.checkNow({ manual: true });
+  assert.equal(res.error, 'update_failed');
+  assert.doesNotMatch(JSON.stringify([events, updater.getStatus(), fs.readFileSync(env.statePath, 'utf8')]), /private-marker/);
+  updater.stop();
+});

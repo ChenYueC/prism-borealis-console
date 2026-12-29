@@ -1,3 +1,4 @@
+import { publicError, publicVersion } from './privacy.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -163,7 +164,7 @@ function readLocalManifestVersion(dlcDir) {
   try {
     const raw = fs.readFileSync(path.join(dlcDir, 'dlc.manifest.json'), 'utf8');
     const parsed = JSON.parse(raw.replace(/^\uFEFF/, ''));
-    return String(parsed?.version || '0.0.0').trim() || '0.0.0';
+    return publicVersion(parsed?.version) || '0.0.0';
   } catch {
     return '0.0.0';
   }
@@ -180,7 +181,7 @@ function pickReleaseAsset(release) {
     name: String(chosen.name || ''),
     url: String(chosen.browser_download_url),
     size: Number(chosen.size || 0),
-    tag: String(release.tag_name || '').trim(),
+    tag: publicVersion(release.tag_name),
   };
 }
 
@@ -373,7 +374,7 @@ export function createAutoUpdater(opts = {}) {
   const cfg0 = readStandaloneConfig(configPath) || {};
   const state = {
     currentVersion: readLocalManifestVersion(dlcDir),
-    latestVersion: persisted.latestVersion || readLocalManifestVersion(dlcDir),
+    latestVersion: publicVersion(persisted.latestVersion) || readLocalManifestVersion(dlcDir),
     autoUpdate: cfg0.autoUpdate !== false,
     checking: false,
     downloading: false,
@@ -381,7 +382,7 @@ export function createAutoUpdater(opts = {}) {
     updateAvailable: Boolean(persisted.updateAvailable),
     pendingApply: Boolean(persisted.pendingApply),
     lastCheckedAt: Number(persisted.lastCheckedAt || 0),
-    lastError: persisted.lastError || '',
+    lastError: publicError(persisted.lastError),
     mode: isPrismActiveFn() ? 'yield-to-prism' : 'standalone',
   };
 
@@ -395,10 +396,8 @@ export function createAutoUpdater(opts = {}) {
         pendingApply: state.pendingApply,
         lastCheckedAt: state.lastCheckedAt,
         lastError: state.lastError,
-        pendingAssetUrl: pendingBundle ? (persisted.pendingAssetUrl || '') : '',
-        pendingAssetVersion: pendingBundle ? pendingBundle.version : '',
       }, statePath);
-    } catch (err) { state.lastError = 'update_state_write_failed/' + (err.code || 'unknown'); }
+    } catch (err) { state.lastError = 'update_state_write_failed'; }
   }
 
   function emitState() {
@@ -429,7 +428,7 @@ export function createAutoUpdater(opts = {}) {
         const asset = pickReleaseAsset(JSON.parse(body.toString('utf8')));
         if (asset) return { ok: true, asset, apiBase: base };
       } catch (err) {
-        if (String(err?.message || err) !== 'http_404') throw err;
+        if (publicError(err) !== 'http_404') throw err;
       }
     }
     const listBody = await fetchWithRedirects(fetchImpl, lifetime.signal, `${apiRoot}/releases?per_page=10`, base, 512 * 1024, 15_000, hdrs);
@@ -452,7 +451,7 @@ export function createAutoUpdater(opts = {}) {
 
       const verified = verifyEntriesFn(parsed.entries, { pubkeys });
       if (!verified || verified.ok !== true) {
-        return { ok: false, error: verified?.error || verified?.reason || 'signature_verify_failed' };
+        return { ok: false, error: publicError(verified?.error || verified?.reason || 'signature_verify_failed') };
       }
       const nextVersion = String(verified.version || '').trim();
       if (!parseSemver(nextVersion) || nextVersion !== asset.tag.replace(/^v/i, '')) {
@@ -473,7 +472,7 @@ export function createAutoUpdater(opts = {}) {
         },
       };
     } catch (err) {
-      return { ok: false, error: String(err?.message || err) };
+      return { ok: false, error: publicError(err) };
     } finally {
       state.downloading = false;
       emitState();
@@ -514,12 +513,12 @@ export function createAutoUpdater(opts = {}) {
           if (isPrismActiveFn()) await notifyPrismRefreshFn({ version: bundle.version });
           else await onAppliedFn({ version: bundle.version, sha256: bundle.sha256 });
         } catch (err) {
-          state.lastError = 'update_notification_failed/' + (err.code || 'unknown');
+          state.lastError = 'update_notification_failed';
         }
         return { ok: true, applied: true, version: bundle.version, shellUpdated: outerEntries.length > 0 };
       } catch (err) {
         const failure = rollback([dlcTx, ...outerTxs].filter(Boolean), err);
-        state.lastError = String(failure.message || failure);
+        state.lastError = publicError(failure);
         persistState();
         return { ok: false, error: state.lastError };
       } finally {
@@ -603,7 +602,7 @@ export function createAutoUpdater(opts = {}) {
       } catch (err) {
         if (stopped) return { ok: false, error: 'updater_stopped' };
         state.lastCheckedAt = Date.now();
-        state.lastError = String(err?.message || err);
+        state.lastError = publicError(err);
         persistState();
         return { ok: false, error: state.lastError };
       } finally {
@@ -619,7 +618,7 @@ export function createAutoUpdater(opts = {}) {
     if (stopped) return { ok: false, error: 'updater_stopped' };
     if (pendingBundle) return applyBundle(pendingBundle);
     const cfg = readStandaloneConfig(configPath) || {};
-    const rel = await resolveReleaseUrl(cfg).catch((err) => ({ ok: false, error: String(err?.message || err) }));
+    const rel = await resolveReleaseUrl(cfg).catch((err) => ({ ok: false, error: publicError(err) }));
     if (stopped) return { ok: false, error: 'updater_stopped' };
     if (!rel.ok) {
       state.lastError = rel.error;
@@ -643,7 +642,7 @@ export function createAutoUpdater(opts = {}) {
     const intervalMs = Math.max(60_000, Number(cfg.checkIntervalMs) || DEFAULT_UPDATE_TTL_MS);
     timer = setInterval(() => {
       if (stopped) return;
-      void checkNow({ manual: false });
+      if (readStandaloneConfig(configPath).autoUpdate) void checkNow({ manual: false });
     }, intervalMs);
     timer?.unref?.();
   }

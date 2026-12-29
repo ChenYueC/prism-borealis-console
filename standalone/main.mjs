@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { publicError, rendererPatch } from './privacy.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -392,6 +393,13 @@ export function createStandaloneDaemon(opts = {}) {
       return;
     }
 
+    if (typeof raw !== 'string' || raw.length > 16384) return;
+    const applyPreferences = async input => {
+      const patch = rendererPatch(input);
+      if (!Object.keys(patch).length) return;
+      patchStandaloneConfig(patch, paths.configPath);
+      await broadcastConfigSync();
+    };
     let msg;
     try {
       msg = typeof raw === 'string' ? JSON.parse(raw) : raw;
@@ -402,15 +410,14 @@ export function createStandaloneDaemon(opts = {}) {
 
     if (name === '__agPrismSetting') {
       if (msg.action === 'patch-batch' && msg.entries && typeof msg.entries === 'object') {
-        patchStandaloneConfig(msg.entries, paths.configPath);
-        await broadcastConfigSync();
+        await applyPreferences(msg.entries);
       }
       return;
     }
 
     if (name === '__agBrStandaloneAction') {
       const action = String(msg.action || '');
-      if (action === 'set-auto-update') {
+      if (action === 'set-auto-update' && typeof msg.enabled === 'boolean') {
         patchStandaloneConfig({ autoUpdate: Boolean(msg.enabled) }, paths.configPath);
         await broadcastUpdateState(getUpdateStatus());
         await broadcastConfigSync();
@@ -419,8 +426,7 @@ export function createStandaloneDaemon(opts = {}) {
       } else if (action === 'apply-update') {
         await updater?.applyPending?.();
       } else if (action === 'patch-config' && msg.patch && typeof msg.patch === 'object') {
-        patchStandaloneConfig(msg.patch, paths.configPath);
-        await broadcastConfigSync();
+        await applyPreferences(msg.patch);
       } else if (action === 'toggle-theme') {
         const nextPol = msg.polarity === 'light' || msg.polarity === 'dark' ? msg.polarity : 'dark';
         patchStandaloneConfig({ themeOverride: nextPol }, paths.configPath);
@@ -686,11 +692,11 @@ if (isMainEntry(process.argv[1], import.meta.url)) {
       const res = await daemon.start();
       if (!res.ok) {
         // Stay quietly resident instead of exiting into restart_policy: "always" respawn loops.
-        logWaitOnce(`wait:${res.reason}:${res.holderPid || 0}`, `[borealis-standalone] Standby (${res.reason}${res.holderPid ? `, holder=${res.holderPid}` : ''}); sleeping 10s.`);
+        logWaitOnce('already_running', '[borealis-standalone] Another instance is running. Retrying in 10s.');
         retryTimer = setTimeout(() => { retryTimer = null; void tryStart(); }, 10_000);
       }
     } catch (err) {
-      const code = String(err?.message || err || 'start_error');
+      const code = publicError(err);
       logWaitOnce(`err:${code}`, `[borealis-standalone] Start deferred (${code}); retrying in 10s.`);
       retryTimer = setTimeout(() => { retryTimer = null; void tryStart(); }, 10_000);
     }

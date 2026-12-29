@@ -385,33 +385,19 @@ if (!root.__agPrismThemeAssetResolve) {
 }
 
 // 3b. LocalStorage fallback for __agPrismSetting when CDP binding is absent (tests/offline)
-function saveLocalFallback(patch) {
-  if (!isObj(patch)) return;
-  const raw = ok(() => root.localStorage?.getItem?.(LS_CFG_KEY));
-  const cur = raw ? (ok(() => JSON.parse(raw)) || {}) : {};
-  const base = isObj(cur) ? cur : {};
-  const merged = { ...base, ...patch };
-  if (isObj(base.themePrefs) || isObj(patch.themePrefs)) {
-    const bp = {
-      ...sanitizeBorealisPrefs(base.themePrefs?.borealis),
-      ...sanitizeBorealisPrefs(patch.themePrefs?.borealis),
-    };
-    if (typeof patch.soundEnabled === 'boolean' && typeof patch.themePrefs?.borealis?.soundEnabled !== 'boolean') {
-      bp.soundEnabled = patch.soundEnabled;
-    } else if (patch.soundEnabled === undefined && typeof bp.soundEnabled === 'boolean') {
-      merged.soundEnabled = bp.soundEnabled;
-    }
-    merged.themePrefs = { borealis: bp };
-  }
-  ok(() => root.localStorage?.setItem?.(LS_CFG_KEY, JSON.stringify(merged)));
+function saveLocalFallback() {
+  const { borealisHomePreset, themeOverride, motionLevel, sidebarCompact, soundEnabled, themePrefs, autoUpdate } = cfgState;
+  const safe = { borealisHomePreset, themeOverride, motionLevel, sidebarCompact, soundEnabled,
+    themePrefs: { borealis: sanitizeBorealisPrefs(themePrefs?.borealis) }, autoUpdate };
+  ok(() => root.localStorage?.setItem?.(LS_CFG_KEY, JSON.stringify(safe)));
 }
 if (!isFn(root.__agPrismSetting)) {
   const fallbackSetting = (raw) => {
     const msg = typeof raw === 'string' ? ok(() => JSON.parse(raw)) : raw;
     if (!isObj(msg)) return;
     const entries = msg.action === 'patch-batch' && isObj(msg.entries) ? msg.entries : msg;
-    saveLocalFallback(entries);
     applyConfigState(entries, false);
+    saveLocalFallback();
   };
   root.__agPrismSetting = fallbackSetting;
   ownedGlobals.push(['__agPrismSetting', fallbackSetting]);
