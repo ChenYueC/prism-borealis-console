@@ -1,14 +1,14 @@
 (function(root){
 'use strict';
 if(!root)return;
-const mods=(root.__agPrismBorealisModules=root.__agPrismBorealisModules||{}),SVG_NS='http://www.w3.org/2000/svg',A=s=>'data-ag-br-'+s,T=s=>`[data-testid="${s}"]`,Ts=(...a)=>a.map(T).join(','),BR=s=>'data-ag-borealis-'+s,CS=s=>'data-ag-cs-'+s,OWNED='data-ag-prism-theme-pack-owned',HOST_OWN='data-ag-owned',OWN_S=`[${OWNED}="1"],[${HOST_OWN}="1"]`,KIT_SVG=A('kit-svg'),REP_SP=A('status-replaced'),ROW_ACT=A('row-active-status'),ROW_TM=A('row-time'),M_RDY=A('mercury-ready'),WS_HI=A('ws-highlight'),SET_OP=A('settings-open'),SET_AV=A('settings-avatar'),R_TIP=A('rail-tip'),R_TIER=A('rail-tier'),RAIL_A=A('rail'),HM_A=A('home'),COL_A=BR('sidebar-collapsed'),BR_HOME=BR('home-active'),BR_MOT=BR('motion'),RAIL_HDR=`[data-main-content-header="true"],[data-tiling-pane="top"][data-edge-left],.agy-portaled-layout-vars,[${A('home-rail-top')}="1"]`,CS_COL=CS('sidebar-collapsed'),CS_RES=CS('resizing'),CS_DRAG=CS('drag-sorting'),CS_BLUR=CS('win-blur'),CS_MOT=CS('motion'),CS_PM=CS('perf-mode'),CS_IGRM=CS('ignore-rm'),ROW_ERR=CS('row-error'),ROW_RUN=CS('row-running'),KEEP_A='data-ag-sb-aux-keep',KEEP_W='--ag-sb-keep-w',KEEP_WV='clamp(216px, 24vw, 256px)',SB_ACT='sideBar/setIsOpenInternal',AUX_DUAL=CS('aux-dual'),MIN_KW=768,MUTEX_W=1024,SP_BODY='[data-side-panel-body]',AG_ST='data-agent-state',DSEL='data-selected',DACT='data-active',SUB_RUN='data-ag-sub-running',DST_A='data-status',AL='aria-label',PP_W='data-ag-pp-waiting',PP_Q='data-ag-pp-question',PP_A='data-ag-pp-approval',VIS='data-visible',DST='data-state',AEXP='aria-expanded',AHID='aria-hidden',TID='data-testid',DINST='data-instant',DC='data-cascade-id',HID='hidden',DTN='data-tone',SLOT_CLS='ag-br-status-slot',SLOT_S='.'+SLOT_CLS,EX_S=`${SLOT_S},${OWN_S}`,PP='ag-prism-part-',RL='ag-br-rail-',SS='data-sidebar-section-',ROW_SB=T('conversation-row-sidebar'),ROW_PP=`.${PP}conv-row`,PROJ_HDR=T('project-header'),TOGGLE_SEL=Ts('sidebar-toggle','toggle-sidebar-button'),SET_SEL=Ts('settings-button','open-settings-button'),LIST_SEL=T('conversation-list-sidebar'),SB_ROOT=`${T('sidebar-split')}>div:first-child`,ACT_ROW=`${ROW_SB}[${DSEL}="true"],.agy-sidebar-row[${DSEL}="true"],${ROW_PP}[${DSEL}="true"],${ROW_PP}.is-active`,SP_TASK=T('status-task-running'),NAT_SP=Ts('status-loading-spinner','status-task-running','task-running-spinner'),ATT_DOT=T('attention-dot'),ATT_CNT=T('attention-count'),UNR_DOT=T('status-unread-dot'),SUB_TERM=Ts('agent-status-done','agent-status-killed','agent-status-canceled'),ATT_SEL=`${ATT_DOT},${ATT_CNT},${UNR_DOT}[${DTN}="amber"]`,SB_P='ag-prism-sb-',CV_ST='data-ag-conv-state',CV_WK='data-ag-conv-waiting-kind',BG_T='background-task-row',OV_BG=T(BG_T),SN_T='subagent-node',OV_P=T('overview-panel'),SUB_H=Ts(SN_T,'running-row',BG_T,'browser-subagent-row','computer-subagent-row'),OV_ROOT=`${OV_P},${SP_BODY}`,OV_SP=`${NAT_SP},${ATT_DOT},${OV_BG} .animate-spin`,OV_BGR=`${OV_BG}[${SUB_RUN}="1"]`,HC_SEL='[data-hover-card-popup],[data-radix-popper-content-wrapper]',HC_SP=`${NAT_SP},${ATT_DOT},[${AG_ST}-dot],.animate-spin`,NAT_DOT=`.ag-pp-ud,.${SB_P}amber,[${AG_ST}-dot],${UNR_DOT},${ATT_DOT},${ATT_CNT},[${TID}*="unread" i],[${TID}*="status-dot" i]`,WAIT_Q=`${ATT_DOT},${ATT_CNT},[${AG_ST}],[${DST_A}],.${SB_P}amber,mj,svg:not([${KIT_SVG}="1"]),span[${AL}]:not([${TID}])`,LIST_ATTRS=[DSEL,DACT,'class',ROW_RUN,SUB_RUN,ROW_ERR,AG_ST,DST_A,CV_ST,CV_WK,DC,DTN,'aria-busy','data-running',PP_W,PP_Q,PP_A,AL,HID,'style',TID],LEG_APPR_SVG=/lucide-(?:shield-alert|alert-circle|lock|bell|terminal)\b/i,LEG_QUES_SVG=/lucide-(?:circle-help|help-circle)\b/i,R_TIP_S=`.${RL}mono-btn,${Ts('new-conversation-button','automations-button','plugins-button')},${SET_SEL},.ag-cs-sb-more-btn`,SET_DLG='#ag-br-qs-popover[data-open="true"],[data-ag-cs-settings-dlg="1"],div[role="dialog"][aria-label*="Settings" i],div[role="dialog"][aria-label*="设置"]',CLK_SYNC=`${TOGGLE_SEL},${ROW_SB},${ROW_PP},${PROJ_HDR},.${PP}proj-btn,${SET_SEL}`,AUX_BTN=T('toggle-aux-sidebar'),AUX_SP=T('aux-pane-split'),AUX_EXCL=`${SP_BODY},${AUX_SP},${OV_P}`,WS_ATTRS=['data-project-id',`${SS}drop-id`,`${SS}id`,'data-workspace-id','data-path'],TIME_RE=/^(?:刚刚|今天|昨天|now|just\s*now|today|yesterday|\d+\s*(?:s(?:ec(?:ond)?s?)?|m(?:in(?:ute)?s?|os?)?|h(?:rs?|ours?)?|d(?:ays?)?|w(?:ks?|eeks?)?|y(?:rs?|ears?)?|months?|秒|分钟?|小时|天|周|星期|个月|月|年)(?:\s*(?:ago|前))?)$/i,RM_RE=/^(?:standard|ultra)$/,TRANK={none:0,unread:1,waiting:2,running:3,error:4};
+const mods=(root.__agPrismBorealisModules=root.__agPrismBorealisModules||{}),SVG_NS='http://www.w3.org/2000/svg',A=s=>'data-ag-br-'+s,T=s=>`[data-testid="${s}"]`,Ts=(...a)=>a.map(T).join(','),BR=s=>'data-ag-borealis-'+s,CS=s=>'data-ag-cs-'+s,OWNED='data-ag-prism-theme-pack-owned',HOST_OWN='data-ag-owned',OWN_S=`[${OWNED}="1"],[${HOST_OWN}="1"]`,KIT_SVG=A('kit-svg'),SWG=A('swarm-glyph'),REP_SP=A('status-replaced'),ROW_ACT=A('row-active-status'),ROW_TM=A('row-time'),M_RDY=A('mercury-ready'),WS_HI=A('ws-highlight'),SET_OP=A('settings-open'),SET_AV=A('settings-avatar'),R_TIP=A('rail-tip'),R_TIER=A('rail-tier'),RAIL_A=A('rail'),HM_A=A('home'),COL_A=BR('sidebar-collapsed'),BR_HOME=BR('home-active'),BR_MOT=BR('motion'),RAIL_HDR=`[data-main-content-header="true"],[data-tiling-pane="top"][data-edge-left],.agy-portaled-layout-vars,[${A('home-rail-top')}="1"]`,CS_COL=CS('sidebar-collapsed'),CS_RES=CS('resizing'),CS_DRAG=CS('drag-sorting'),CS_BLUR=CS('win-blur'),CS_MOT=CS('motion'),CS_PM=CS('perf-mode'),CS_IGRM=CS('ignore-rm'),ROW_ERR=CS('row-error'),ROW_RUN=CS('row-running'),KEEP_A='data-ag-sb-aux-keep',KEEP_W='--ag-sb-keep-w',KEEP_WV='clamp(216px, 24vw, 256px)',SB_ACT='sideBar/setIsOpenInternal',AUX_DUAL=CS('aux-dual'),MIN_KW=768,MUTEX_W=1024,SP_BODY='[data-side-panel-body]',AG_ST='data-agent-state',DSEL='data-selected',DACT='data-active',SUB_RUN='data-ag-sub-running',DST_A='data-status',AL='aria-label',PP_W='data-ag-pp-waiting',PP_Q='data-ag-pp-question',PP_A='data-ag-pp-approval',VIS='data-visible',DST='data-state',AEXP='aria-expanded',AHID='aria-hidden',TID='data-testid',DINST='data-instant',DC='data-cascade-id',HID='hidden',DTN='data-tone',HIM='data-has-img',SLOT_CLS='ag-br-status-slot',SLOT_S='.'+SLOT_CLS,EX_S=`${SLOT_S},${OWN_S}`,PP='ag-prism-part-',RL='ag-br-rail-',SS='data-sidebar-section-',ROW_SB=T('conversation-row-sidebar'),ROW_PP=`.${PP}conv-row`,PROJ_HDR=T('project-header'),TOGGLE_SEL=Ts('sidebar-toggle','toggle-sidebar-button'),SET_SEL=Ts('settings-button','open-settings-button'),LIST_SEL=T('conversation-list-sidebar'),SB_ROOT=`${T('sidebar-split')}>div:first-child`,ACT_ROW=`${ROW_SB}[${DSEL}="true"],.agy-sidebar-row[${DSEL}="true"],${ROW_PP}[${DSEL}="true"],${ROW_PP}.is-active`,STR='status-task-running',SP_TASK=T(STR),NAT_SP=Ts('status-loading-spinner',STR,'task-running-spinner'),AD='attention-dot',AC='attention-count',ATT_DOT=T(AD),ATT_CNT=T(AC),UNR_DOT=T('status-unread-dot'),SUB_TERM=Ts('agent-status-done','agent-status-killed','agent-status-canceled'),ATT_SEL=`${ATT_DOT},${ATT_CNT},${UNR_DOT}[${DTN}="amber"]`,SB_P='ag-prism-sb-',CV_ST='data-ag-conv-state',CV_WK='data-ag-conv-waiting-kind',BG_T='background-task-row',OV_BG=T(BG_T),SN_T='subagent-node',OV_P=T('overview-panel'),SUB_H=Ts(SN_T,'running-row',BG_T,'browser-subagent-row','computer-subagent-row'),OV_ROOT=`${OV_P},${SP_BODY}`,OV_SP=`${NAT_SP},${ATT_DOT},${OV_BG} .animate-spin`,OV_BGR=`${OV_BG}[${SUB_RUN}="1"]`,HC_SEL='[data-hover-card-popup],[data-radix-popper-content-wrapper]',HC_SP=`${NAT_SP},${ATT_DOT},[${AG_ST}-dot],.animate-spin`,NAT_DOT=`.ag-pp-ud,.${SB_P}amber,[${AG_ST}-dot],${UNR_DOT},${ATT_DOT},${ATT_CNT},[${TID}*="unread" i],[${TID}*="status-dot" i]`,WAIT_Q=`${ATT_DOT},${ATT_CNT},[${AG_ST}],[${DST_A}],.${SB_P}amber,mj,svg:not([${KIT_SVG}="1"]),span[${AL}]:not([${TID}])`,LIST_ATTRS=[DSEL,DACT,'class',ROW_RUN,SUB_RUN,ROW_ERR,AG_ST,DST_A,CV_ST,CV_WK,DC,DTN,'aria-busy','data-running',PP_W,PP_Q,PP_A,AL,HID,'style',TID],LEG_APPR_SVG=/lucide-(?:shield-alert|alert-circle|lock|bell|terminal)\b/i,LEG_QUES_SVG=/lucide-(?:circle-help|help-circle)\b/i,R_TIP_S=`.${RL}mono-btn,${Ts('new-conversation-button','automations-button','plugins-button')},${SET_SEL},.ag-cs-sb-more-btn`,SET_DLG='#ag-br-qs-popover[data-open="true"],[data-ag-cs-settings-dlg="1"],div[role="dialog"][aria-label*="Settings" i],div[role="dialog"][aria-label*="设置"]',CLK_SYNC=`${TOGGLE_SEL},${ROW_SB},${ROW_PP},${PROJ_HDR},.${PP}proj-btn,${SET_SEL}`,AUX_BTN=T('toggle-aux-sidebar'),AUX_SP=T('aux-pane-split'),AUX_EXCL=`${SP_BODY},${AUX_SP},${OV_P}`,WS_ATTRS=['data-project-id',`${SS}drop-id`,`${SS}id`,'data-workspace-id','data-path'],TIME_RE=/^(?:刚刚|今天|昨天|now|just\s*now|today|yesterday|\d+\s*(?:s(?:ec(?:ond)?s?)?|m(?:in(?:ute)?s?|os?)?|h(?:rs?|ours?)?|d(?:ays?)?|w(?:ks?|eeks?)?|y(?:rs?|ears?)?|months?|秒|分钟?|小时|天|周|星期|个月|月|年)(?:\s*(?:ago|前))?)$/i,RM_RE=/^(?:standard|ultra)$/,TRANK={none:0,unread:1,waiting:2,running:3,error:4};
 const{S:ST_LBL,T:TIER_LBL,R:RAIL_LBL}=JSON.parse('{"S":{"thinking":["正在思考","Thinking"],"task":["后台任务运行中","Running task"],"approval":["等待你的批准","Waiting for approval"],"question":["等待你的回复","Waiting for reply"],"error":["执行异常 · 点击查看","Needs attention"],"done-unread":["已完成 · 未读","Completed · Unread"],"settling":["正在收尾","Finishing up"]},"T":{"running":["运行中","Running"],"waiting":["待处理","Waiting"],"error":["异常","Error"],"unread":["未读","Unread"]},"R":{"new-conversation-button":["新建会话","New conversation"],"automations-button":["自动化","Automations"],"plugins-button":["插件","Plugins"],"settings-button":["设置","Settings"],"open-settings-button":["设置","Settings"]}}');
 const N=null,TR=true,FL=false,Q='question',AP='approval',ER='error',TK='task',TH='thinking',ID='idle',DU='done-unread',SET='settling',DSP='display',IMP='important',SA_P='ag-br-settings-',TT_C='ag-br-status-tooltip',WM=WeakMap,WS=WeakSet,Mp=Map,St=Set,S=v=>String(v||''),tc=n=>S(n?.textContent).trim(),iF=v=>typeof v==='function',nowMs=()=>Date.now(),ga=(n,k)=>n?.getAttribute?.(k)??N,g1=(n,k)=>ga(n,k)==='1',gt=(n,k)=>ga(n,k)==='true',gf=(n,k)=>ga(n,k)==='false',hasA=(n,k)=>!!n?.hasAttribute?.(k),hasC=(n,c)=>!!n?.classList?.contains?.(c),chN=n=>(n?.children?n.children.length:-1),pOf=n=>n?.parentElement||n?.parentNode||N,sa=(n,k,v)=>{try{n?.setAttribute?.(k,String(v));}catch{}},ra=(n,k)=>{try{n?.removeAttribute?.(k);}catch{}};
 const s1=(n,k,on)=>{if(on){if(!g1(n,k))sa(n,k,'1');}else if(hasA(n,k))ra(n,k);};
 const ok=fn=>{try{return fn();}catch{return N;}},qs=(n,s)=>ok(()=>n?.querySelector?.(s))||N,qsa=(n,s)=>ok(()=>n?.querySelectorAll?.(s))||[],cl=(n,s)=>ok(()=>n?.closest?.(s))||N,rm=n=>ok(()=>n?.remove?.()),mt=(n,s)=>!!ok(()=>n?.matches?.(s)),cT=id=>id&&root.clearTimeout?.(id),cI=id=>id&&root.clearInterval?.(id);
 const sp=(n,k,v,p)=>ok(()=>(v==N?n?.style?.removeProperty?.(k):n?.style?.setProperty?.(k,v,p))),off=o=>ok(()=>o?.disconnect?.()),dead=n=>!n||n.isConnected===FL,app=(p,...cs)=>{for(const c of cs)if(c)p?.appendChild?.(c);return p;};
 const ins0=(p,c)=>(p.firstChild?p.insertBefore(c,p.firstChild):p.appendChild(c)),isSel=el=>gt(el,DSEL)||g1(el,DACT)||hasC(el,'is-active'),toTier=st=>(st===ER?ER:(st===TH||st===TK||st===SET)?'running':(st===AP||st===Q)?'waiting':st===DU?'unread':'none'),isZh=doc=>S(doc?.documentElement?.lang).toLowerCase().startsWith('zh')||/[\u4e00-\u9fff]/.test(S(qs(doc,T('new-conversation-button'))?.textContent)),fmtLbl=(st,ms,zh)=>{const p=ST_LBL[st];return!p?'':(st===TH||st===TK?`${p[zh?0:1]} · ${Math.max(0.1,ms/1000).toFixed(1)}s`:p[zh?0:1]);};
-const mk=(doc,tag,cls,attrs,own)=>{const el=doc.createElement(tag);if(cls)el.className=cls;if(own)sa(el,OWNED,'1');if(attrs)for(const[k,v]of Object.entries(attrs))sa(el,k,v);return el;};
+const ea=(e,a)=>{for(const k in a)sa(e,k,a[k]);},mk=(doc,tag,cls,attrs,own)=>{const el=doc.createElement(tag);if(cls)el.className=cls;if(own)sa(el,OWNED,'1');if(attrs)ea(el,attrs);return el;};
 const tagKit=n=>{if(!n)return;if(S(n.tagName).toLowerCase()==='svg')sa(n,KIT_SVG,'1');for(const s of qsa(n,'svg'))sa(s,KIT_SVG,'1');};
 const isEdit=el=>!!(el&&(/^(?:INPUT|TEXTAREA|SELECT)$/i.test(S(el.tagName))||gt(el,'contenteditable')||cl(el,'[contenteditable="true"],[data-lexical-editor="true"]'))),cleanId=v=>{const s=S(v).trim();return!s||s==='main-section-header'||s==='standalone'?'':s;};
 const wsName=h=>tc(qs(h,`${T('project-header-label')},.${PP}proj-name`)||h).replace(/\s+/g,' '),iRD=(h,d,s,f)=>d||s||f()||ga(h,BR_MOT)==='off'||ga(h,BR_MOT)==='reduced'||ga(h,CS_MOT)==='off'||ga(h,CS_PM)==='performance'||ga(h,CS_PM)==='eco'||(!g1(h,CS_IGRM)&&ga(h,BR_MOT)!=='full'&&!RM_RE.test(S(ga(h,CS_MOT)))&&!!ok(()=>iF(root.matchMedia)&&root.matchMedia('(prefers-reduced-motion: reduce)').matches)),wsId=h=>{for(let c=h,d=0;d<7&&c;d+=1,c=pOf(c)){for(const k of WS_ATTRS){const v=cleanId(ga(c,k));if(v)return v;}if(ga(c,TID)==='conversation-list-sidebar')break;}return'';};
@@ -23,13 +23,13 @@ if(g1(r,PP_W)||g1(r,PP_A)||ga(r,DST_A)===AP||ga(r,AG_ST)==='waiting')k=AP;
 for(const e of qsa(r,WAIT_Q)){
 if(!e||g1(e,KIT_SVG)||g1(e,OWNED)||g1(e,HOST_OWN)||isNav(e)||inEx(e,r)||isHid(e,r,TR))continue;
 const t=S(e.tagName).toLowerCase(),id=ga(e,TID),ag=ga(e,AG_ST),ds=ga(e,DST_A),p=e.parentElement,lb=S(ga(e,AL)).trim();
-let h=id==='attention-dot'||id==='attention-count'?wkMap(k):ds===Q?Q:hasC(e,`${SB_P}amber`)||ds===AP||ag==='waiting'?AP:'';
+let h=id===AD||id===AC?wkMap(k):ds===Q?Q:hasC(e,`${SB_P}amber`)||ds===AP||ag==='waiting'?AP:'';
 if(!h&&t==='mj')h=ga(e,DTN)==='amber'||isWL(lb)?wkMap(up?.waitLabelKind?.(lb)):'';
 if(!h&&t==='svg'){const c=S(ga(e,'class')||e.className)+' '+S(ga(e,'data-lucide'));h=LEG_QUES_SVG.test(c)?Q:LEG_APPR_SVG.test(c)?AP:'';}
 else if(!h&&t==='span'&&!e.children?.length&&!tc(e)&&!ga(e,'role')&&!ga(e,'href')&&isWL(lb))h=wkMap(up?.waitLabelKind?.(lb));
 if(!h||qs(e,'a[href]'))continue;
 if(h===AP||!k)k=h;
-ns.push((t==='svg'||id==='attention-dot'||id==='attention-count')&&p&&p!==r&&!isProt(p)&&!tc(p)&&!inEx(p,r)?p:e);
+ns.push((t==='svg'||id===AD||id===AC)&&p&&p!==r&&!isProt(p)&&!tc(p)&&!inEx(p,r)?p:e);
 }
 return{kind:k,nodes:ns};}
 function pRow(r,ss,fn){
@@ -53,14 +53,14 @@ if(rs?.isWorking)return TH;
 if(rs?.background)return TK;
 if(a==='unread')return isSel(r)?ID:DU;
 if(rs)return fin(rs.unread);
-if(pr.runS)return ga(pr.spE,TID)==='status-task-running'||g1(r,SUB_RUN)||pr.tkD?TK:TH;
+if(pr.runS)return ga(pr.spE,TID)===STR||g1(r,SUB_RUN)||pr.tkD?TK:TH;
 return fin(0);}
 function createIconsStatusController(doc, opts){
 const isSuspFn=iF(opts?.isSuspended)?opts.isSuspended:()=>FL;
 let dF=FL,pol='dark',sus=FL,col=FL,rInit=FL,lHome=FL,lD=TR,sD=FL,dAll=TR,pD=TR,extS=FL,eng=N,wid=1,rSig='',pKey='',pCss='';
 let rBox=N,mP=N,mL=N,lRow=N,mRaf=0,pRaf=0,hRaf=0,tipT=0,tR=0,sU=0,pW=-1,lcK='',lcSb=N,lcTm=N;
 let tE=N,tX=N,tA=N,tipM='',tV=N,hE=N,oT=N,hObs=N,tObs=N,lRo=N,lObs=N,oL=N;
-let wExp=TR,mC=0,kA=FL,fC=0,uSt=N,sS0=N,lSb=N,lSp=N,lS2=N,lTs=N,lSm=N,lOp=N,lKd=N;
+let wExp=TR,mC=0,kA=FL,fC=0,uSt=N,sS0=N,lSb=N,lSp=N,lS2=N,lTs=N,lSm=N,lOp=N,lKd=N,nDr=FL;
 let rDom=new WM(),rDty=new WS();
 const ROW_ANY=`${ROW_SB},${ROW_PP},.${SB_P}row`,Tms={},mCar=new Mp(),mAv=new Mp(),slots=new Mp(),oM=new Mp(),pI=new St(),rS=new St(),mR=new St(),mT=new St(),rId=new WM(),sTd=new WM(),lsns=[],hBr=n=>!!n?.getBoundingClientRect,brOf=n=>n?.getBoundingClientRect?.()||N,hR=()=>iF(root.requestAnimationFrame),raf=fn=>(hR()?root.requestAnimationFrame(fn):0),caf=id=>id&&root.cancelAnimationFrame?.(id),pn=n=>n?.parentNode||N,kitOf=()=>root.__agPrismBorealisKitEngine||N,de=()=>doc?.documentElement,evD=()=>{sD=TR;if(!iDR())sSy(48);},rstC=()=>{rDom=new WM();rDty=new WS();};
 const gL=()=>qs(doc,LIST_SEL),gTb=()=>{for(const b of qsa(doc,TOGGLE_SEL))if(!cl(b,AUX_EXCL))return b;return N;},gSb=()=>(lcSb&&!dead(lcSb))?lcSb:qs(doc,SB_ROOT);
@@ -96,21 +96,21 @@ if(tE)s1(tE,HM_A,h);
 };
 const syncSet=(sc,cr)=>{
 sc=sc||doc;if(!sc?.querySelectorAll)return;
-const up=mods.userProfile?.getProfile?.(doc),hid=!!up?.privacyHidden,kit=cr?kitOf():N,url=hid?'':S(up?.effectiveAvatarUrl),ch=hid?'U':S(up?.initial1||up?.initials||'A'),tn=hid||!(up?.name||up?.email)?'':S(up?.tone),ns=(t,a)=>{const n=iF(doc.createElementNS)?doc.createElementNS(SVG_NS,t):doc.createElement(t);for(const[k,v]of Object.entries(a))sa(n,k,v);return n;};
+const up=mods.userProfile?.getProfile?.(doc),hid=!!up?.privacyHidden,kit=cr?kitOf():N,url=hid?'':S(up?.effectiveAvatarUrl),ch=hid?'U':S(up?.initial1||up?.initials||'A'),tn=hid||!(up?.name||up?.email)?'':S(up?.tone),ns=(t,a)=>{const n=iF(doc.createElementNS)?doc.createElementNS(SVG_NS,t):doc.createElement(t);ea(n,a);return n;};
 for(const b of qsa(sc,SET_SEL)){
 if(!b||cl(b,OWN_S))continue;
 let r=mAv.get(b);
 if(!r||dead(r.wrap)||r.wrap.parentNode!==b){
 if(r?.wrap)rm(r.wrap);
 const w=mk(doc,'span',`${SA_P}avatar`,{[AHID]:'true'},1),im=mk(doc,'img',`${SA_P}av-img`,{alt:'',referrerpolicy:'no-referrer'}),co=mk(doc,'span',`${SA_P}av-core`);
-im.addEventListener?.('error',()=>ra(w,'data-has-img'));
+im.addEventListener?.('error',()=>ra(w,HIM));
 app(w,im,co);sa(b,SET_AV,'1');ra(b,A('icon-swapped'));ins0(b,w);
 r={wrap:w,img:im,core:co,n:-1,ch:'',tone:N,url:N};mAv.set(b,r);
 }
 if(r.n!==chN(b)){for(const k of qsa(b,'.ag-br-kit-icon'))rm(k);for(const s of qsa(b,'svg'))if(!g1(s,KIT_SVG)&&!cl(s,OWN_S))hideSp(s);r.n=chN(b);}
 if(r.ch!==ch){tx(r.core,ch);r.ch=ch;}
 if(r.tone!==tn){sp(r.core,'--av-bg',tn||N);sp(r.core,'--av-fg',tn?'#fff':N);r.tone=tn;}
-if(r.url!==url){if(url){sa(r.img,'src',url);sa(r.wrap,'data-has-img','1');}else{ra(r.wrap,'data-has-img');ra(r.img,'src');}r.url=url;}
+if(r.url!==url){if(url){sa(r.img,'src',url);sa(r.wrap,HIM,'1');}else{ra(r.wrap,HIM);ra(r.img,'src');}r.url=url;}
 if(cr&&!mCar.has(b)){
 const sv=ok(()=>kit?.iconChevronDown?.(12))||app(ns('svg',{width:12,height:12,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':2}),ns('path',{d:'M6 9l6 6 6-6'}));
 tagKit(sv);const c=app(mk(doc,'span',`${SA_P}caret`,{[AHID]:'true'},1),sv);app(b,c);mCar.set(b,c);
@@ -141,10 +141,10 @@ if(t&&t.length<=18&&TIME_RE.test(t)){sa(el,ROW_TM,'1');mT.add(el);}
 }
 }else{s1(row,ROW_ACT,0);mR.delete(row);}
 };
-const unreg=(e,tid,rec)=>{
+const rmSl=s=>{if(s){if(tA===s)hideTip();rm(s);}},unreg=(e,tid,rec)=>{
 const r=rec||slots.get(tid)||N;
 ok(()=>{if(e?.unregisterThread)e.unregisterThread(tid);else if(e){e.setThreadState?.(tid,ID);const x=e.entries?.get?.(tid);if(x){ok(()=>e.clearSettleTimer?.(x));x.canvas=x.ctx=x.slotEl=N;e.entries.delete(tid);}e.syncRafLoop?.();}});
-if(r?.slot){if(tA===r.slot)hideTip();rm(r.slot);}
+rmSl(r?.slot);
 slots.delete(tid);
 if(r?.host){sRA(r.host,ID);if(!dead(r.host)){const keep=n=>{for(const o of slots.values())if(o?.host&&(o.host===n||o.host.contains?.(n)))return TR;return FL;};if(!keep(r.host)){unhideSp(r.host);for(const x of qsa(r.host,`[${REP_SP}="1"]`))if(!keep(x))unhideSp(x);}}}
 };
@@ -164,18 +164,18 @@ ok(()=>eng?.refreshReducedMotion?.());
 return eng;
 };
 const hideNat=(h,kp,wn,noW)=>{const ex=`${EX_S},.agy-row-actions`,wS=`${ATT_SEL},.${SB_P}amber`;for(const s of qsa(h,`${NAT_SP},.${PP}spinner,.${SB_P}spin,${NAT_DOT}`))if(s&&s!==kp&&!cl(s,ex)&&!(noW&&mt(s,wS)))hideSp(s);for(const d of qsa(h,'.bg-emerald-500,.bg-green-500,.bg-amber-500'))if(d&&d!==kp&&!tc(d)&&!cl(d,ex)&&!(noW&&hasC(d,'bg-amber-500')))hideSp(d);if(wn)for(const n of wn)if(n&&n!==kp)hideSp(n);};
-const ensureSlot=(tid,h,spEl,e,wn,noW)=>{let r=slots.get(tid);if(!r||!r.slot||r.host!==h){if(r?.slot){if(tA===r.slot)hideTip();rm(r.slot);}const sl=mk(doc,'span',SLOT_CLS,{[TID]:'borealis-status-badge',[DST]:ID,[AHID]:'true'},1),m=S(tid).startsWith('ov:')?oM.get(tid):N,t0=m&&nowMs()-m.at<6e5?m.t0:nowMs();if(m)oM.delete(tid);r={host:h,slot:sl,state:ID,t0};slots.set(tid,r);sTd.set(sl,tid);e.registerThread(tid,sl,ID);}const a=pn(spEl)?spEl:(pn(wn?.[0])?wn[0]:N);if(a){hideSp(a);hideNat(h,a,wn,noW);if(pn(r.slot)!==pn(a))pn(a).insertBefore(r.slot,a);}else{hideNat(h,N,wn,noW);const l=h.lastElementChild,tg=qs(h,`.${PP}conv-meta`)||(l&&S(l.className).includes('shrink-0')?l:h);if(pn(r.slot)!==tg)app(tg,r.slot);}return r;};
+const ensureSlot=(tid,h,spEl,e,wn,noW)=>{let r=slots.get(tid);if(!r||!r.slot||r.host!==h){rmSl(r?.slot);const sl=mk(doc,'span',SLOT_CLS,{[TID]:'borealis-status-badge',[DST]:ID,[AHID]:'true'},1),m=S(tid).startsWith('ov:')?oM.get(tid):N,t0=m&&nowMs()-m.at<6e5?m.t0:nowMs();if(m)oM.delete(tid);r={host:h,slot:sl,state:ID,t0};slots.set(tid,r);sTd.set(sl,tid);e.registerThread(tid,sl,ID);}const a=pn(spEl)?spEl:(pn(wn?.[0])?wn[0]:N);if(a){hideSp(a);hideNat(h,a,wn,noW);if(pn(r.slot)!==pn(a))pn(a).insertBefore(r.slot,a);}else{hideNat(h,N,wn,noW);const l=h.lastElementChild,tg=qs(h,`.${PP}conv-meta`)||(l&&S(l.className).includes('shrink-0')?l:h);if(pn(r.slot)!==tg)app(tg,r.slot);}return r;};
 const resC=h=>{const c=ga(h,DC);return c?mods.resolveCascadeStatus?.(c,doc,h):N;};
 const applyStatus=(tid,r,pr,e,cln)=>{const rs=resC(r),pv=e.getThreadState(tid),des=iSt(r,pr,pv,rs),ov=rs?.source==='fallback-override';if(des===ID){if(slots.has(tid)||e.entries?.has?.(tid))unreg(e,tid,slots.get(tid));return sRA(r,ID);}const exW=(pv===AP||pv===Q)&&(des===TH||des===TK||des===DU);if(cln&&!exW&&!ov&&(des===pv||des==='keep-settling')){const ex=slots.get(tid);if(ex&&ex.host===r&&!dead(ex.slot))return;}if(exW||ov)clrW(r,pr.spE);const rec=ensureSlot(tid,r,pr.spE,e,exW||ov?N:pr.w.nodes,exW||ov);let fs=pv;if(des==='begin-settle'){e.beginSettle(tid,pv===TK?TK:TH);fs=SET;}else if(des!=='keep-settling'&&des!==pv){e.setThreadState(tid,des);fs=des;if(des===TH||des===TK)rec.t0=nowMs();}rec.state=fs;sRA(r,fs);};
 const sbFlag=r=>qVis(r,`${UNR_DOT}[${DTN}="error"]`)?3:qVis(r,ATT_SEL)?2:qVis(r,`${UNR_DOT},[${TID}*="unread" i],.bg-emerald-500,.bg-green-500`)?1:0,sSt=(list,fDom)=>{const e=ensureEng();if(!e||!doc?.querySelectorAll)return;const up=mods.userProfile;up?.setViewPass?.(1);try{const al=new St(),sc=list||doc;if(!fDom&&!lD&&!sD&&iNM&&lObs&&list&&list===oL&&!qs(doc,`.${SB_P}row`)){for(const[tid,rec]of slots)if(/^(?:sb|pp|st):/.test(tid)&&!dead(rec.host)&&!dead(rec.slot))al.add(tid);}else{const canC=!!lObs&&sc===oL,useC=!fDom&&!dAll&&canC;if(fDom||dAll){rstC();dAll=FL;}lD=FL;sD=FL;const scan=(s,sel,p,ss,fn,cOk,stOk)=>{for(const r of qsa(s,sel))ok(()=>{const id=rowTid(r,p);al.add(id);let pr=cOk&&!rDty.has(r)?rDom.get(r):N;if(pr&&((pr.spE&&dead(pr.spE))||(pr.w?.nodes?.some?.(dead))))pr=N;const cln=!!pr;if(!pr){pr=pRow(r,ss,fn);if(stOk){rDom.set(r,pr);rDty.delete(r);}}applyStatus(id,r,pr,e,cln);});};scan(sc,ROW_SB,'sb',`${NAT_SP},.animate-spin`,sbFlag,useC,canC);scan(sc,ROW_PP,'pp',`.${PP}spinner`,r=>qVis(r,'.ag-pp-ud')?1:0,useC,canC);scan(doc,`.${SB_P}row`,'st',`.${SB_P}spin`,r=>qVis(r,`.${SB_P}amber`)?2:0,FL,FL);}
 const setSt=(id,h,s,k,wn)=>{al.add(id);const r=ensureSlot(id,h,s,e,wn);if(e.getThreadState(id)!==k){e.setThreadState(id,k);r.t0=nowMs();}r.state=k;};
-const hasSw=h=>g1(h,A('swarm-glyph'))||!!ga(h,A('member-kind'))||!!qs(h,`.ag-br-swarm-glyph,.ag-br-swarm-glyph-slot,${T('borealis-swarm-glyph')},[${A('swarm-glyph')}]`)||(ga(h,TID)===SN_T&&(iF(mods.createSessionMastheadController)||iF(mods.createSwarmGlyphsController))),isTk=(s,h)=>{const t=ga(s,TID);return t==='status-task-running'||t==='task-running-spinner'||ga(h,TID)===BG_T;},wSt=(rs,w,s0,fb)=>rs?.hasError?ER:rs?.waiting?wkMap(rs.waitingKind):s0===ER?ER:(w?.kind?wkMap(w.kind):(s0==='waiting'?AP:fb));
+const hasSw=h=>g1(h,SWG)||!!ga(h,A('member-kind'))||!!qs(h,`.ag-br-swarm-glyph,.ag-br-swarm-glyph-slot,${T('borealis-swarm-glyph')},[${SWG}]`)||(ga(h,TID)===SN_T&&(iF(mods.createSessionMastheadController)||iF(mods.createSwarmGlyphsController))),isTk=(s,h)=>{const t=ga(s,TID);return t===STR||t==='task-running-spinner'||ga(h,TID)===BG_T;},wSt=(rs,w,s0,fb)=>rs?.hasError?ER:rs?.waiting?wkMap(rs.waitingKind):s0===ER?ER:(w?.kind?wkMap(w.kind):(s0==='waiting'?AP:fb));
 for(const ov of qsa(doc,OV_ROOT)){
 const inS=!!((mt(ov,SP_BODY)||cl(ov,SP_BODY))&&!cl(ov,OV_P));
-for(const s of qsa(ov,OV_SP)){if(!s||cl(s,`${ROW_SB},${EX_S},.agy-hover-actions`))continue;const h=cl(s,SUB_H)||(inS?N:s.parentElement);if(!h)continue;if(cl(s,`[${A('swarm-glyph')}="1"],${T(SN_T)}`)||hasSw(h)){hideSp(s);continue;}const rs=resC(h),w=ga(s,TID)==='attention-dot'?dWt(h):N;setSt(rowTid(h,'ov'),h,s,wSt(rs,w,'',isTk(s,h)?TK:TH),w?.nodes||N);}
+for(const s of qsa(ov,OV_SP)){if(!s||cl(s,`${ROW_SB},${EX_S},.agy-hover-actions`))continue;const h=cl(s,SUB_H)||(inS?N:s.parentElement);if(!h)continue;if(cl(s,`[${SWG}="1"],${T(SN_T)}`)||hasSw(h)){hideSp(s);continue;}const rs=resC(h),w=ga(s,TID)===AD?dWt(h):N;setSt(rowTid(h,'ov'),h,s,wSt(rs,w,'',isTk(s,h)?TK:TH),w?.nodes||N);}
 for(const r of qsa(ov,OV_BGR)){if(!r||cl(r,ROW_SB))continue;const id=rowTid(r,'ov');if(al.has(id))continue;let s=qs(r,`${NAT_SP},.animate-spin`);if(!s)for(const v of qsa(r,'svg'))if(!g1(v,KIT_SVG)&&!cl(v,`${EX_S},.agy-hover-actions,button`)){s=v;break;}if(s)setSt(id,r,s,TK,N);}}
 for(const hc of qsa(doc,HC_SEL))for(const s of qsa(hc,HC_SP)){if(!s||cl(s,EX_S))continue;if(hasA(s,`${AG_ST}-dot`)&&cl(s.parentElement,NAT_SP)){hideSp(s);continue;}const h=cl(s,`${ROW_SB},${SUB_H}`)||s.parentElement;if(!h)continue;const rs=resC(h),stA=ga(s,AG_ST)||ga(h,AG_ST)||'',w=dWt(h);setSt(rowTid(s,'hc'),h,s,wSt(rs,w,stA,isTk(s,h)?TK:TH),w.nodes);}
-const ovO=!!qs(doc,OV_P),fbR=!!ok(()=>root.__agPrismHostEnhancer?.getActiveFiberSubagents?.(doc)?.hasActive||root.__agPrismHostEnhancer?._activeFiberSubagents?.hasActive);
+const ovO=!!qs(doc,OV_P),fbR=!!ok(()=>{const he=root.__agPrismHostEnhancer;return he?.getActiveFiberSubagents?.(doc)?.hasActive||he?._activeFiberSubagents?.hasActive;});
 for(const[id,rec]of slots)if(!al.has(id)||dead(rec.host)||dead(rec.slot)){if(S(id).startsWith('ov:')&&!ovO&&(rec.state===TH||rec.state===TK||rec.state===AP||rec.state===Q)){if(oM.size>=32)oM.delete(oM.keys().next().value);oM.set(id,{state:rec.state,t0:rec.t0,at:nowMs()});}unreg(e,id,rec);}
 extS=ovO;if(!extS)for(const id of slots.keys())if(!/^(?:sb|pp):/.test(id)){extS=TR;break;}
 if(oM.size&&!ovO&&!fbR){const n=nowMs();for(const[k,v]of oM)if(n-v.at>30000)oM.delete(k);}
@@ -206,7 +206,7 @@ const r=brOf(anc);if(!r)return;
 if(tR){caf(tR);tR=0;}
 if(tV&&tV[0]!==anc){sa(tV[0],'title',tV[1]);tV=N;}
 if(mode==='rail'&&!tV&&hasA(anc,'title')){const t=ga(anc,'title');if(t!==N){tV=[anc,t];ra(anc,'title');}}
-if(!tE||!tE.isConnected){tX=mk(doc,'span');tE=app(mk(doc,'div',TT_C,{role:'tooltip',[VIS]:'0'},1),mk(doc,'span',`${TT_C}-dot`),tX);s1(tE,HM_A,isHome());doc.body.appendChild(tE);}
+if(dead(tE)){tX=mk(doc,'span');tE=app(mk(doc,'div',TT_C,{role:'tooltip',[VIS]:'0'},1),mk(doc,'span',`${TT_C}-dot`),tX);s1(tE,HM_A,isHome());doc.body.appendChild(tE);}
 tA=anc;tipM=mode||'status';updTip();if(!tA)return;
 const th=26,w0=root.innerWidth||1280,vh=root.innerHeight||800,est=Math.min(280,Math.max(72,S(tX?.textContent).length*7+30)),place=tw=>{let lf=r.right+10;if(lf+tw+10>w0)lf=Math.max(8,r.left-tw-10);tE.style.left=`${Math.round(lf)}px`;tE.style.top=`${Math.round(Math.max(8,Math.min(vh-th-8,r.top+(r.height-th)/2)))}px`;};
 place(est);
@@ -354,29 +354,30 @@ dispSb(wo);setKeep(shK());pD=TR;sSy(0);return TR;
 const sWa=()=>{
 bSt();
 if(!lsns.length&&doc?.addEventListener){
-const addL=(t,ev,fn,c)=>{if(t?.addEventListener){t.addEventListener(ev,fn,c);lsns.push([t,ev,fn,c]);}};
+const addL=(t,ev,fn,c)=>{if(t?.addEventListener){t.addEventListener(ev,fn,c);lsns.push([t,ev,fn,c]);}},dL=(ev,fn)=>addL(doc,ev,fn,TR),rL=(ev,fn)=>addL(root,ev,fn,FL),cDr=v=>()=>{nDr=v;if(tA)hideTip();},rDr=()=>{nDr=FL;};
 const flM=()=>{const c=getSb(),ex=isB(c?.isOpen)?c.isOpen&&!g1(de(),CS_COL):!col;if(ex){wExp=FL;mC=nowMs();}else{wExp=TR;mC=0;}};
-addL(doc,'pointerover',e=>{
+dL('pointerover',e=>{
 if(nowMs()<sU||iDR())return;
+if(e.buttons>0||nDr){if(tA)hideTip();return;}
 const tg=e.target;if(!tg||tg.nodeType!==1)return;
 if(!col){const sb=gSb()||(oL&&!dead(oL)?oL:N);if(sb&&!sb.contains?.(tg)&&!extS&&!hasC(tg,SLOT_CLS)&&!hasC(pOf(tg),SLOT_CLS))return;}
 const s=cl(tg,SLOT_S);if(s){if(s!==tA)showTip(s,'status');return;}
 if(col){const b=cl(tg,R_TIP_S);if(b&&b!==tA)showTip(b,'rail');}
 else if(cl(tg,`${ROW_SB},${ROW_PP}`))setT('hc2',()=>{if(qs(doc,HC_SEL))sSt(gL(),FL);},340,1);
-},TR);
-addL(doc,'pointerout',e=>{if(tA&&(!e.relatedTarget||!tA.contains?.(e.relatedTarget))&&(e.target===tA||tA.contains?.(e.target)))hideTip();},TR);
-addL(doc,'pointerdown',()=>{if(tA)hideTip();},TR);
-addL(doc,'click',e=>{const tb=cl(e.target,TOGGLE_SEL);if(tb&&!cl(tb,AUX_EXCL)&&!iMx(e))flM();const h=cl(e.target,CLK_SYNC);if(h){if(!cl(h,`${PROJ_HDR},.${PP}proj-btn`))lD=TR;pD=TR;sSy(18);}if(cl(e.target,Ts('conversation-view','interaction-takeover-card','inline-permission-card','computer-permissions-card','ask-question-entry')))for(const r of slots.values())if(r.state===AP||r.state===Q){lD=TR;setT('ac1',()=>{lD=TR;sSy(0);},350,1);setT('ac2',()=>{lD=TR;sSy(0);},1200,1);break;}},TR);
-addL(root,'ag-br:drag-end',()=>{pD=TR;sPR();},FL);
-addL(root,'ag-prism:conv-state-change',evD,FL);
+});
+dL('pointerout',e=>{const rt=e.relatedTarget,tg=e.target;if(tA&&(!rt||!tA.contains?.(rt))&&(tg===tA||tA.contains?.(tg)))hideTip();});
+dL('pointerdown',cDr(FL));dL('dragstart',cDr(TR));dL('dragend',rDr);dL('drop',rDr);
+dL('click',e=>{const tg=e.target,tb=cl(tg,TOGGLE_SEL);if(tb&&!cl(tb,AUX_EXCL)&&!iMx(e))flM();const h=cl(tg,CLK_SYNC);if(h){if(!cl(h,`${PROJ_HDR},.${PP}proj-btn`))lD=TR;pD=TR;sSy(18);}if(cl(tg,Ts('conversation-view','interaction-takeover-card','inline-permission-card','computer-permissions-card','ask-question-entry')))for(const r of slots.values())if(r.state===AP||r.state===Q){const ac=()=>{lD=TR;sSy(0);};lD=TR;setT('ac1',ac,350,1);setT('ac2',ac,1200,1);break;}});
+rL('ag-br:drag-end',()=>{pD=TR;sPR();});
+rL('ag-prism:conv-state-change',evD);
 const onKd=e=>{
 if(!e||e===lKd||e.defaultPrevented||isEdit(e.target))return;
 const k=S(e.key),br=k==='['&&!e.ctrlKey&&!e.metaKey&&!e.altKey,mb=(e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&k.toLowerCase()==='b';
 if(!br&&!mb)return;lKd=e;if(mb&&iMx(e))return;flM();
 };
 if(root!==doc&&iF(root.addEventListener))addL(root,'keydown',onKd,TR);
-addL(doc,'keydown',onKd,TR);addL(root,'blur',hideTip,FL);
-addL(root,'resize',()=>{hideTip();const k=shK();if(k!==kA)setKeep(k);pD=TR;sSy(24);},FL);
+dL('keydown',onKd);rL('blur',()=>{nDr=FL;hideTip();});
+rL('resize',()=>{hideTip();const k=shK();if(k!==kA)setKeep(k);pD=TR;sSy(24);});
 }
 if(!hObs&&de())hObs=mkObs(de(),{attributes:TR,attributeFilter:[CS_COL,CS_RES,CS_DRAG,BR_HOME,CS_BLUR,BR_MOT,CS_MOT,CS_PM,CS_IGRM]},ms=>{
 let ly=0,mt=0;for(const m of ms||[]){const a=m?.attributeName;if(!a||a===CS_COL||a===CS_RES||a===CS_DRAG||a===BR_HOME)ly=1;else mt=1;}
@@ -394,16 +395,16 @@ sWa();rBt(TR);if(eng){if(ch)eng.setTheme(pol);eng.refreshReducedMotion();}
 };
 const setSuspended=f=>{const n=!!f;if(n===sus)return;sus=n;if(n)hideTip();eng?.refreshReducedMotion?.();};
 const destroy=()=>{
-if(dF)return;dF=TR;hideTip();
+if(dF)return;dF=TR;nDr=FL;hideTip();
 for(const k in Tms)if(Tms[k]){cT(Tms[k]);Tms[k]=0;}
-for(const r of[mRaf,pRaf,hRaf])caf(r);mRaf=pRaf=hRaf=0;
+caf(mRaf);caf(pRaf);caf(hRaf);mRaf=pRaf=hRaf=0;
 if(hE){ra(hE,WS_HI);hE=N;}
-for(const o of[hObs,tObs])off(o);hObs=tObs=oT=N;dtL();
+off(hObs);off(tObs);hObs=tObs=oT=N;dtL();
 for(const[t,ev,fn,c]of lsns)ok(()=>t.removeEventListener?.(ev,fn,c));
 lsns.length=0;ok(uSt);uSt=sS0=lSb=lSp=lS2=lTs=lSm=lOp=lKd=N;
 ok(()=>eng?.destroy?.());eng=N;
 if(kA||g1(de(),KEEP_A)){ra(de(),KEEP_A);sp(de(),KEEP_W,N);}kA=FL;
-ra(de(),COL_A);for(const e of qsa(doc,`[${RAIL_A}],[${HM_A}]`)){ra(e,RAIL_A);ra(e,HM_A);}ra(mL,M_RDY);for(const n of[mP,rBox,tE])rm(n);
+ra(de(),COL_A);for(const e of qsa(doc,`[${RAIL_A}],[${HM_A}]`)){ra(e,RAIL_A);ra(e,HM_A);}ra(mL,M_RDY);rm(mP);rm(rBox);rm(tE);
 mL=mP=rBox=tE=tX=lRow=lcSb=lcTm=N;pKey='';lcK='';sD=extS=FL;dAll=TR;pI.clear();oM.clear();
 const cM=(m,a,fn)=>{for(const[k,v]of m){if(a)ra(k,a);rm(fn?fn(v):v);}m.clear();};
 const cS=(s,a,p)=>{for(const e of s){ra(e,a);if(p)sp(e,p,N);}s.clear();};

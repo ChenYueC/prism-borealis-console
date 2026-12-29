@@ -510,6 +510,43 @@ test('icons-status: mutual owned ignore, drag-sorting pause/resume, and aligned 
   htmlObs.cb([{ type: 'attributes', attributeName: 'data-ag-cs-drag-sorting' }]);
   assert.ok(timers.size >= 1, 'clearing drag-sorting must resume sidebar sync');
 
+  // Even without data-ag-cs-drag-sorting, pressed pointer drags (buttons > 0) and native HTML5 drags must suppress status tooltips
+  doc.dispatchEvent({ type: 'pointerover', target: slot, buttons: 1 });
+  assert.equal(doc.querySelector('.ag-br-status-tooltip'), null, 'pointerover with buttons > 0 must not mount status tooltip');
+
+  doc.dispatchEvent({ type: 'pointerover', target: slot, buttons: 0 });
+  const tip = doc.querySelector('.ag-br-status-tooltip');
+  assert.ok(tip && tip.getAttribute('data-visible') === '1', 'normal hover (buttons === 0) must show status tooltip');
+
+  doc.dispatchEvent({ type: 'pointerover', target: slot, buttons: 1 });
+  assert.equal(tip.getAttribute('data-visible'), '0', 'pressed drag pointerover must hide visible status tooltip');
+
+  // Reset hover state, show tooltip again, then verify dragstart hides & suppresses until dragend/drop
+  doc.dispatchEvent({ type: 'pointerout', target: slot, relatedTarget: null });
+  doc.dispatchEvent({ type: 'pointerover', target: slot, buttons: 0 });
+  assert.equal(tip.getAttribute('data-visible'), '1');
+
+  doc.dispatchEvent({ type: 'dragstart', target: slot });
+  assert.equal(tip.getAttribute('data-visible'), '0', 'dragstart must hide visible status tooltip');
+  doc.dispatchEvent({ type: 'pointerover', target: slot, buttons: 0 });
+  assert.equal(tip.getAttribute('data-visible'), '0', 'pointerover during HTML5 drag must stay suppressed');
+
+  doc.dispatchEvent({ type: 'dragend', target: slot });
+  doc.dispatchEvent({ type: 'pointerover', target: slot, buttons: 0 });
+  assert.equal(tip.getAttribute('data-visible'), '1', 'hover after dragend must show status tooltip again');
+
+  // Verify drop and pointerdown safety reset clear nDr if dragend was missed
+  doc.dispatchEvent({ type: 'dragstart', target: slot });
+  assert.equal(tip.getAttribute('data-visible'), '0');
+  doc.dispatchEvent({ type: 'drop', target: slot });
+  doc.dispatchEvent({ type: 'pointerover', target: slot, buttons: 0 });
+  assert.equal(tip.getAttribute('data-visible'), '1', 'hover after drop must show status tooltip again');
+
+  doc.dispatchEvent({ type: 'dragstart', target: slot });
+  doc.dispatchEvent({ type: 'pointerdown', target: slot });
+  doc.dispatchEvent({ type: 'pointerover', target: slot, buttons: 0 });
+  assert.equal(tip.getAttribute('data-visible'), '1', 'pointerdown must reset stale native drag flag');
+
   ctrl.destroy();
 });
 
