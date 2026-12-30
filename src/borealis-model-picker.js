@@ -282,6 +282,7 @@ selEf = pickEf(pO);
 if (pO && pO.efforts.length > 1) remEf.set(pO.id, selEf);
 subOpen = plFams.length > 0;
 } else subOpen = plFams.length > 0 ? (fromTog ? !subOpen : true) : false;
+if (subOpen) mods.warmSheet?.('pop', 560, 1);
 finSel(dom?.rows?.[idx]?.b, chg); return;
 }
 const chg = selM !== idx;
@@ -394,6 +395,7 @@ const dl = [portal, sub].filter(Boolean);
 portal = sub = dom = null;
 if (!dl.length) return;
 for (let i = 0; i < dl.length; i += 1) sa(dl[i], 'data-open', '0');
+mods.reclaimSheet?.('pop', 220, 1);
 if (typeof root.setTimeout === 'function') {
 for (let i = 0; i < dl.length; i += 1) deadPortals.add(dl[i]);
 if (cTm) { root.clearTimeout?.(cTm); cTm = 0; }
@@ -407,6 +409,7 @@ if (isLocked(trig, ctx)) { close(false); return false; }
 const built = mf?.buildCatalogFromFiber?.(ctx) || { models: [], plannerFamilies: [] };
 if (!ctx || !built.models.length) {
 close(false);
+mods.warmSheet?.('pop', 560, 1);
 if (fallbackTimer) root.clearTimeout?.(fallbackTimer);
 const forwardClick = () => {
   fallbackTimer = 0;
@@ -420,6 +423,7 @@ return false;
 }
 if (actTrig) close(false);
 tearNow(); closeOthers(ctx);
+mods.warmSheet?.('pop', 560, 1);
 sa(doc?.documentElement, 'data-ag-br-mp-open', '1');
 actTrig = trig; hadExp = Boolean(trig.hasAttribute?.('aria-expanded')); prevExp = hadExp ? ga(trig, 'aria-expanded') : null;
 hCtx = ctx; cat = built.models; plFams = built.plannerFamilies;
@@ -508,11 +512,11 @@ st.tm = 0; st.fl = true; hold = null; bindHold(false); openPer(trig, d, p);
 }, 420);
 return;
 }
-} else if (Date.now() <= supUntil) return;
+} else if (Date.now() <= supUntil) { supUntil = 0; return; }
 if (open && actTrig === trig) close(false); else tryOpen(trig);
 return;
 }
-if (open && ev.target && !inPopup(ev.target)) close(false);
+if (open && ev.isTrusted !== false && ev.target && !inPopup(ev.target)) close(false);
 }
 const onMd = (ev) => {
 if (dead || (ev.button != null && ev.button !== 0)) return;

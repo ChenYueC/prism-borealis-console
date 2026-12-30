@@ -275,10 +275,18 @@
               if (isCL && t.id === 'ag-prism-overlay-portal') {
                 if (aL) pPop(adds, 16, x => live.router?.syncOnAdded?.(x));
                 if (rL) pPop(rems, 6, x => live.router?.syncOnRemoved?.(x));
-              } else if (isAt && an === 'hidden' && isPopA(t, pa)) sRC(doc);
+              } else if (isAt && isPopA(t, pa)) {
+                if (an === 'hidden') sRC(doc);
+                else if (an === 'data-open' || an === 'data-visible') {
+                  const v = ga(t, an);
+                  if (v === '1' || v === 'true') live.router?.warmSheet?.('pop', 560, 1);
+                  else live.router?.syncOnRemoved?.(t);
+                }
+              }
               continue;
             }
             if (isAt && t !== hEl && t !== doc.body) {
+              if (an === 'data-open' || an === 'data-visible') continue;
               if (an === 'disabled' && !clOf(t, S_CP)) continue;
               if ((an === 'data-state' || an === 'aria-expanded') && !mtOf(t, PS) && clOf(t, S_POP) && !clOf(t, S_ST)) continue;
             }
@@ -536,7 +544,7 @@
             childList: true,
             subtree: true,
             attributes: true,
-            attributeFilter: [AGY_T, BH, DBH, 'disabled', 'data-selected', CS('row-running'), 'data-ag-sub-running', B('thinking-live'), 'data-streaming', 'data-state', 'data-status', 'aria-busy', 'data-running', 'aria-expanded', 'hidden', 'aria-hidden', 'data-cascade-id', DTC]
+            attributeFilter: [AGY_T, BH, DBH, 'disabled', 'data-selected', CS('row-running'), 'data-ag-sub-running', B('thinking-live'), 'data-streaming', 'data-state', 'data-status', 'aria-busy', 'data-running', 'aria-expanded', 'hidden', 'aria-hidden', 'data-open', 'data-visible', 'data-cascade-id', DTC]
           });
           obs.add(o);
         } catch {}

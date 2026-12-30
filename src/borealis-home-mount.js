@@ -335,7 +335,7 @@
       dL('pointerdown', ev => {
         const t = ev?.target;
         markNav(t);
-        if (popA() && !live.popovers.contains(t) && !ui.qb?.contains(t) && !ui.ob?.contains(t)) live.popovers.close();
+        if (popA() && ev?.isTrusted !== false && !live.popovers.contains(t) && !ui.qb?.contains(t) && !ui.ob?.contains(t)) live.popovers.close();
       }, Y);
       dL('keydown', ev => {
         if (ev?.key === 'Escape' && popA()) live.popovers.close();

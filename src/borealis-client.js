@@ -1344,6 +1344,11 @@
         state.aUnt = Math.max(state.aUnt, now() + ms);
       }
     });
+    const bm = gM();
+    if (bm && state.router) {
+      bm.warmSheet = (k, ms, retries) => state.router?.warmSheet?.(k, ms, retries);
+      bm.reclaimSheet = (k, delayMs, retries) => state.router?.scheduleReclaim?.(k, delayMs, retries);
+    }
     aCs(doc, st, cfg.cssText ?? root.__agPrismBorealisCss);
     state.polarity = initPol;
     if (!fM && state.mT !== pT0) eME(doc, state.mT);
@@ -1453,6 +1458,11 @@
     try {
       gM()?.stepMorph?.destroy?.();
     } catch {}
+    const bm = gM();
+    if (bm) {
+      delete bm.warmSheet;
+      delete bm.reclaimSheet;
+    }
     state.actionOrb = state.picker = state.workspace = state.attachments = state.conversation = state.home = state.statusIcons = state.icons = state.account = state.prism = state.router = state.settings = state.masthead = state.audio = state.ambient = state.celebrate = null;
     const doc = root.document;
     if (fFace && doc?.fonts?.delete) try {

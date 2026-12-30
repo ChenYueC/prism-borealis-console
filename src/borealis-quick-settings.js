@@ -328,6 +328,8 @@
       const btn = tBtn || ancEl || qs(doc, TRIGGER_SEL);
       close(true);
       clrNav();
+      mods.warmSheet?.('set', 560, 1);
+      mods.warmSheet?.('pop', 560, 1);
       if (!qs(doc, SETTINGS_DLG_SEL) && isFn(btn?.click)) {
         passClk = true;
         try {
@@ -773,6 +775,7 @@
           ok(() => root.clearTimeout?.(cssT));
           cssT = 0;
         }
+        mods.warmSheet?.('pop', 560, 1);
         ensureStyle();
         if (stEl) stEl.disabled = false;
         if (tr) ancEl = tr;
@@ -815,7 +818,9 @@
       if (imm || !isFn(root.setTimeout)) {
         dropPop();
         if (stEl) stEl.disabled = true;
+        mods.reclaimSheet?.('pop', 180, 1);
       } else {
+        mods.reclaimSheet?.('pop', 360, 1);
         cssT = root.setTimeout(() => {
           cssT = 0;
           if (!dead && !isOpen) {
@@ -840,7 +845,7 @@
         toggle(btn);
       }, true);
       addL(doc, 'pointerdown', ev => {
-        if (isOpen && popEl && !popEl.contains?.(ev.target) && !cl(ev.target, TRIGGER_SEL)) close();
+        if (isOpen && ev.isTrusted !== false && popEl && !popEl.contains?.(ev.target) && !cl(ev.target, TRIGGER_SEL)) close();
       }, true);
       addL(doc, 'keydown', ev => {
         if (!isOpen || ev.key !== 'Escape') return;

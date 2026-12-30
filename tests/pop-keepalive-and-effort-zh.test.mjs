@@ -637,6 +637,278 @@ test('model-fiber and model-picker align with Antigravity 2.43+ zh-CN effort tit
   mp.destroy();
 });
 
+test('owned popovers wake pop-style across 10 rapid model-picker & 5 quick-settings rounds without pointerenter', () => {
+  const observers = [];
+  const notifyMut = (rec) => {
+    for (const o of observers) {
+      if (!o.target) continue;
+      if (rec.type === 'attributes' && o.opts?.attributeFilter && !o.opts.attributeFilter.includes(rec.attributeName)) continue;
+      if (o.target === rec.target || (o.opts?.subtree && o.target.contains?.(rec.target))) {
+        o.cb([rec]);
+      }
+    }
+  };
+  const wrapDomMut = (node) => {
+    if (!node || node.__wrapped) return node;
+    node.__wrapped = true;
+    const origSet = node.setAttribute.bind(node);
+    const origApp = node.appendChild.bind(node);
+    const origIns = node.insertBefore.bind(node);
+    const origRm = node.remove.bind(node);
+    node.setAttribute = (k, v) => {
+      origSet(k, v);
+      notifyMut({ type: 'attributes', target: node, attributeName: k, addedNodes: [], removedNodes: [] });
+    };
+    node.appendChild = (c) => {
+      const r = origApp(c);
+      if (c) { wrapDomMut(c); notifyMut({ type: 'childList', target: node, addedNodes: [c], removedNodes: [] }); }
+      return r;
+    };
+    node.insertBefore = (c, ref) => {
+      const r = origIns(c, ref);
+      if (c) { wrapDomMut(c); notifyMut({ type: 'childList', target: node, addedNodes: [c], removedNodes: [] }); }
+      return r;
+    };
+    node.remove = () => {
+      const p = node.parentNode;
+      origRm();
+      if (p) notifyMut({ type: 'childList', target: p, addedNodes: [], removedNodes: [node] });
+    };
+    return node;
+  };
+
+  const doc = mkDoc();
+  const origCE = doc.createElement;
+  const origCENS = doc.createElementNS;
+  doc.createElement = (t) => wrapDomMut(origCE(t));
+  doc.createElementNS = (ns, t) => wrapDomMut(origCENS(ns, t));
+  wrapDomMut(doc.documentElement);
+  wrapDomMut(doc.head);
+  wrapDomMut(doc.body);
+
+  const baseStyle = wrapDomMut(mkEl('style', { id: 'ag-prism-theme-pack-css' }, doc));
+  doc.head.appendChild(baseStyle);
+
+  const trig = wrapDomMut(mkEl('button', { 'data-testid': 'model-selector-trigger' }, doc));
+  trig.textContent = 'Gemini 4 Neon (高)';
+  doc.body.appendChild(trig);
+  const opts = [
+    { label: 'Gemini 4 Neon (中)', modelId: 'n-med' },
+    { label: 'Gemini 4 Neon (高)', modelId: 'n-high' },
+    { label: 'Gemini 4 Neon (极高)', modelId: 'n-xhigh' },
+  ];
+  trig.__reactFiber$1 = {
+    memoizedProps: {
+      value: { effortIndex: new Map(), modelOptions: opts },
+      modelOptions: opts,
+      selectedModel: opts[1],
+      setIsOpen() {},
+      setSelectedModel() {},
+    },
+    return: null,
+  };
+
+  const qsBtn = wrapDomMut(mkEl('button', { 'data-testid': 'settings-button' }, doc));
+  doc.body.appendChild(qsBtn);
+
+  let now = 2000;
+  let nextTid = 1;
+  let nextRaf = 1;
+  const timers = new Map();
+  const rafs = new Map();
+  const winLsns = new Map();
+  const docLsns = new Map();
+  doc.addEventListener = (type, fn, cap) => {
+    if (!docLsns.has(type)) docLsns.set(type, []);
+    docLsns.get(type).push({ fn, cap: Boolean(cap) });
+  };
+  doc.removeEventListener = (type, fn, cap) => {
+    const l = docLsns.get(type);
+    if (!l) return;
+    const i = l.findIndex((x) => x.fn === fn && x.cap === Boolean(cap));
+    if (i >= 0) l.splice(i, 1);
+  };
+
+  const dispatchCapture = (type, target, extra = {}) => {
+    let stopImm = false;
+    let stopProp = false;
+    const ev = {
+      type,
+      target,
+      button: 0,
+      defaultPrevented: false,
+      preventDefault() { this.defaultPrevented = true; },
+      stopPropagation() { stopProp = true; },
+      stopImmediatePropagation() { stopImm = true; stopProp = true; },
+      ...extra,
+    };
+    for (const entry of [...(winLsns.get(type) || [])]) {
+      if (entry.cap) {
+        entry.fn(ev);
+        if (stopImm) return ev;
+      }
+    }
+    if (stopProp) return ev;
+    for (const entry of [...(docLsns.get(type) || [])]) {
+      if (entry.cap) {
+        entry.fn(ev);
+        if (stopImm) return ev;
+      }
+    }
+    return ev;
+  };
+
+  const flushRafs = () => {
+    const list = [...rafs.entries()];
+    rafs.clear();
+    for (const [, fn] of list) fn(now);
+  };
+  const advance = (ms) => {
+    const target = now + ms;
+    for (let guard = 0; guard < 200; guard += 1) {
+      const due = [...timers.entries()].filter(([, t]) => t.at <= target).sort((a, b) => a[1].at - b[1].at);
+      if (!due.length) break;
+      const [id, entry] = due[0];
+      timers.delete(id);
+      now = entry.at;
+      entry.fn();
+    }
+    now = target;
+  };
+
+  const win = {
+    document: doc,
+    Math, Number, String, Boolean, Array, Object, Map, Set, RegExp, Promise, JSON,
+    Date: { now: () => now },
+    performance: { now: () => now },
+    innerWidth: 1280,
+    innerHeight: 800,
+    getComputedStyle: () => ({ position: 'fixed', display: 'flex', visibility: 'visible', opacity: '1', colorScheme: 'dark' }),
+    setTimeout(fn, ms) {
+      const id = nextTid++;
+      timers.set(id, { fn, at: now + Math.max(0, ms || 0) });
+      return id;
+    },
+    clearTimeout(id) { timers.delete(id); },
+    requestAnimationFrame(fn) {
+      const id = nextRaf++;
+      rafs.set(id, fn);
+      return id;
+    },
+    cancelAnimationFrame(id) { rafs.delete(id); },
+    addEventListener(type, fn, cap) {
+      if (!winLsns.has(type)) winLsns.set(type, []);
+      winLsns.get(type).push({ fn, cap: Boolean(cap) });
+    },
+    removeEventListener(type, fn, cap) {
+      const l = winLsns.get(type);
+      if (!l) return;
+      const i = l.findIndex((x) => x.fn === fn && x.cap === Boolean(cap));
+      if (i >= 0) l.splice(i, 1);
+    },
+    dispatchEvent() { return true; },
+    CustomEvent: class CustomEvent { constructor(type, init) { this.type = type; this.detail = init?.detail; } },
+    MutationObserver: class {
+      constructor(cb) { this.cb = cb; observers.push(this); }
+      observe(target, opts) { this.target = target; this.opts = opts; }
+      disconnect() { this.target = null; }
+    },
+  };
+  win.window = win;
+  win.globalThis = win;
+
+  for (const modName of ['borealis-bus-router.js', 'borealis-model-fiber.js', 'borealis-model-picker.js', 'borealis-quick-settings.js', 'borealis-client.js']) {
+    vm.runInNewContext(readDlc(modName), win, { filename: modName });
+  }
+  const mods = win.__agPrismBorealisModules;
+  let ikSyncs = 0;
+  mods.createIconKitController = () => ({ sync() { ikSyncs += 1; }, destroy() {} });
+
+  win.__agPrismThemePack.init({
+    themeOverride: 'dark',
+    borealisHomePreset: 'deep_night',
+    motionLevel: 'ultra',
+    cssText: '/*core*//*@BR_POP_S*/.ag-br-mp-portal{position:fixed}/*@BR_POP_E*//*@BR_SET_S*/.s{color:blue}/*@BR_SET_E*/',
+  });
+  flushRafs();
+  assert.equal(typeof mods.warmSheet, 'function', 'mods.warmSheet must be exposed');
+  assert.equal(typeof mods.reclaimSheet, 'function', 'mods.reclaimSheet must be exposed');
+
+  const popSheet = doc.getElementById('ag-prism-borealis-pop-style');
+  assert.ok(popSheet);
+  assert.equal(popSheet.disabled, true, 'pop-style starts disabled with no pointerenter warm');
+
+  // 10 consecutive open/close rounds with 50ms / 100ms / 200ms reopen gaps
+  const gaps = [50, 100, 200, 50, 100, 200, 50, 100, 200, 50];
+  for (let i = 0; i < gaps.length; i += 1) {
+    dispatchCapture('pointerdown', trig);
+    dispatchCapture('click', trig);
+    const portal = doc.querySelector('.ag-br-mp-portal');
+    assert.ok(portal, `round ${i + 1}: portal must mount`);
+    assert.equal(popSheet.disabled, false, `round ${i + 1}: pop-style must wake synchronously before raf`);
+    assert.equal(portal.getAttribute('data-open'), '0', `round ${i + 1}: portal starts at data-open=0 before raf`);
+
+    flushRafs();
+    assert.equal(portal.getAttribute('data-open'), '1', `round ${i + 1}: raf flips portal to data-open=1`);
+    assert.equal(popSheet.disabled, false, `round ${i + 1}: pop-style stays enabled on open frame`);
+
+    advance(700);
+    assert.equal(popSheet.disabled, false, `round ${i + 1}: pop-style stays enabled past 700ms`);
+    assert.equal(doc.querySelector('.ag-br-mp-portal')?.getAttribute('data-open'), '1');
+
+    // Programmatic synthetic click outside (e.g. Prism auto-collapse thinking-collapsible-trigger) must NOT slam picker shut
+    dispatchCapture('click', doc.body, { isTrusted: false });
+    assert.equal(doc.querySelector('.ag-br-mp-portal')?.getAttribute('data-open'), '1', `round ${i + 1}: untrusted synthetic outside click must not close picker`);
+    assert.equal(popSheet.disabled, false, `round ${i + 1}: pop-style stays enabled after untrusted click`);
+
+    // Close via real pointerdown+click on trigger, then wait gap before reopening
+    dispatchCapture('pointerdown', trig);
+    dispatchCapture('click', trig);
+    advance(gaps[i]);
+  }
+  // After final close, settle past fade + reclaim window
+  advance(700);
+  assert.equal(doc.querySelector('.ag-br-mp-portal'), null, 'final closed portal removed cleanly');
+  assert.equal(popSheet.disabled, true, 'pop-style reclaims after final model-picker close');
+
+  // QuickSettings 5 rapid open/close rounds with click-only stopImmediatePropagation
+  const qsGaps = [50, 100, 200, 50, 100];
+  for (let i = 0; i < qsGaps.length; i += 1) {
+    dispatchCapture('click', qsBtn);
+    flushRafs();
+    const qsPop = doc.getElementById('ag-br-qs-popover');
+    assert.ok(qsPop, `qs round ${i + 1}: popover must mount`);
+    assert.equal(qsPop.getAttribute('data-open'), 'true');
+    assert.equal(popSheet.disabled, false, `qs round ${i + 1}: pop-style must wake immediately`);
+    advance(700);
+    assert.equal(popSheet.disabled, false, `qs round ${i + 1}: pop-style stays alive past 700ms`);
+    dispatchCapture('click', qsBtn);
+    advance(qsGaps[i]);
+  }
+  advance(700);
+  assert.equal(popSheet.disabled, true, 'pop-style reclaims cleanly after quick-settings close');
+
+  // Status tooltip data-visible 0 -> 1 -> 0 wakes & reclaims pop-style with zero iconKit ping-pong
+  ikSyncs = 0;
+  const tip = wrapDomMut(mkEl('div', { class: 'ag-br-status-tooltip', role: 'tooltip', 'data-ag-prism-theme-pack-owned': '1', 'data-visible': '0' }, doc));
+  doc.body.appendChild(tip);
+  advance(700);
+  assert.equal(popSheet.disabled, true, 'hidden status tooltip (data-visible=0) must not hold pop-style open');
+  tip.setAttribute('data-visible', '1');
+  assert.equal(popSheet.disabled, false, 'status tooltip data-visible=1 must wake pop-style via MO');
+  assert.equal(ikSyncs, 0, 'owned data-visible mutation must not trigger iconKit.sync');
+  advance(700);
+  assert.equal(popSheet.disabled, false, 'visible status tooltip must keep pop-style alive past 700ms');
+  tip.setAttribute('data-visible', '0');
+  advance(700);
+  assert.equal(popSheet.disabled, true, 'status tooltip data-visible=0 must reclaim pop-style');
+  tip.remove();
+
+  win.__agPrismThemePack.destroy();
+  assert.equal(mods.warmSheet, undefined, 'destroy must clean up mods.warmSheet');
+  assert.equal(mods.reclaimSheet, undefined, 'destroy must clean up mods.reclaimSheet');
+});
+
 test('modified files satisfy size budget, encoding, pure ASCII CSS, zero :has(, zero innerHTML, and zero internal codes', () => {
   const files = [
     'borealis-bus-router.js',

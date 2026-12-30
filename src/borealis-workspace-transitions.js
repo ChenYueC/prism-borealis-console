@@ -100,6 +100,7 @@
       if (!msg) return;
       if (live.hideTimer) live.hideTimer = clrT(live.hideTimer);
       if (live.morphTimer) live.morphTimer = clrT(live.morphTimer);
+      mods.warmSheet?.('pop', 560, 1);
       const shown = Boolean(live.toast && live.toast.isConnected);
       if (!live.toast) {
         live.toast = ap(mk(doc, 'div', 'ag-br-toast ag-br-toast-split', {
@@ -136,6 +137,7 @@
           if (live.toast && ga(live.toast, 'data-phase') === 'exiting') {
             rm(live.toast);
             live.toast = null;
+            mods.reclaimSheet?.('pop', 220, 1);
           }
         }, isSusp() ? 0 : 180);
         tms.add(oid);

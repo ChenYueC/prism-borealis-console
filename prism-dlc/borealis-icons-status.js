@@ -93,7 +93,8 @@ if(oM.size&& !ovO&& !fbR){const n=nowMs();for(const[k,v]of oM)if(n-v.at>30000)oM
 if(e.entries?.entries)for(const[id,x]of e.entries)if(!slots.has(id)||dead(x?.slotEl))unreg(e,id,slots.get(id)||N);}finally{up?.setViewPass?.(0);}
 };const hideTip=()=>{cI(tipT);tipT=0;if(tR){caf(tR);tR=0;}
 if(tV){sa(tV[0],'title',tV[1]);tV=N;}
-tA=N;tipM='';if(tE)sa(tE,VIS,'0');};const resRailTip=el=>{if(!el)return N;const zh=isZh(doc),idx=zh?0:1;if (hasC(el, `${RL}mono-btn`)) {
+tA=N;tipM='';if(tE){sa(tE,VIS,'0');mods.reclaimSheet?.('pop',220,1);}
+};const resRailTip=el=>{if(!el)return N;const zh=isZh(doc),idx=zh?0:1;if (hasC(el, `${RL}mono-btn`)) {
 const name=S(ga(el,R_TIP)||ga(el,AL)).trim();if(!name)return N;const tier=ga(el,R_TIER)||'none';return{text: name + (TIER_LBL[tier] ? ` · ${TIER_LBL[tier][idx]}` : ''),
 state:tier==='none'?'rail':tier
 };}
@@ -103,7 +104,7 @@ const tid=sTd.get(tA),rec=tid?slots.get(tid):N,st=rec?.state||ga(tA,DST)||ID,lbl
 if(tV&&tV[0]!==anc){sa(tV[0],'title',tV[1]);tV=N;}
 if(mode==='rail'&& !tV&&hasA(anc,'title')){const t=ga(anc,'title');if(t!==N){tV=[anc,t];ra(anc,'title');}
 }
-if(dead(tE)){tX=mk(doc,'span');tE=app(mk(doc,'div',TT_C,{role:'tooltip',[VIS]:'0'
+mods.warmSheet?.('pop',560,1);if(dead(tE)){tX=mk(doc,'span');tE=app(mk(doc,'div',TT_C,{role:'tooltip',[VIS]:'0'
 }, 1), mk(doc, 'span', `${TT_C}-dot`), tX);
 s1(tE,HM_A,isHome());doc.body.appendChild(tE);}
 tA=anc;tipM=mode||'status';updTip();if(!tA)return;const th=26,w0=root.innerWidth||1280,vh=root.innerHeight||800,est=Math.min(280,Math.max(72,S(tX?.textContent).length*7+30)),place=tw=>{let lf=r.right+10;if(lf+tw+10>w0)lf=Math.max(8,r.left-tw-10);tE.style.left = `${Math.round(lf)}px`;

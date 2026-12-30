@@ -180,7 +180,8 @@ sa(h,'data-ag-theme-id','borealis');sa(h,AR,pr);sa(h,AP,initPol);sa(h,AM,state.m
 }:{})
 };if(!st){st=doc.createElement('style');st.id=CSS_ID;sa(st,OWN,'1');(doc.head||h).appendChild(st);}
 if(!state.router&&isF(gM()?.createBusRouter))state.router=gM().createBusRouter(doc,{onRouteTransitionStart:ms=>{state.aUnt=Math.max(state.aUnt,now()+ms);}
-});aCs(doc,st,cfg.cssText??root.__agPrismBorealisCss);state.polarity=initPol;if(!fM&&state.mT!==pT0)eME(doc,state.mT);root.__agBrAnchorReveal=aRv;loadFont();iSb(doc);state.router?.tagHotHost?.(doc);state.audio?.sync?.(state.config);sRC(doc);sHS(state.polarity,pr,{isInit:fM,preserveSkin:true,orbSkin:bp?.orbSkin
+});const bm=gM();if(bm&&state.router){bm.warmSheet=(k,ms,retries)=>state.router?.warmSheet?.(k,ms,retries);bm.reclaimSheet=(k,delayMs,retries)=>state.router?.scheduleReclaim?.(k,delayMs,retries);}
+aCs(doc,st,cfg.cssText??root.__agPrismBorealisCss);state.polarity=initPol;if(!fM&&state.mT!==pT0)eME(doc,state.mT);root.__agBrAnchorReveal=aRv;loadFont();iSb(doc);state.router?.tagHotHost?.(doc);state.audio?.sync?.(state.config);sRC(doc);sHS(state.polarity,pr,{isInit:fM,preserveSkin:true,orbSkin:bp?.orbSkin
 });const om=nOm(bp);if(om)state.home?.setOrbMode?.(om,{persist:false
 });if(state.transitioning&& !fM)sSc(doc);else scan(doc);status='mounted';return{ok:true,status,preset:pr,polarity:state.polarity,motionLevel:state.mT,targetFps:state.targetFps,batterySaver:state.bSav
 };}
@@ -191,6 +192,7 @@ const gd=x=>x?.getDebugState?.()||null;const getDebugState=()=>({destroyed:state
 try{caf(fRaf);caf(ikRaf);}catch{}
 fRaf=ikRaf=state.pMask=0;ikAll=state.pFull=state.pIk=fPend=false;ikSc.clear();pSc.clear();fSc.clear();lastCss='';pSig='';lAs='';lIh=state.lCv=state.lVp=null;for(const o of obs)o.disconnect?.();obs.clear();for(const[tg,nm,fn,op]of lsns)tg.removeEventListener?.(nm,fn,op);lsns.length=0;for(const c of[state.actionOrb,state.picker,state.workspace,state.attachments,state.conversation,state.home,state.statusIcons,state.icons,state.account,state.prism,state.router,state.settings,state.masthead,state.audio,state.ambient,state.celebrate])try{c?.destroy?.();}catch{}
 try{gM()?.stepMorph?.destroy?.();}catch{}
+const bm=gM();if(bm){delete bm.warmSheet;delete bm.reclaimSheet;}
 state.actionOrb=state.picker=state.workspace=state.attachments=state.conversation=state.home=state.statusIcons=state.icons=state.account=state.prism=state.router=state.settings=state.masthead=state.audio=state.ambient=state.celebrate=null;const doc=root.document;if(fFace&&doc?.fonts?.delete)try{doc.fonts.delete(fFace);}catch{}
 fFace=null;fDone=fLoad=false;gBr()?.revokeAll?.();for(const id of[CSS_ID,'ag-br-vt-freeze-style'])ge(doc,id)?.remove?.();const clA=[B('home'),B('rail'),AF,B('focused'),BR('focused'),B('ai-beat')];try{for (const n of qa(doc, `[${OWN}="1"]`)) n.remove?.();
 for (const n of qa(doc, clA.map(a => `[${a}]`).join(','))) for (const a of clA) ra(n, a);

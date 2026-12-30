@@ -789,7 +789,10 @@
       }
       tA = N;
       tipM = '';
-      if (tE) sa(tE, VIS, '0');
+      if (tE) {
+        sa(tE, VIS, '0');
+        mods.reclaimSheet?.('pop', 220, 1);
+      }
     };
     const resRailTip = el => {
       if (!el) return N;
@@ -849,6 +852,7 @@
           ra(anc, 'title');
         }
       }
+      mods.warmSheet?.('pop', 560, 1);
       if (dead(tE)) {
         tX = mk(doc, 'span');
         tE = app(mk(doc, 'div', TT_C, {
