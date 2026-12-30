@@ -1,6 +1,7 @@
 'use strict';
 
 const fs = require('node:fs');
+const crypto = require('node:crypto');
 const os = require('node:os');
 const path = require('node:path');
 
@@ -233,11 +234,8 @@ function hasFlag(args, flag) {
   return re.test(String(args || ''));
 }
 
-function stripFlag(args, flag) {
-  const key = String(flag || '').split('=')[0];
-  if (!key) return String(args || '').trim();
-  const re = new RegExp(`(?:^|\\s)${escapeRegExp(key)}(?:=[^\\s]+)?(?=\\s|$)`, 'gi');
-  return String(args || '').replace(re, ' ').replace(/\s+/g, ' ').trim();
+function fingerprint(lnkPath, bytes) {
+  return crypto.createHash('sha256').update(path.resolve(lnkPath).toLowerCase()).update('\0').update(bytes).digest('hex');
 }
 
 function readShortcutInfo(lnkPath) {
@@ -245,6 +243,7 @@ function readShortcutInfo(lnkPath) {
   const parsed = parseLnkBuffer(buf, lnkPath);
   return {
     lnkPath,
+    fingerprint: fingerprint(lnkPath, buf),
     targetPath: parsed.targetPath,
     arguments: parsed.arguments,
     hasFlag: (flag) => hasFlag(parsed.arguments, flag),
@@ -256,27 +255,29 @@ function patchShortcutArg(lnkPath, flag) {
   if (!cleanFlag) return { ok: false, changed: false, error: 'empty_flag' };
   const buf = readSafeLnk(lnkPath);
   const parsed = parseLnkBuffer(buf, lnkPath);
-  if (hasFlag(parsed.arguments, cleanFlag) && parsed.arguments.includes(cleanFlag)) {
+  if (path.win32.basename(parsed.targetPath).toLowerCase() !== 'antigravity.exe') throw new Error('unexpected_launcher');
+  if (hasFlag(parsed.arguments, cleanFlag)) {
     return { ok: true, changed: false, lnkPath, arguments: parsed.arguments };
   }
-  const base = stripFlag(parsed.arguments, cleanFlag);
+  const base = parsed.arguments;
   const nextArgs = base ? `${base} ${cleanFlag}` : cleanFlag;
   const nextBuf = updateLnkArguments(buf, nextArgs);
   const verify = parseLnkBuffer(nextBuf, lnkPath);
   if (verify.arguments !== nextArgs) throw new Error('lnk_roundtrip_mismatch');
   writeAtomicLnk(lnkPath, nextBuf, buf);
-  return { ok: true, changed: true, lnkPath, arguments: verify.arguments };
+  return { ok: true, changed: true, lnkPath, arguments: verify.arguments, fingerprint: fingerprint(lnkPath, nextBuf) };
 }
 
-function removeShortcutArg(lnkPath, flag) {
+function removeShortcutArg(lnkPath, flag, owned) {
   const cleanFlag = String(flag || '').trim();
   if (!cleanFlag) return { ok: false, changed: false, error: 'empty_flag' };
   const buf = readSafeLnk(lnkPath);
   const parsed = parseLnkBuffer(buf, lnkPath);
-  if (!hasFlag(parsed.arguments, cleanFlag)) {
+  if (!owned?.has(fingerprint(lnkPath, buf)) || !hasFlag(parsed.arguments, cleanFlag)) {
     return { ok: true, changed: false, lnkPath, arguments: parsed.arguments };
   }
-  const nextArgs = stripFlag(parsed.arguments, cleanFlag);
+  if (parsed.arguments !== cleanFlag && !parsed.arguments.endsWith(' ' + cleanFlag)) throw new Error('shortcut_changed');
+  const nextArgs = parsed.arguments === cleanFlag ? '' : parsed.arguments.slice(0, -cleanFlag.length - 1);
   const nextBuf = updateLnkArguments(buf, nextArgs);
   const verify = parseLnkBuffer(nextBuf, lnkPath);
   if (verify.arguments !== nextArgs) throw new Error('lnk_roundtrip_mismatch');
@@ -300,8 +301,7 @@ function walkLnkDir(rootDir, out, seen, depth = 0, budget = { count: 0 }) {
       seen.add(low);
       try {
         const info = readShortcutInfo(fp);
-        const hay = `${item.name} ${info.targetPath}`.toLowerCase();
-        if (hay.includes('antigravity') && !hay.includes('uninstall')) {
+        if (path.win32.basename(info.targetPath).toLowerCase() === 'antigravity.exe') {
           out.push(info);
         }
       } catch {}

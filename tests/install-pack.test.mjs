@@ -196,3 +196,23 @@ test('release inventory is exact and reproducible across time zones, version ove
   assert.equal(names.some(name => /(?:^|\/)(?:\.env|config\.json|update-state\.json|dist|tests|src|node_modules)(?:\/|$)/i.test(name)), false);
   assert.throws(() => execFileSync(process.execPath, [PACK_SCRIPT, '--out-dir', dir, '--version', '9.9.9'], { stdio: 'pipe' }));
 });
+
+test('shortcut ownership requires the actual target and exact post-install bytes', t => {
+  const dir = makeTempDir('br-owned-links-');
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'Antigravity.lnk');
+  makeSyntheticAntigravityLnk(file);
+  const flag = '--remote-debugging-port=0';
+  const patched = winLnk.patchShortcutArg(file, flag);
+  assert.equal(patched.changed, true);
+  assert.equal(winLnk.removeShortcutArg(file, flag, new Set()).changed, false);
+  const receipt = new Set([patched.fingerprint]);
+  assert.equal(winLnk.removeShortcutArg(file, flag, receipt).changed, true);
+  const bytes = fs.readFileSync(file);
+  const index = bytes.indexOf(Buffer.from('Antigravity.exe', 'utf16le'));
+  assert.ok(index > 0);
+  bytes.writeUInt16LE(88, index);
+  fs.writeFileSync(file, bytes);
+  assert.equal(winLnk.findAntigravityShortcuts({ searchDirs: [dir] }).length, 0);
+  assert.throws(() => winLnk.patchShortcutArg(file, flag), /unexpected_launcher/);
+});

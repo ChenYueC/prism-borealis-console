@@ -107,6 +107,21 @@ function getManagedLauncherPaths(homeDir, platform = process.platform) {
   return {};
 }
 
+function shortcutReceipt(paths) {
+  return path.join(paths.dataDir, 'owned-shortcuts.json');
+}
+
+function ownedShortcuts(paths) {
+  const file = shortcutReceipt(paths);
+  validatePath(paths.homeDir, file);
+  const hashes = readJsonSafe(file)?.hashes;
+  return new Set(Array.isArray(hashes) ? hashes.filter(x => typeof x === 'string' && /^[a-f0-9]{64}$/.test(x)) : []);
+}
+
+function saveShortcuts(paths, owned) {
+  writeFileAtomicSync(shortcutReceipt(paths), JSON.stringify({ hashes: [...owned] }) + '\n');
+}
+
 function ensureShortcutPatched(paths, homeDir, isSandbox) {
   if (process.platform === 'win32') {
     const searchDirs = isSandbox
@@ -119,10 +134,19 @@ function ensureShortcutPatched(paths, homeDir, isSandbox) {
     if (links.some((l) => l.hasFlag(CDP_FLAG))) {
       return { action: 'already-present', count: links.length, patched: [] };
     }
+    const owned = ownedShortcuts(paths);
     const patched = [];
     for (const l of links) {
       const r = winLnk.patchShortcutArg(l.lnkPath, CDP_FLAG);
-      if (r.ok && r.changed) patched.push(l.lnkPath);
+      if (r.ok && r.changed) {
+        owned.add(r.fingerprint);
+        try { saveShortcuts(paths, owned); }
+        catch (err) {
+          winLnk.removeShortcutArg(l.lnkPath, CDP_FLAG, owned);
+          throw err;
+        }
+        patched.push(l.lnkPath);
+      }
     }
     return { action: patched.length ? 'patched' : 'none-found', count: links.length, patched };
   }
@@ -200,9 +224,11 @@ function stripShortcutIfSafe(paths, homeDir, isSandbox) {
         ]
       : undefined;
     const links = winLnk.findAntigravityShortcuts({ homeDir, searchDirs });
+    const owned = ownedShortcuts(paths);
     const removed = [];
     for (const l of links) {
-      const r = winLnk.removeShortcutArg(l.lnkPath, CDP_FLAG);
+      if (!owned.has(l.fingerprint)) continue;
+      const r = winLnk.removeShortcutArg(l.lnkPath, CDP_FLAG, owned);
       if (r.ok && r.changed) removed.push(l.lnkPath);
     }
     return { action: removed.length ? 'stripped' : 'none', removed };
@@ -333,12 +359,16 @@ function runUninstall(args) {
     fs.rmSync(paths.pluginDir, { recursive: true, force: true });
     removedPlugin = true;
   }
+  const shortcut = stripShortcutIfSafe(paths, homeDir, isSandbox);
+  const retained = process.platform === 'win32' && shortcut.action === 'kept-for-prism'
+    ? ownedShortcuts(paths) : new Set();
   let removedData = false;
   if (fs.existsSync(paths.dataDir)) {
     fs.rmSync(paths.dataDir, { recursive: true, force: true });
     removedData = true;
   }
-  const shortcut = stripShortcutIfSafe(paths, homeDir, isSandbox);
+  // Keep only one-way ownership receipts if Prism still needs these arguments.
+  if (retained.size) saveShortcuts(paths, retained);
 
   return {
     ok: true,
