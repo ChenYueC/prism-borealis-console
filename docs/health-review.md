@@ -1,5 +1,7 @@
 # Borealis 独立分支验收记录
 
+> 第一阶段历史记录。当前状态见[测试期验收与安全审计](beta-acceptance.md)。
+
 基线 a219c61，开发分支 arch/codex-health-upgrade。先读[会诊分级单](health-audit.md)与[生命周期调用位置](lifecycle.md)。本次只做本地候选，保留 0.2.4 正式签名快照。
 
 ## 产物与验证范围
