@@ -50,6 +50,6 @@ test('replay renderer and controller behavior on the offline build', t => {
   const output = run.stdout + run.stderr;
   if (run.status !== 0) throw new Error(output.split('\n').map(line => line.slice(0, 240)).join('\n'));
   const passed = Number(/(?:pass|passed)\s+(\d+)/.exec(output)?.[1]);
-  assert.ok(passed >= 70, 'expected at least 70 behavioral cases');
+  assert.ok(passed >= 92, 'expected at least 92 behavioral cases');
   t.diagnostic(passed + ' candidate cases passed');
 });

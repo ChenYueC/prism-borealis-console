@@ -10,6 +10,21 @@ const root = path.resolve(path.dirname(here), '..');
 const source = path.join(root, 'src');
 const target = path.join(root, 'dist', 'health');
 const digest = data => crypto.createHash('sha256').update(data).digest('hex');
+// Signed data remains the asset and engine baseline. Missing controller source
+// must never silently fall back to an old production script.
+const preserveFormatting = new Set([
+  'borealis-ceramic-audio.js', 'borealis-model-fiber.js', 'borealis-dock-themes-slot.js',
+  'borealis-composer-attachments.js', 'borealis-home-orb-lite.js',
+]);
+function readSource(file, used) {
+  const location = path.join(source, file);
+  if (!fs.lstatSync(location).isFile()) throw new Error('Expected a regular source file ' + file);
+  const data = fs.readFileSync(location);
+  const text = data.toString('utf8');
+  if (!data.equals(Buffer.from(text)) || /\r|^\uFEFF/.test(text)) throw new Error('Invalid source ' + file);
+  used.add(file);
+  return data;
+}
 const sheetBoundary = '/* @next-sheet */\n';
 
 // Each factory runs immediately before its consumer, after the four original engines.
@@ -53,9 +68,7 @@ export function candidate() {
   const logicalStyles = new Map();
   for (const key of Object.keys(entry.styles)) {
     entry.styles[key] = entry.styles[key].flatMap(file => {
-      const src = path.join(source, file);
-      if (fs.existsSync(src)) used.add(file);
-      const chunks = divideStyle(file, used.has(file) ? fs.readFileSync(src) : files.get(file));
+      const chunks = divideStyle(file, readSource(file, used));
       logicalStyles.set(file, Buffer.concat(chunks.map(([, data]) => data)));
       for (const [name, buf] of chunks) files.set(name, buf);
       return chunks.map(([name]) => name);
@@ -66,20 +79,14 @@ export function candidate() {
     const factory = factories[name];
     const paths = factory ? ['borealis-' + factory + '.js', file] : [file];
     for (const rel of paths) {
-      const src = path.join(source, rel);
-      const authored = factory || fs.existsSync(src);
-      if (authored) used.add(rel);
-      if (!authored && !['bus-router', 'home-living'].includes(name)) continue;
-      const text = authored ? fs.readFileSync(src, 'utf8') : files.get(rel).toString();
-      if (text.includes('\r') || text.startsWith('\uFEFF')) throw new Error('Invalid encoding ' + rel);
-      // All indentation-sensitive literals in these sources occupy one physical line.
-      files.set(rel, Buffer.from(compact(text)));
+      const bytes = readSource(rel, used);
+      files.set(rel, preserveFormatting.has(rel) ? bytes : Buffer.from(compact(bytes.toString())));
     }
     groups[file] = paths;
     return paths;
   });
-  if (fs.existsSync(source)) {
-    for (const name of fs.readdirSync(source)) if (!used.has(name)) throw new Error('Orphan source ' + name);
+  for (const name of fs.readdirSync(source)) {
+    if (!used.has(name)) throw new Error('Orphan source ' + name);
   }
   const css = splitBorealisCss({ entry }, files);
   const baseline = splitBorealisCss(manifest, logicalStyles);
