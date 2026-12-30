@@ -189,14 +189,18 @@ test('asset replies reserve bytes until settled and transport failure is never r
 test('runtime asset replies require declared bytes even after the initial signature check', async t => {
   const dir = makeTempDir('br-verified-assets-');
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  fs.mkdirSync(path.join(dir, 'assets'));
-  const relPath = 'assets/text.glsl';
+  fs.mkdirSync(path.join(dir, 'assets', 'shaders'), { recursive: true });
+  const relPath = 'assets/shaders/props-ltc.glsl';
   const file = path.join(dir, relPath);
   fs.writeFileSync(file, 'original');
   const hashes = { [relPath]: crypto.createHash('sha256').update('original').digest('hex') };
   const rpc = createAssetRpcHandler(dir, { hashes });
   const msg = { reqId: 5, relPath };
   assert.equal((await rpc(msg)).ok, true);
+  // Bare nested subpath without assets/ prefix (e.g. Prism bridge assetPath) normalizes to assets/...
+  assert.equal((await rpc({ reqId: 6, assetPath: 'shaders/props-ltc.glsl' })).ok, true);
+  assert.equal((await rpc({ reqId: 7, assetPath: '../assets/shaders/props-ltc.glsl' })).error, 'forbidden_asset_path');
+  assert.equal((await rpc({ reqId: 8, assetPath: '/assets/shaders/props-ltc.glsl' })).error, 'forbidden_asset_path');
   fs.writeFileSync(file, 'changed bytes');
   assert.equal((await rpc(msg)).error, 'asset_integrity_failed');
   assert.equal((await rpc({ ...msg, relPath: 'assets/other.glsl' })).error, 'forbidden_asset_path');

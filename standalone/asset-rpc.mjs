@@ -14,11 +14,13 @@ function normalizeAssetRelPath(rawRel) {
   if (typeof rawRel !== 'string') return '';
   const trimmed = rawRel.trim();
   if (!trimmed || trimmed.length > 200) return '';
-  if (trimmed.includes('\\') || trimmed.includes('\0') || /[:\x00-\x1f]/.test(trimmed)) return '';
-  const candidate = trimmed.includes('/') ? trimmed : `assets/${trimmed}`;
+  if (trimmed.startsWith('/') || trimmed.includes('\\') || trimmed.includes('\0') || /[:\x00-\x1f]/.test(trimmed)) return '';
+  const candidate = (trimmed.startsWith('assets/') || trimmed.startsWith('covers/'))
+    ? trimmed
+    : `assets/${trimmed}`;
   const parts = candidate.split('/');
   if (parts.length < 2 || parts.length > 6) return '';
-  if (parts.some((seg) => !seg || /[. ]$/.test(seg) || /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(seg))) return '';
+  if (parts.some((seg) => !seg || seg === '.' || seg === '..' || /[. ]$/.test(seg) || /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(seg))) return '';
   const top = parts[0];
   if (top !== 'assets' && top !== 'covers') return '';
   const ext = path.posix.extname(candidate).toLowerCase();

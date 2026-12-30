@@ -280,6 +280,8 @@ test('standalone-shim immediately yields when real Obsidian Prism is present', (
   });
   env.runShim();
   assert.equal(env.win.__agBorealisStandalone, undefined);
+  assert.equal(env.win.__agPrismThemeAssetBridge, undefined);
+  assert.equal(env.win.__agPrismBorealisAssetBridge, undefined);
   assert.equal(env.document.getElementById('ag-br-standalone-style'), null);
   assert.equal(env.document.documentElement.getAttribute('data-ag-br-standalone'), null);
 });
@@ -341,14 +343,18 @@ test('standalone-shim mounts fallback CSS, asset bridge dedup, theme toggle, QS 
   assert.match(css, /#ag-br-standalone-update-card/);
   assert.match(css, /data-ag-br-update-dot="1"/);
 
-  // Asset bridge deduplicates concurrent requests and revokes cleanly
+  // Asset bridge exposes both Borealis & generic Prism aliases, deduplicates concurrent requests, and decodes directly without data-URL fetch
+  let fetchCalled = 0;
+  env.win.fetch = () => { fetchCalled += 1; throw new Error('unexpected_data_fetch'); };
+  assert.equal(env.win.__agPrismThemeAssetBridge, env.win.__agPrismBorealisAssetBridge);
   const b64 = Buffer.from('FAKE_WEBP').toString('base64');
   const p1 = env.win.__agPrismBorealisAssetBridge.loadAssetObjectUrl('velvet_micro_pile_2k.webp', 'borealis');
-  const p2 = env.win.__agPrismBorealisAssetBridge.loadAssetObjectUrl('velvet_micro_pile_2k.webp', 'borealis');
+  const p2 = env.win.__agPrismThemeAssetBridge.loadAssetObjectUrl('velvet_micro_pile_2k.webp', 'borealis');
   assert.equal(assetCalls.length, 1);
   assert.equal(assetCalls[0].relPath, 'assets/velvet_micro_pile_2k.webp');
   env.win.__agPrismThemeAssetResolve(assetCalls[0].reqId, null, { mime: 'image/webp', base64: b64 });
   const [u1, u2] = await Promise.all([p1, p2]);
+  assert.equal(fetchCalled, 0);
   assert.equal(u1, u2);
   assert.equal(env.createdUrls.has(u1), true);
   assert.equal(env.win.__agPrismBorealisAssetBridge.getStats().cached, 1);
@@ -439,6 +445,8 @@ test('standalone-shim mounts fallback CSS, asset bridge dedup, theme toggle, QS 
   assert.equal(html.getAttribute('data-ag-br-standalone'), null);
   assert.equal(html.getAttribute('data-ag-br-update-dot'), null);
   assert.equal(env.win.__agBorealisStandalone, undefined);
+  assert.equal(env.win.__agPrismThemeAssetBridge, undefined);
+  assert.equal(env.win.__agPrismBorealisAssetBridge, undefined);
 });
 
 test('offline preferences persist only normalized presentation fields', () => {

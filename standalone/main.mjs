@@ -392,7 +392,7 @@ export function createStandaloneDaemon(opts = {}) {
       await getAssetHandler()(raw, async (reqId, errMsg, dataObj) => {
         if (session.closed) return;
         const expr = `window.__agPrismThemeAssetResolve?.(${JSON.stringify(reqId)},${JSON.stringify(errMsg)},${JSON.stringify(dataObj)})`;
-        await session.send('Runtime.evaluate', { expression: expr, returnByValue: true }, 4000).catch(() => {});
+        await session.send('Runtime.evaluate', { expression: expr, returnByValue: true }, 10_000).catch(() => {});
       });
       return;
     }

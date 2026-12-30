@@ -251,11 +251,6 @@ function createAssetBridge() {
   function decodeBase64ToBlob(b64, mime) {
     const mt = mime || 'application/octet-stream';
     const BlobCtor = root.Blob || globalThis.Blob;
-    if (isFn(root.fetch)) {
-      return root.fetch(`data:${mt};base64,${b64}`)
-        .then((r) => { if (!r.ok) throw 0; return r.blob(); })
-        .catch(() => new BlobCtor([decodeBase64ToBytes(b64)], { type: mt }));
-    }
     return Promise.resolve(new BlobCtor([decodeBase64ToBytes(b64)], { type: mt }));
   }
 
@@ -399,6 +394,10 @@ if (!root.__agPrismBorealisAssetBridge) {
     destroy: assetBridge.destroy,
   };
   ownedGlobals.push(['__agPrismBorealisAssetBridge', root.__agPrismBorealisAssetBridge]);
+}
+if (!root.__agPrismThemeAssetBridge) {
+  root.__agPrismThemeAssetBridge = root.__agPrismBorealisAssetBridge;
+  ownedGlobals.push(['__agPrismThemeAssetBridge', root.__agPrismThemeAssetBridge]);
 }
 if (!root.__agPrismThemeAssetResolve) {
   root.__agPrismThemeAssetResolve = assetBridge.resolveAsset;
