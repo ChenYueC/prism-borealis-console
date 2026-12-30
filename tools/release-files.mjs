@@ -13,7 +13,7 @@ export const shellFiles = Object.freeze([
   ...['asset-rpc', 'auto-updater', 'cdp-client', 'config-store', 'constants', 'dlc-loader',
     'main', 'prism-detector', 'privacy', 'zip-utils'].map(x => 'standalone/' + x + '.mjs'),
   'standalone/standalone-shim.js', 'standalone/win-lnk.cjs',
-  ...['install.mjs', 'install.cmd', 'install.sh', 'uninstall.cmd', 'uninstall.sh',
+  ...['diagnose.mjs', 'install.mjs', 'install.cmd', 'install.sh', 'uninstall.cmd', 'uninstall.sh',
     'bump-version.mjs', 'pack-release.mjs', 'release-files.mjs'].map(x => 'tools/' + x),
 ]);
 

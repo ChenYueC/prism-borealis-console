@@ -108,6 +108,8 @@ function checkRepoHygiene() {
   dirCheck(ROOT_DIR);
   const scanRoots = [
     ...['standalone', 'tools', 'tests', 'docs', 'prism-dlc', 'src', 'build', '.github', 'themes', 'assets/native-theme'].map((d) => path.join(ROOT_DIR, d)),
+    path.join(ROOT_DIR, 'CHARTER.md'),
+    path.join(ROOT_DIR, 'AGENTS.md'),
     path.join(ROOT_DIR, 'README.md'),
     path.join(ROOT_DIR, 'README.zh-CN.md'),
   ];

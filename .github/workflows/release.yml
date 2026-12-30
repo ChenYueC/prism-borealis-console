@@ -30,6 +30,7 @@ jobs:
         run: |
           node --input-type=module << 'EOF'
           import fs from 'node:fs';
+          import { classifyTag } from './build/release-policy.mjs';
           const rawTag = String(process.env.RAW_TAG || '').trim();
           const tagVer = rawTag.replace(/^v/, '');
           const pkgVer = JSON.parse(fs.readFileSync('package.json', 'utf8')).version;
@@ -41,7 +42,7 @@ jobs:
           if (tagVer !== pkgVer || tagVer !== plugVer || tagVer !== dlcVer) {
             throw new Error(`Version mismatch: tag=${tagVer} package=${pkgVer} plugin=${plugVer} dlc=${dlcVer}`);
           }
-          const isPre = tagVer.includes('-');
+          const isPre = classifyTag(tagVer).prerelease;
           fs.appendFileSync(process.env.GITHUB_OUTPUT, `version=${tagVer}\nprerelease=${isPre}\n`);
           console.log({ rawTag, tagVer, pkgVer, plugVer, dlcVer, prerelease: isPre });
           EOF
