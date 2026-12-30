@@ -185,3 +185,20 @@ test('asset replies reserve bytes until settled and transport failure is never r
     assert.equal((await rpc({ ...req, relPath })).error, 'forbidden_asset_path');
   }
 });
+
+test('runtime asset replies require declared bytes even after the initial signature check', async t => {
+  const dir = makeTempDir('br-verified-assets-');
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(dir, 'assets'));
+  const relPath = 'assets/text.glsl';
+  const file = path.join(dir, relPath);
+  fs.writeFileSync(file, 'original');
+  const hashes = { [relPath]: crypto.createHash('sha256').update('original').digest('hex') };
+  const rpc = createAssetRpcHandler(dir, { hashes });
+  const msg = { reqId: 5, relPath };
+  assert.equal((await rpc(msg)).ok, true);
+  fs.writeFileSync(file, 'changed bytes');
+  assert.equal((await rpc(msg)).error, 'asset_integrity_failed');
+  assert.equal((await rpc({ ...msg, relPath: 'assets/other.glsl' })).error, 'forbidden_asset_path');
+  assert.equal(rpc.getCacheStats().inFlightBytes, 0);
+});

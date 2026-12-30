@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { MAX_ASSET_BYTES, THEME_ID } from './constants.mjs';
@@ -77,6 +78,7 @@ export function createAssetRpcHandler(dlcDir, opts = {}) {
   const expectedTheme = typeof opts.themeId === 'string' && opts.themeId.trim()
     ? opts.themeId.trim()
     : THEME_ID;
+  const hashes = opts.hashes ? new Map(Object.entries(opts.hashes)) : null;
   const cache = new Map();
   let cachedBytes = 0;
   const maxInFlight = 32 * 1024 * 1024;
@@ -134,7 +136,7 @@ export function createAssetRpcHandler(dlcDir, opts = {}) {
         ? payload.relPath
         : (typeof payload.assetPath === 'string' ? payload.assetPath : '');
       const relPath = normalizeAssetRelPath(relRaw);
-      if (!relPath) {
+      if (!relPath || (hashes && !hashes.has(relPath))) {
         await reply('forbidden_asset_path', null);
         return { ok: false, error: 'forbidden_asset_path' };
       }
@@ -155,7 +157,7 @@ export function createAssetRpcHandler(dlcDir, opts = {}) {
       reserved = encodedSize;
       inFlightBytes += reserved;
       const hit = cache.get(absPath);
-      if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size && hit.ino === st.ino && hit.ctimeMs === st.ctimeMs) {
+      if (hit && hit.relPath === relPath && hit.mtimeMs === st.mtimeMs && hit.size === st.size && hit.ino === st.ino && hit.ctimeMs === st.ctimeMs) {
         cache.delete(absPath);
         cache.set(absPath, hit);
         await reply(null, {
@@ -168,8 +170,12 @@ export function createAssetRpcHandler(dlcDir, opts = {}) {
       }
 
       const buf = readAssetFdSync(curPath, st);
+      if (hashes && crypto.createHash('sha256').update(buf).digest('hex') !== hashes.get(relPath)) {
+        throw new Error('asset_integrity_failed');
+      }
       const base64 = buf.toString('base64');
       putCache(absPath, {
+        relPath,
         mtimeMs: st.mtimeMs,
         ctimeMs: st.ctimeMs,
         size: st.size,

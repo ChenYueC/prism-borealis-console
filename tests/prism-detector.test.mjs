@@ -311,3 +311,12 @@ test('createStandaloneDaemon switches cleanly ALONE -> YIELD_TO_PRISM -> ALONE',
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('target selection rejects unrelated local pages even when their titles resemble the host', () => {
+  const target = { type: 'page', title: 'Antigravity', webSocketDebuggerUrl: 'ws://127.0.0.1:9001/devtools/page/x' };
+  for (const url of ['file:///temp/report.html', 'file://example.invalid/workbench.html',
+    'app://-/preferences.html', 'vscode-file://other/workbench.html']) {
+    assert.equal(isEligibleTarget({ ...target, url }), false);
+  }
+  assert.equal(isEligibleTarget({ ...target, title: '', url: 'https://127.0.0.1:9001/notes' }), false);
+});

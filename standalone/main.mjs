@@ -197,7 +197,11 @@ export function createStandaloneDaemon(opts = {}) {
   let prismCache = null;
   let assetHandler = null;
   const getAssetHandler = () => {
-    if (!assetHandler) assetHandler = createAssetRpcHandler(paths.dlcDir);
+    if (!assetHandler) {
+      const hashes = cachedPayload?.manifest?.integrity?.files;
+      if (!hashes) throw new Error('unverified_assets');
+      assetHandler = createAssetRpcHandler(paths.dlcDir, { hashes });
+    }
     return assetHandler;
   };
   const logOnce = (key, msg) => {
@@ -476,7 +480,7 @@ export function createStandaloneDaemon(opts = {}) {
         session.__brSyncSig = '';
       });
       session.onEvent('Runtime.bindingCalled', (p) => {
-        if (running && sessions.get(id) === session) {
+        if (running && session.__brBound && sessions.get(id) === session && mode === 'ALONE') {
           void handleBindingCall(session, p).catch(() => issue('binding_failed'));
         }
       });

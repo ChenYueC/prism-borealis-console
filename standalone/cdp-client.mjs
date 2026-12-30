@@ -15,7 +15,8 @@ export function discoverActivePort(opts = {}) {
       const text = fs.readFileSync(filePath, 'utf8');
       const lines = text.split(/\r?\n/);
       if (lines.length < 2) continue;
-      const port = Number.parseInt(lines[0].trim(), 10);
+      if (!/^\d{1,5}$/.test(lines[0].trim())) continue;
+      const port = Number(lines[0].trim());
       if (Number.isInteger(port) && port >= 1 && port <= 65535) {
         return port;
       }
@@ -36,12 +37,13 @@ export function isEligibleTarget(target) {
   if (/^(?:untitled|launchpad)$/i.test(title) || /\/launchpad(?:\.html)?(?:[?#]|$)/i.test(lowUrl)) {
     return false;
   }
-  if (lowUrl.startsWith('vscode-file://') || lowUrl.startsWith('app://')) {
-    return true;
-  }
-  if (lowUrl.startsWith('file://')) {
-    return /workbench|antigravity/i.test(lowUrl) || /\bantigravity\b/i.test(title);
-  }
+  let page;
+  try { page = new URL(url); } catch { return false; }
+  if (page.username || page.password) return false;
+  const workbench = /\/workbench(?:[.-][a-z0-9_-]+)*\.html$/i.test(page.pathname);
+  if (page.protocol === 'vscode-file:') return page.host === 'vscode-app' && workbench;
+  if (page.protocol === 'app:') return workbench;
+  if (page.protocol === 'file:') return !page.host && workbench;
   const match = /^(https?):\/\/(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(\/[^?#]*)?(?:[?#]|$)/i.exec(url);
   if (!match) return false;
   const pathname = (match[3] || '/').toLowerCase();
@@ -49,6 +51,7 @@ export function isEligibleTarget(target) {
     return false;
   }
   if (/\bantigravity\b/i.test(title)) return true;
+  if (pathname !== '/') return false;
   if (match[1].toLowerCase() === 'https' && (!title || /^127\.0\.0\.1(?::\d+)?/.test(title))) {
     return true;
   }
@@ -70,7 +73,7 @@ export async function listPages(port, opts = {}) {
     if (!isEligibleTarget(target)) return false;
     try {
       const ws = new URL(target.webSocketDebuggerUrl);
-      return ws.protocol === 'ws:' && !ws.username && !ws.password
+      return ws.protocol === 'ws:' && !ws.username && !ws.password && !ws.hash && !ws.search
         && ['127.0.0.1', 'localhost', '[::1]'].includes(ws.hostname)
         && Number(ws.port || 80) === Number(port)
         && /^\/devtools\/page\/[^/]+$/.test(ws.pathname);
