@@ -214,7 +214,11 @@ test('isEligibleTarget allows main workbench targets and blocks overlays/devtool
   assert.equal(isEligibleTarget({ type: 'page', url: 'vscode-file://vscode-app/workbench.html', title: 'Antigravity', webSocketDebuggerUrl: ws }), true);
   assert.equal(isEligibleTarget({ type: 'page', url: 'app://-/workbench.html', title: 'Workspace', webSocketDebuggerUrl: ws }), true);
   assert.equal(isEligibleTarget({ type: 'page', url: 'http://127.0.0.1:3454/c/123', title: 'Antigravity', webSocketDebuggerUrl: ws }), true);
+  assert.equal(isEligibleTarget({ type: 'page', url: 'http://127.0.0.1:3454/c/456', title: 'Sub-window', webSocketDebuggerUrl: ws }), true);
+  assert.equal(isEligibleTarget({ type: 'page', url: 'http://127.0.0.1:3454/workbench.html', title: 'Workspace', webSocketDebuggerUrl: ws }), true);
+  assert.equal(isEligibleTarget({ type: 'page', url: 'http://127.0.0.1:3454/', title: '', webSocketDebuggerUrl: ws }), true);
   assert.equal(isEligibleTarget({ type: 'page', url: 'https://127.0.0.1:3454/', title: '', webSocketDebuggerUrl: ws }), true);
+  assert.equal(isEligibleTarget({ type: 'page', url: 'http://127.0.0.1:3454/unrelated', title: 'Other App', webSocketDebuggerUrl: ws }), false);
 
   assert.equal(isEligibleTarget({ type: 'page', url: 'devtools://devtools/bundled/inspector.html', title: 'DevTools', webSocketDebuggerUrl: ws }), false);
   assert.equal(isEligibleTarget({ type: 'page', url: 'plugin://obsidian-prism/panel.html', title: 'Plugin', webSocketDebuggerUrl: ws }), false);

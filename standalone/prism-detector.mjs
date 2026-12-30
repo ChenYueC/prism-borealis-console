@@ -178,6 +178,9 @@ export function notifyPrismConfigRefresh(opts = {}) {
 // Explicit enablement survives PID changes. Watch parent directories so atomic
 // replacements and plugin removal wake the sidecar without a periodic timer.
 export function watchPrismOwnership(paths, persistent, wake) {
+  // Windows Node libuv fs.watch aborts via an uncatchable C assertion (fs-event.c:72)
+  // when atomic renameSync occurs inside a watched directory; fall back to polling.
+  if (process.platform === 'win32') return null;
   const targets = new Map();
   for (const file of [paths.hostConfigPath, paths.pluginsConfigPath, paths.prismPluginDir,
     path.join(paths.prismPluginDir, 'plugin.json')]) {

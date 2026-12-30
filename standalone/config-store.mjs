@@ -180,16 +180,81 @@ function readJsonSafe(filePath, maxBytes = 65536) {
   }
 }
 
+function isLockPidAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return err?.code === 'EPERM';
+  }
+}
+
+function sleepSyncMs(ms) {
+  try {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.max(1, ms));
+  } catch {}
+}
+
+function isLockStale(lockPath, staleMs) {
+  let st;
+  try {
+    st = fs.lstatSync(lockPath);
+  } catch (err) {
+    return err?.code === 'ENOENT';
+  }
+  if (st.isSymbolicLink() || !st.isFile()) {
+    throw new Error(`Refusing non-regular lock file: ${lockPath}`);
+  }
+  let pid = 0;
+  let ts = st.mtimeMs || 0;
+  try {
+    const raw = fs.readFileSync(lockPath, 'utf8').trim();
+    if (raw.startsWith('{')) {
+      const parsed = JSON.parse(raw);
+      pid = Number(parsed?.pid) || 0;
+      if (Number.isFinite(Number(parsed?.ts)) && Number(parsed.ts) > 0) ts = Number(parsed.ts);
+    } else if (/^\d+$/.test(raw)) {
+      pid = Number(raw);
+    }
+  } catch {
+    return Date.now() - ts > staleMs;
+  }
+  if (pid <= 0 || !isLockPidAlive(pid)) return true;
+  return Date.now() - ts > staleMs;
+}
+
 // Serialize synchronous read/modify/rename operations across cooperating processes.
-// A busy or abandoned lock fails closed. Never unlink another writer's lock.
-export function withWriteLock(file, operation) {
+// Auto-reclaims abandoned locks (dead PID or >15s old) with bounded backoff; active live locks fail closed.
+export function withWriteLock(file, operation, opts = {}) {
   const lock = file + '.write-lock';
+  const staleMs = Math.max(1000, Number(opts.staleMs) || 15000);
+  const maxAttempts = Math.max(1, Number(opts.maxAttempts) || 8);
+  const backoffMs = Math.max(5, Number(opts.backoffMs) || 20);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(lock, String(process.pid), { flag: 'wx', mode: 0o600 });
+  let acquired = false;
+  let lastErr = null;
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    try {
+      const payload = JSON.stringify({ pid: process.pid, ts: Date.now() });
+      fs.writeFileSync(lock, payload, { flag: 'wx', mode: 0o600 });
+      acquired = true;
+      break;
+    } catch (err) {
+      if (err?.code !== 'EEXIST') throw err;
+      lastErr = err;
+      if (isLockStale(lock, staleMs)) {
+        try { fs.unlinkSync(lock); } catch (uErr) { if (uErr?.code !== 'ENOENT') throw uErr; }
+        continue;
+      }
+      if (attempt < maxAttempts - 1) sleepSyncMs(backoffMs);
+    }
+  }
+  if (!acquired) throw lastErr || new Error(`Lock busy: ${lock}`);
   try {
     return operation();
   } finally {
-    fs.unlinkSync(lock);
+    try { fs.unlinkSync(lock); } catch (err) { if (err?.code !== 'ENOENT') throw err; }
   }
 }
 

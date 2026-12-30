@@ -216,3 +216,30 @@ test('shortcut ownership requires the actual target and exact post-install bytes
   assert.equal(winLnk.findAntigravityShortcuts({ searchDirs: [dir] }).length, 0);
   assert.throws(() => winLnk.patchShortcutArg(file, flag), /unexpected_launcher/);
 });
+
+test('withWriteLock auto-reclaims dead-PID and expired locks while failing closed on live fresh locks', async () => {
+  const { withWriteLock } = await import('../standalone/config-store.mjs');
+  const dir = makeTempDir('br-wlock-');
+  try {
+    const target = path.join(dir, 'config.json');
+    const lock = target + '.write-lock';
+    // 1) Dead PID lock auto-reclaims
+    fs.writeFileSync(lock, JSON.stringify({ pid: 999999, ts: Date.now() }), 'utf8');
+    const r1 = withWriteLock(target, () => 'reclaimed-dead');
+    assert.equal(r1, 'reclaimed-dead');
+    assert.equal(fs.existsSync(lock), false);
+
+    // 2) Live PID but expired (>15s) lock auto-reclaims
+    fs.writeFileSync(lock, JSON.stringify({ pid: process.pid, ts: Date.now() - 20000 }), 'utf8');
+    const r2 = withWriteLock(target, () => 'reclaimed-stale');
+    assert.equal(r2, 'reclaimed-stale');
+    assert.equal(fs.existsSync(lock), false);
+
+    // 3) Live fresh lock fails closed without unlinking
+    fs.writeFileSync(lock, JSON.stringify({ pid: process.pid, ts: Date.now() }), 'utf8');
+    assert.throws(() => withWriteLock(target, () => 'should-fail', { maxAttempts: 2, backoffMs: 5 }), /EEXIST/);
+    assert.equal(fs.existsSync(lock), true);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

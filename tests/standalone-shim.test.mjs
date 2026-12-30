@@ -445,12 +445,17 @@ test('offline preferences persist only normalized presentation fields', () => {
   const env = createFakeEnv();
   env.runShim();
   env.win.__agPrismSetting(JSON.stringify({ action: 'patch-batch', entries: {
-    soundEnabled: false, themePrefs: { borealis: { orbMode: 'static', note: 'private-marker' } },
+    soundEnabled: false, performanceMode: 'balanced', targetFps: '120', batterySaver: 'on',
+    themePrefs: { borealis: { orbMode: 'static', note: 'private-marker' } },
     updateApiBase: 'private-marker', conversation: 'private-marker', language: 'private-marker',
   } }));
   const raw = env.win.localStorage.getItem('ag_br_standalone_cfg_v1');
-  assert.equal(JSON.parse(raw).themePrefs.borealis.orbMode, 'static');
-  assert.equal(JSON.parse(raw).soundEnabled, false);
+  const parsed = JSON.parse(raw);
+  assert.equal(parsed.themePrefs.borealis.orbMode, 'static');
+  assert.equal(parsed.soundEnabled, false);
+  assert.equal(parsed.performanceMode, 'balanced');
+  assert.equal(parsed.targetFps, '120');
+  assert.equal(parsed.batterySaver, 'on');
   assert.doesNotMatch(raw, /private-marker/);
   env.win.__agBorealisStandalone.destroy();
 });

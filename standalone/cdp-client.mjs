@@ -50,9 +50,10 @@ export function isEligibleTarget(target) {
   if (/^\/(?:viewer(?:\/|$)|sandbox(?:\/|$)|stream(?:\/|$)|api(?:\/|$))/.test(pathname)) {
     return false;
   }
-  if (/\bantigravity\b/i.test(title)) return true;
+  if (/\bantigravity\b/i.test(title) || workbench) return true;
+  if (pathname.startsWith('/c/')) return true;
   if (pathname !== '/') return false;
-  if (match[1].toLowerCase() === 'https' && (!title || /^127\.0\.0\.1(?::\d+)?/.test(title))) {
+  if (!title || /^(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/i.test(title)) {
     return true;
   }
   return false;

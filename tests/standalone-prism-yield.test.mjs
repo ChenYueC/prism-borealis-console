@@ -333,19 +333,30 @@ test('daemon retires the last page, rejects foreign sockets and drops a late han
   assert.equal(daemon.getSessionCount(), 0);
 });
 
-test('explicit ownership sleeps without polling and wakes on atomic plugins override', async t => {
+test('explicit ownership wakes on atomic plugins/config overrides without crashing on Windows', async t => {
   const homeDir = makeTempRoot('br-watch-');
   const configDir = path.join(homeDir, '.gemini', 'config');
   const plugin = path.join(configDir, 'plugins', 'obsidian-prism');
   writeJson(path.join(plugin, 'plugin.json'), { name: 'obsidian-prism' });
   writeJson(path.join(configDir, 'config.json'), { plugins: { 'obsidian-prism': { enabled: true } } });
+  const isWin = process.platform === 'win32';
   const daemon = createStandaloneDaemon({
-    homeDir, logger: null, portFiles: [path.join(homeDir, 'absent')], yieldPollIntervalMs: 60000,
+    homeDir, logger: null, portFiles: [path.join(homeDir, 'absent')], yieldPollIntervalMs: isWin ? 50 : 60000,
   });
   t.after(async () => { await daemon.stop(); fs.rmSync(homeDir, { recursive: true, force: true }); });
   await daemon.start();
-  assert.equal(daemon.getStats().watching, true);
-  assert.equal(daemon.getStats().polling, false);
+  if (isWin) {
+    assert.equal(daemon.getStats().watching, false);
+    assert.equal(daemon.getStats().polling, true);
+  } else {
+    assert.equal(daemon.getStats().watching, true);
+    assert.equal(daemon.getStats().polling, false);
+  }
+  // Atomic config.json.tmp -> config.json rename inside watched config dir must never crash
+  writeJson(path.join(configDir, 'config.json.tmp'), { plugins: { 'obsidian-prism': { enabled: true } }, note: 'atomic' });
+  fs.renameSync(path.join(configDir, 'config.json.tmp'), path.join(configDir, 'config.json'));
+  assert.equal(daemon.getMode(), 'YIELD_TO_PRISM');
+  // Atomic plugins.json override wakes daemon into ALONE
   writeJson(path.join(configDir, 'next'), { 'obsidian-prism': { enabled: false } });
   fs.renameSync(path.join(configDir, 'next'), path.join(configDir, 'plugins.json'));
   for (let i = 0; i < 100 && daemon.getMode() !== 'ALONE'; i++) {

@@ -105,6 +105,24 @@ function normMotion(v, fb = 'standard') {
   if (s === 'reduced') return 'subtle';
   return MOTIONS.has(s) ? s : fb;
 }
+const PERFS = new Set(['quality', 'balanced', 'performance', 'eco']);
+const FPS_SET = new Set(['60', '120', '180', 'native']);
+function normPerf(v, fb = 'quality') {
+  const s = String(v || '').trim().toLowerCase();
+  return PERFS.has(s) ? s : fb;
+}
+function normFps(v, fb = '60') {
+  const s = String(v ?? '').trim().toLowerCase();
+  return FPS_SET.has(s) ? s : fb;
+}
+function normBattery(v, fb = 'off') {
+  if (v === true || v === 1) return 'on';
+  if (v === false || v === 0) return 'off';
+  const s = String(v || '').trim().toLowerCase();
+  if (s === 'on' || s === 'true' || s === '1') return 'on';
+  if (s === 'off' || s === 'false' || s === '0') return 'off';
+  return fb;
+}
 function sanitizeBorealisPrefs(raw) {
   const out = {};
   if (!isObj(raw)) return out;
@@ -173,6 +191,9 @@ let cfgState = {
   borealisHomePreset: normPreset(initCfg.borealisHomePreset, 'terracotta'),
   themeOverride: normPolarity(initCfg.themeOverride, 'dark'),
   motionLevel: normMotion(initCfg.motionLevel, 'standard'),
+  performanceMode: normPerf(initCfg.performanceMode, 'quality'),
+  targetFps: normFps(initCfg.targetFps, '60'),
+  batterySaver: normBattery(initCfg.batterySaver, 'off'),
   sidebarCompact: Boolean(initCfg.sidebarCompact),
   soundEnabled: typeof initCfg.soundEnabled === 'boolean'
     ? initCfg.soundEnabled
@@ -386,9 +407,14 @@ if (!root.__agPrismThemeAssetResolve) {
 
 // 3b. LocalStorage fallback for __agPrismSetting when CDP binding is absent (tests/offline)
 function saveLocalFallback() {
-  const { borealisHomePreset, themeOverride, motionLevel, sidebarCompact, soundEnabled, themePrefs, autoUpdate } = cfgState;
-  const safe = { borealisHomePreset, themeOverride, motionLevel, sidebarCompact, soundEnabled,
-    themePrefs: { borealis: sanitizeBorealisPrefs(themePrefs?.borealis) }, autoUpdate };
+  const {
+    borealisHomePreset, themeOverride, motionLevel, performanceMode, targetFps, batterySaver,
+    sidebarCompact, soundEnabled, themePrefs, autoUpdate,
+  } = cfgState;
+  const safe = {
+    borealisHomePreset, themeOverride, motionLevel, performanceMode, targetFps, batterySaver,
+    sidebarCompact, soundEnabled, themePrefs: { borealis: sanitizeBorealisPrefs(themePrefs?.borealis) }, autoUpdate,
+  };
   ok(() => root.localStorage?.setItem?.(LS_CFG_KEY, JSON.stringify(safe)));
 }
 if (!isFn(root.__agPrismSetting)) {
@@ -466,6 +492,9 @@ function applyConfigState(next, notifyClient) {
   if (src.borealisHomePreset !== undefined) cfgState.borealisHomePreset = normPreset(src.borealisHomePreset, cfgState.borealisHomePreset);
   if (src.themeOverride !== undefined) cfgState.themeOverride = normPolarity(src.themeOverride, cfgState.themeOverride);
   if (src.motionLevel !== undefined) cfgState.motionLevel = normMotion(src.motionLevel, cfgState.motionLevel);
+  if (src.performanceMode !== undefined) cfgState.performanceMode = normPerf(src.performanceMode, cfgState.performanceMode);
+  if (src.targetFps !== undefined) cfgState.targetFps = normFps(src.targetFps, cfgState.targetFps);
+  if (src.batterySaver !== undefined) cfgState.batterySaver = normBattery(src.batterySaver, cfgState.batterySaver);
   if (src.sidebarCompact !== undefined) cfgState.sidebarCompact = Boolean(src.sidebarCompact);
   const patchBp = isObj(src.themePrefs?.borealis) ? sanitizeBorealisPrefs(src.themePrefs.borealis) : null;
   if (patchBp && Object.keys(patchBp).length) {
@@ -490,6 +519,9 @@ function applyConfigState(next, notifyClient) {
   sa(h, 'data-ag-borealis-preset', cfgState.borealisHomePreset);
   sa(h, 'data-ag-borealis-motion', cfgState.motionLevel);
   sa(h, 'data-ag-cs-motion', cfgState.motionLevel);
+  sa(h, 'data-ag-cs-perf-mode', cfgState.performanceMode);
+  sa(h, 'data-ag-br-fps', cfgState.targetFps);
+  sa(h, 'data-ag-br-battery', cfgState.batterySaver);
   sa(h, 'data-ag-cs-sidebar-compact', cfgState.sidebarCompact ? 'on' : 'off');
   sa(h, 'data-ag-br-audio', cfgState.soundEnabled ? 'on' : 'off');
   if (cfgState.themePrefs?.borealis?.orbMode) sa(h, 'data-ag-borealis-orb-mode', cfgState.themePrefs.borealis.orbMode);
