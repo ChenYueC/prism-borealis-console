@@ -1,5 +1,35 @@
 # Changelog
 
+## [v0.2.5] - 2026-12-30
+
+### English Summary
+
+**Architecture, Modular Build & Standalone Reliability**
+- **Single-Source Modular `src/` -> `prism-dlc/` Pipeline**: Promoted the deterministic single-source build architecture into a 71-file modular `prism-dlc/` layout (`+ dlc.manifest.json`, 72 files total) with zero build drift, strict `40,960 B` per-controller budgets, consolidated `SECURITY.md` disclosure, and offline diagnostics (`tools/diagnose.mjs`).
+- **Standalone Stability & Asset Bridge Hardening**: Bypassed a Windows `fs.watch` `libuv` crash in Prism standby detection, added automatic stale `.write-lock` recovery while keeping fresh opaque locks fail-closed, decoded standalone asset blobs synchronously with normalized nested subpath lookups (fixing standalone 3D shader/texture delivery), hardened CDP reply timeouts, and preserved plain `0.x` non-prerelease update continuity for existing `v0.2.4` installations.
+
+**Community Performance & Interaction Upgrades**
+- **Five-Track Runtime & Engine Performance (`PR #30`, thanks to `@Gruu6y`, original Git `Author` preserved)**: Integrated document-hidden `rAF` pause and WebGL context release/recovery, 3D prop tessellation and screen-space bounding-circle ray culling, removal of idle `72ms` `projectStudio()` polling with V8 lazy engine loading, cached Home geometry and deadzone tuning, CSS wildcard/transition narrowing with on-demand quota wave animation, and standalone daemon hot-path slimming — paired with real-time 3D velvet orb studio reflection synchronization, swapped workspace viewport rebinding, and native 60–300Hz frame pacing fixes.
+- **Drag Tooltip Suppression & Live Rename Sync (`PR #31` & `PR #32`, thanks to `@xiaijiangxue`, original Git `Author` preserved)**: Suppressed and hid sidebar status tooltips during pointer and native HTML5 drags to eliminate hover jitter (`#31`), and observed breadcrumb and header title changes so asynchronously renamed conversations sync immediately into the workspace masthead (`#32`).
+
+**Owned Popover & Streaming Stability**
+- **Model Picker, Quick Settings & Tooltip Pop-Sheet Wakeup**: Fixed intermittent flash-closing and second-open failures on Borealis-owned popovers (Model Picker portal/subcard, Quick Settings palette row, sidebar status tooltips, and split toasts) by directly waking `pop-style` before mount, handling owned `data-open`/`data-visible` transitions in the observer with zero ping-pong, and guarding outside-dismiss handlers (`ev.isTrusted !== false`) against programmatic background clicks fired during active agent streaming.
+
+---
+
+### 中文更新摘要
+
+**架构工程与独立运行稳定性升级**
+- **单源模块化 `src/` -> `prism-dlc/` 构建管线**：完成单源确定性构建与 71 文件模块化 `prism-dlc/` 晋升（含签名清单共 72 个文件，二次构建零漂移），严格守护单控制器 `40,960 B` 体积上限，整合 `SECURITY.md` 安全与隐私边界说明，并新增本地诊断工具（`tools/diagnose.mjs`）。
+- **独立运行壳与资产桥加固**：规避独立模式待命监听在 Windows 上触发的 `fs.watch` `libuv` 崩溃，为 `.write-lock` 加入过时自愈（新鲜不透明锁保持 fail-closed），将独立模式大资产解码改为同步解包并规范嵌套子路径着色器/贴图查询，加固 CDP 回包超时处理，并锁定 `0.x` 常规版本以非 prerelease 发布，保障现有 `v0.2.4` 用户自动更新不断层。
+
+**社区贡献性能与交互体验飞跃**
+- **五路运行时与 3D/2D 引擎性能优化（`PR #30`，感谢 `@Gruu6y`，保留原 Git `Author` 署名）**：完整合入页面隐藏自动停帧与 WebGL 上下文释放/恢复、3D 摆件减面与屏幕空间包围圆射线预筛、3D 丝绒球去除 `72ms` 空转轮询并启用 V8 懒加载、首页几何缓存与死区防抖、CSS 去通配符/窄化过渡与配额波浪按需启动，以及独立壳热路径减负；同步修复 3D 丝绒球实时画室环境反射同步、切页视口重绑与 60–300Hz 高刷屏原生帧步进。
+- **拖拽防状态气泡抖动与异步重命名实时同步（`PR #31`、`PR #32`，感谢 `@xiaijiangxue`，保留原 Git `Author` 署名）**：指针拖拽与原生 HTML5 拖拽期间自动抑制并隐藏侧栏状态提示气泡（`#31`）；监听面包屑与顶栏标题变更，确保会话异步重命名后工作区报头标题即时刷新（`#32`）。
+
+**自有浮层与流式交互根治**
+- **模型选择器与快捷设置直唤 `pop-style` 及防误关加固**：彻底根治模型选择器、快捷设置面板、侧栏状态气泡与分体通知偶发闪关及关闭后二次打不开的问题——所有自有浮层在挂载前同步直唤 `pop-style`，观察器精准放行自有浮层的 `data-open` / `data-visible` 状态切换（零观察器乒乓），并为全站外点关闭逻辑统一补齐 `ev.isTrusted !== false` 护栏，彻底免疫流式思考期间程序化 `.click()` 误关浮层。
+
 ## [v0.2.4] - 2026-12-28
 
 ### English Summary

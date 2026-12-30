@@ -8,7 +8,7 @@
 
 ![Borealis 双极陶瓷首页与活体 M3E 变形时钟预览](./assets/renders/hero-borealis-home.png)
 
-> **全网唯一跨平台整包（`v0.2.4` · 测试版）**：在 Releases 下载唯一整包 `borealis-v0.2.4.zip`，既可 **脱离 Obsidian Prism 独立运行于原版 Antigravity**（零外部依赖），也可作为 Ed25519 V2 签名主题包在 **[Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) `v1.1.0+`** 内一键启用。
+> **全网唯一跨平台整包（`v0.2.5` · 测试版）**：在 Releases 下载唯一整包 `borealis-v0.2.5.zip`，既可 **脱离 Obsidian Prism 独立运行于原版 Antigravity**（零外部依赖），也可作为 Ed25519 V2 签名主题包在 **[Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) `v1.1.0+`** 内一键启用。
 
 </div>
 
@@ -16,12 +16,12 @@
 
 ## 安装与自动更新
 
-Borealis（`theme-borealis` `v0.2.4`）以 **唯一跨平台整包** 形式分发，同时内置独立运行壳与经签名的 [`prism-dlc/`](./prism-dlc/) 载荷。
+Borealis（`theme-borealis` `v0.2.5`）以 **唯一跨平台整包** 形式分发，同时内置独立运行壳与经签名的 [`prism-dlc/`](./prism-dlc/) 载荷。
 
 > **独立运行说明（Beta）**：独立模式通过仅限本机的调试端口连接工作窗口（`--remote-debugging-port=0`，可用 `--no-shortcut` 跳过快捷方式修改），并支持在快捷设置中随时关闭 GitHub 更新检查；亦可仅选用 `themes/` 轻装预设。隐私、验签与离线诊断（`node tools/diagnose.mjs`）边界详见 [**SECURITY.md**](./SECURITY.md)。
 
 ### 方式一 · 独立运行（无需安装 Obsidian Prism）
-1. 从 GitHub Releases 下载 `borealis-v0.2.4.zip` 并解压到本地目录。
+1. 从 GitHub Releases 下载 `borealis-v0.2.5.zip` 并解压到本地目录。
 2. 运行解压目录内的跨平台安装脚本：
    - **Windows**：`tools\install.cmd`（或 `node tools/install.mjs --install`）
    - **macOS / Linux**：`sh tools/install.sh`（或 `node tools/install.mjs --install`）
@@ -71,7 +71,7 @@ Borealis（`theme-borealis` `v0.2.4`）以 **唯一跨平台整包** 形式分�
 
 | 路径 | 说明 |
 | :--- | :--- |
-| [`prism-dlc/`](./prism-dlc/) | 官方 Ed25519 V2 签名主题 DLC 载荷（含 `dlc.manifest.json`、分层 CSS、4 个 WebGL2 引擎包、运行时脚本、封面与内嵌媒体资源，共 48 个文件）。 |
+| [`prism-dlc/`](./prism-dlc/) | 官方 Ed25519 V2 签名主题 DLC 载荷（含 `dlc.manifest.json`、分层 CSS、4 个 WebGL2 引擎包、运行时脚本、封面与内嵌媒体资源，共 72 个文件）。 |
 | [`standalone/`](./standalone/) | 零依赖独立运行引擎、双模让位/复燃垫片与解耦自动更新器。 |
 | [`themes/`](./themes/) | 内置官方暗色/亮色 `/theme` 素烧打底预设。 |
 | [`tools/`](./tools/) | 跨平台安装/卸载脚本、唯一整包打包自检（`pack-release.mjs`）与版本齐平工具（`bump-version.mjs`）。 |
