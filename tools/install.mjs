@@ -409,7 +409,7 @@ function printHuman(res) {
     console.log(`  插件目录: ${res.pluginDir}`);
     console.log(`  快捷方式: ${res.shortcut.action}${res.shortcut.patched?.length ? ` (${res.shortcut.patched.length})` : ''}`);
     if (res.prismInstalled) {
-      console.log('  提示: 已检测到 Obsidian Prism，将自动协同让位给 Prism 渲染并保持后台更新值守。');
+      console.log('  提示: 已检测到 Obsidian Prism，由 Prism 接管时暂停独立渲染和更新检查。');
     }
     if (res.oldPrismDlcCleaned) {
       console.log('  已清理旧版 Prism DLC 副本并刷新缓存。');
@@ -429,6 +429,10 @@ function main() {
   if (args.action === 'help') {
     console.log('Usage: node tools/install.mjs [--install|--uninstall|--status] [--clean-prism-dlc] [--no-shortcut] [--target-home <dir>] [--json]');
     return;
+  }
+  if (args.action === 'install' && !args.json) {
+    console.log('[Borealis Beta] 将登记插件并备份宿主设置。');
+    if (!args.noShortcut) console.log('将检查启动器并按需加入本机调试参数。可用 --no-shortcut 跳过。');
   }
   const home = args.targetHome || os.homedir();
   const paths = resolvePaths({ homeDir: home });

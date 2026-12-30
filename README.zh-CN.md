@@ -2,13 +2,13 @@
 
 # Borealis
 
-**Google Antigravity / Obsidian Prism 官方陶瓷质感 × WebGL2 极光主题**
+**面向 Google Antigravity 与 Obsidian Prism 的独立陶瓷质感 × WebGL2 主题 · 测试版**
 
 [**English**](./README.md) · [**简体中文**](./README.zh-CN.md) · [**更新日志**](./CHANGELOG.md) · [**贡献者**](./docs/CONTRIBUTORS.md) · [**参与贡献**](./CONTRIBUTING.md) · [**Obsidian Prism**](https://github.com/RMvdesi/obsidian-prism) · [**开源协议 (GPL-3.0)**](./LICENSE)
 
 ![Borealis 双极陶瓷首页与活体 M3E 变形时钟预览](./assets/renders/hero-borealis-home.png)
 
-> **全网唯一跨平台整包（`v0.2.4`）**：在 Releases 下载唯一整包 `borealis-v0.2.4.zip`，既可 **脱离 Obsidian Prism 独立运行于原版 Google Antigravity**（零外部依赖），也可作为 Ed25519 V2 签名主题包在 **[Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) `v1.1.0+`** 内一键启用。
+> **Borealis 仍在测试中。** 独立运行壳和 Prism DLC 共享主题资源。在不安装 Prism 的干净环境完成安装、使用、升级恢复和卸载验收后，才考虑 1.0 正式版。
 
 </div>
 
@@ -18,13 +18,20 @@
 
 Borealis（`theme-borealis` `v0.2.4`）以 **唯一跨平台整包** 形式分发，同时内置独立运行壳与经签名的 [`prism-dlc/`](./prism-dlc/) 载荷：
 
+### 安装前请读
+
+- 独立壳使用本机调试连接读取工作窗口状态并加载界面。安装器会登记插件、备份宿主设置，并可能修改 Windows 启动快捷方式或创建 macOS / Linux 启动器，加入 `--remote-debugging-port=0`。调试接口有较高权限，请勿向网络开放。使用 `--no-shortcut` 可跳过启动器变更，完整主题仍需可用的本机调试连接。
+- 这是独立项目，尚未确认 Google 对该接入方式的许可。使用前请核对 [Antigravity 条款](https://antigravity.google/terms/) 和组织规定。不启用独立壳时可单独选择 `themes/` 中的轻装预设，完整动态效果需另行验证。
+- 默认启用 GitHub 发行检查，可在设置中关闭后台检查。旧 V2 包只自动更新验签覆盖的 DLC。外壳替换还需要已签的外层摘要。Borealis 会在本机处理宿主界面状态，头像可能使用宿主提供的图片地址。
+- 运行 `node tools/diagnose.mjs` 可查看离线包检查结果。先在本机预览，再决定是否分享。不要发送完整配置、聊天、账号、调试日志或未遮挡的截图。遇到安全软件警告请暂停安装、核对来源和摘要，勿关闭防护。
+
 ### 方式一 · 独立运行（无需安装 Obsidian Prism）
 1. 从 GitHub Releases 下载 `borealis-v0.2.4.zip` 并解压到本地目录。
 2. 运行解压目录内的跨平台安装脚本：
    - **Windows**：`tools\install.cmd`（或 `node tools/install.mjs --install`）
    - **macOS / Linux**：`sh tools/install.sh`（或 `node tools/install.mjs --install`）
-3. 内置双模协同机制：检测到 **Obsidian Prism** 时自动礼让，卸载 Prism 后自动复燃接管；同时内置暗色/亮色官方 `/theme` 素烧打底预设与轻量（`< 15 KB`）矢量壁纸。
-4. 支持解耦后台自动更新校验；随时可通过 `tools\uninstall.cmd` / `sh tools/uninstall.sh` 无残留卸载。
+3. Prism 接管时，独立壳停止渲染和更新检查。卸载或禁用 Prism 后，独立壳重新检测宿主。
+4. 卸载可用 `tools\uninstall.cmd` 或 `sh tools/uninstall.sh`。卸载会删除独立壳数据和偏好。若 Prism 仍需本地调试，保留启动参数和本地单向摘要记录。宿主配置备份也会保留。
 
 ### 方式二 · 在 Obsidian Prism 内安装
 1. 安装或更新 **Obsidian Prism**（`v1.1.0+`）。
