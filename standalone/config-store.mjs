@@ -220,7 +220,7 @@ function isLockStale(lockPath, staleMs) {
   } catch {
     return Date.now() - ts > staleMs;
   }
-  if (pid <= 0 || !isLockPidAlive(pid)) return true;
+  if (pid > 0 && !isLockPidAlive(pid)) return true;
   return Date.now() - ts > staleMs;
 }
 
