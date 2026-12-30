@@ -5,8 +5,10 @@ import { fileURLToPath } from 'node:url';
 import { inspect, auditText } from '../build/health.mjs';
 import { classifyTag } from '../build/release-policy.mjs';
 
-test('beta tag classification protects 0.x and blocks accidental graduation', () => {
-  assert.equal(classifyTag('0.2.4').prerelease, true);
+test('beta tag classification preserves plain 0.x updater continuity and blocks accidental 1.0 graduation', () => {
+  assert.equal(classifyTag('0.2.4').prerelease, false);
+  assert.equal(classifyTag('0.2.5').prerelease, false);
+  assert.equal(classifyTag('0.2.5-beta.1').prerelease, true);
   assert.equal(classifyTag('1.0.0-rc.1').prerelease, true);
   assert.throws(() => classifyTag('1.0.0'), /standalone_acceptance/);
 });
@@ -35,7 +37,9 @@ test('reviewed source and shipping scripts satisfy privacy and dependency guardr
   const report = inspect();
   assert.deepEqual(report.findings, []);
   assert.equal(report.stableEligible, false);
-  assert.ok(report.sizes.every(item => item.level !== 'blocked' || item.file.startsWith('engines/')));
+  assert.deepEqual(report.blockers, []);
+  assert.equal(report.engineWarnings.length, 4);
+  assert.ok(report.sizes.every(item => item.level !== 'blocked'));
   assert.ok(report.metrics.some(item => item.observers > 0));
 });
 

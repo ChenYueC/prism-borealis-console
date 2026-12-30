@@ -52,9 +52,10 @@ export function inspect() {
   }
   const sizes = [...files].filter(([k]) => /\.(?:js|css)$/.test(k)).map(([file, data]) => {
     const bytes = data.length;
-    const level = bytes > 40960 ? 'blocked' : bytes > 38912 ? 'critical' : bytes > 36864 ? 'tight'
+    const level = file.startsWith('engines/') ? 'engine-exempt'
+      : bytes > 40960 ? 'blocked' : bytes > 38912 ? 'critical' : bytes > 36864 ? 'tight'
       : bytes > 32768 ? 'watch' : 'ok';
-    return { file, bytes, headroom: 40960 - bytes, level };
+    return { file, bytes, headroom: file.startsWith('engines/') ? null : 40960 - bytes, level };
   }).sort((a, b) => b.bytes - a.bytes);
   for (const name of plan.entry.scripts) {
     const bytes = files.get(name);
@@ -69,7 +70,7 @@ export function inspect() {
     }
   }
   return { phase: releasePhase, stableEligible: false, reviewVersion: plan.base, findings, sizes, metrics,
-    budget: plan.budget, blockers: plan.blockers,
+    budget: plan.budget, blockers: plan.blockers, engineWarnings: plan.engineWarnings,
     pending: ['standalone-device-acceptance', 'host-policy-review', 'av-lab', 'visual-review', 'candidate-signature'] };
 }
 

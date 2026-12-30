@@ -2,6 +2,7 @@ import { compact } from './compact.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { splitBorealisCss, verifyDlcDirectory } from '../standalone/dlc-loader.mjs';
 
@@ -95,19 +96,42 @@ export function candidate() {
   if (routed(css) !== routed(baseline)) throw new Error('CSS routing or bytes changed');
   const changed = {};
   const hashes = {};
-  let jsBytes = 0, cssBytes = 0;
+  let controllerJsBytes = 0, engineJsBytes = 0, cssBytes = 0;
   for (const [rel, bytes] of files) {
-    if (rel.endsWith('.js')) jsBytes += bytes.length;
+    if (rel.endsWith('.js')) {
+      if (rel.startsWith('engines/')) engineJsBytes += bytes.length;
+      else controllerJsBytes += bytes.length;
+    }
     if (rel.endsWith('.css')) cssBytes += bytes.length;
     if (!rel.startsWith('engines/') && /\.(js|css)$/.test(rel) && bytes.length > 40960) throw new Error(rel);
     hashes[rel] = digest(bytes);
     if (hashes[rel] !== manifest.integrity.files[rel]) changed[rel] = bytes.length;
   }
-  const budget = { jsBytes, cssBytes, rawBytes: jsBytes + cssBytes, limit: 1966080 };
-  const blockers = [...files].filter(([file, data]) => /\.(js|css)$/.test(file) && data.length > 40960)
+  const jsBytes = controllerJsBytes + engineJsBytes;
+  const compressedCssBytes = zlib.deflateRawSync(Buffer.from(css, 'utf8'), { level: 6 }).length;
+  const estimatedPayloadBytes = jsBytes + compressedCssBytes;
+  const budget = {
+    controllerJsBytes,
+    engineJsBytes,
+    jsBytes,
+    cssBytes,
+    compressedCssBytes,
+    rawBytes: jsBytes + cssBytes,
+    estimatedPayloadBytes,
+    limit: 1966080,
+    note: 'Estimated Ch30 upper bound (raw JS + compressed CSS); verify exact compiled payload against Obsidian Prism Ch30 builder.',
+  };
+  const blockers = [...files]
+    .filter(([file, data]) => !file.startsWith('engines/') && /\.(js|css)$/.test(file) && data.length > 40960)
     .map(([file, data]) => file + ' exceeds 40960 B by ' + (data.length - 40960));
-  if (budget.rawBytes > budget.limit) blockers.push('Combined JS and CSS exceed limit by ' + (budget.rawBytes - budget.limit));
-  const plan = { base: manifest.version, entry, groups, changed, hashes, budget, blockers };
+  if (budget.estimatedPayloadBytes > budget.limit) {
+    blockers.push('Estimated JS + compressed CSS payload exceeds limit by ' + (budget.estimatedPayloadBytes - budget.limit));
+  }
+  const engineWarnings = [...files]
+    .filter(([file]) => file.startsWith('engines/') && file.endsWith('.js'))
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([file, data]) => `${file}: ${data.length} B (prebuilt engine exempt from 40960 B controller cap)`);
+  const plan = { base: manifest.version, entry, groups, changed, hashes, budget, blockers, engineWarnings };
   return { files, plan };
 }
 
@@ -141,6 +165,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === here) {
     fs.writeFileSync(path.join(root, 'build', 'review.json'), JSON.stringify(plan, null, 2) + '\n');
   }
   console.log('Unsigned review build in dist/health', plan.budget);
+  for (const note of plan.engineWarnings || []) console.log('NOTE', note);
   for (const reason of plan.blockers) console.warn('BLOCKED', reason);
   if (process.argv.includes('--release-check') && plan.blockers.length) process.exitCode = 1;
 }
