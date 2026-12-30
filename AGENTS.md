@@ -1,8 +1,8 @@
-# Borealis 开发入口
+# Borealis Development Guide
 
-先读 [架构设计与运营宪章](CHARTER.md)，再读 [测试期验收与阻断](docs/beta-acceptance.md)。当前为测试版。不得从版本标签推断已通过独立运行验收。
+Read [Architecture](.github/ARCHITECTURE.md) and [Security Boundaries](SECURITY.md) before making changes.
 
-- 核对实际仓库、分支与工作树。仅在授权分支施工。保护用户配置、未提交改动、签名与私钥。禁止未经授权发布或联网提交样本。
-- 编辑 src、standalone、build 或 tools 中对应职责的源码。prism-dlc 保存正式验签基准。禁止手改生成物与预编引擎。修改候选后核对加载顺序与摘要差异，再记录审查清单。
-- 逐主题提交，每笔后运行 npm test。最终核对 npm run build、npm run pack、node build/candidate.mjs --release-check。必须如实报告失败与未测项，严禁以改断言掩盖退化。
-- 测试使用临时 HOME、合成数据和模拟目标。默认不连接真实宿主，不触碰真实聊天、账号或调试端口。诊断只允许固定字段。新网络目的地、数据持久化、命令执行与启动项须单独审查。
+- Edit authored modules in `src/`, `standalone/`, `build/`, or `tools/`. Keep `prism-dlc/` as the verified Ed25519 V2 signed baseline—never hand-edit generated candidate output or prebuilt engine bundles without maintainer approval and re-signing.
+- Keep commits focused and run `npm test`, `npm run build`, `npm run health`, `node build/candidate.mjs --release-check`, and `npm run pack -- --json` before wrapping up.
+- Run automated tests strictly in isolated temporary `HOME` directories with synthetic data—never touch real host configs, user conversations, signing keys, or active production installs.
+- Report failures, skipped checks, and unverified device boundaries honestly; never weaken assertions or lower visual/high-refresh quality to pass tests.

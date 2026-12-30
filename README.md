@@ -4,11 +4,11 @@
 
 **An independent ceramic and WebGL2 theme for Antigravity and Obsidian Prism · Beta**
 
-[**English**](./README.md) · [**简体中文**](./README.zh-CN.md) · [**Changelog**](./CHANGELOG.md) · [**Contributors**](./docs/CONTRIBUTORS.md) · [**Contributing**](./CONTRIBUTING.md) · [**Obsidian Prism**](https://github.com/RMvdesi/obsidian-prism) · [**License (GPL-3.0)**](./LICENSE)
+[**English**](./README.md) · [**简体中文**](./README.zh-CN.md) · [**Changelog**](./CHANGELOG.md) · [**Security**](./SECURITY.md) · [**Contributors**](./docs/CONTRIBUTORS.md) · [**Contributing**](./CONTRIBUTING.md) · [**Obsidian Prism**](https://github.com/RMvdesi/obsidian-prism) · [**License (GPL-3.0)**](./LICENSE)
 
 ![Borealis Dual-Polarity Home Stage & Living M3E Morphing Clocks](./assets/renders/hero-borealis-home.png)
 
-> **Borealis is in beta.** The standalone runner and Prism DLC share theme assets. Version 1.0 requires verified standalone installation, use, recovery and removal on a clean machine without Prism.
+> **Single Cross-Platform Release (`v0.2.4` · Beta)**: Download one unified archive (`borealis-v0.2.4.zip`) from Releases to run Borealis **standalone on vanilla Antigravity** (zero external dependencies) **or** as an Ed25519 V2-signed theme package inside **[Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) `v1.1.0+`**.
 
 </div>
 
@@ -16,14 +16,9 @@
 
 ## Install & Auto-Update
 
-Borealis (`theme-borealis` `v0.2.4`) ships as a **single unified cross-platform package** containing both the standalone Antigravity runner and the signed [`prism-dlc/`](./prism-dlc/) payload:
+Borealis (`theme-borealis` `v0.2.4`) ships as a **single unified cross-platform package** containing both the standalone Antigravity runner and the signed [`prism-dlc/`](./prism-dlc/) payload.
 
-### Before installation
-
-- The runner uses local debugging to read workbench state and load the interface. The installer registers the plugin, backs up host settings and may edit Windows shortcuts or create macOS / Linux launchers with `--remote-debugging-port=0`. Keep debugging private to the local machine. Use `--no-shortcut` to skip launcher changes. A working local debugging connection is still required for the full runner.
-- Google authorization for this integration has not been established. Check the [Antigravity terms](https://antigravity.google/terms/) and organizational rules before use. Lightweight presets in `themes/` can be used separately.
-- GitHub release checks are on by default and can be disabled in settings. Legacy V2 updates apply only authenticated DLC files. Shell replacement additionally requires signed outer digests. UI state is processed locally. Profile pictures may use image URLs supplied by the host.
-- Run `node tools/diagnose.mjs` for an offline package check. Review before sharing. Keep configuration, conversations, accounts, debug logs and unredacted screenshots private. If security software reports a concern, pause installation and verify the source and checksum. Keep protection on.
+> **Standalone Note (Beta)**: Standalone mode uses a local-only debugging connection (`--remote-debugging-port=0`, skippable via `--no-shortcut`) and optional GitHub release checks (disableable in Quick Settings). Lightweight presets in `themes/` also work independently without the runner. See [**SECURITY.md**](./SECURITY.md) for privacy, integrity, and diagnostic details (`node tools/diagnose.mjs`).
 
 ### Option A · Standalone Edition (No Obsidian Prism Required)
 1. Download `borealis-v0.2.4.zip` from GitHub Releases and extract it locally.

@@ -4,11 +4,11 @@
 
 **面向 Google Antigravity 与 Obsidian Prism 的独立陶瓷质感 × WebGL2 主题 · 测试版**
 
-[**English**](./README.md) · [**简体中文**](./README.zh-CN.md) · [**更新日志**](./CHANGELOG.md) · [**贡献者**](./docs/CONTRIBUTORS.md) · [**参与贡献**](./CONTRIBUTING.md) · [**Obsidian Prism**](https://github.com/RMvdesi/obsidian-prism) · [**开源协议 (GPL-3.0)**](./LICENSE)
+[**English**](./README.md) · [**简体中文**](./README.zh-CN.md) · [**更新日志**](./CHANGELOG.md) · [**安全说明**](./SECURITY.md) · [**贡献者**](./docs/CONTRIBUTORS.md) · [**参与贡献**](./CONTRIBUTING.md) · [**Obsidian Prism**](https://github.com/RMvdesi/obsidian-prism) · [**开源协议 (GPL-3.0)**](./LICENSE)
 
 ![Borealis 双极陶瓷首页与活体 M3E 变形时钟预览](./assets/renders/hero-borealis-home.png)
 
-> **Borealis 仍在测试中。** 独立运行壳和 Prism DLC 共享主题资源。在不安装 Prism 的干净环境完成安装、使用、升级恢复和卸载验收后，才考虑 1.0 正式版。
+> **全网唯一跨平台整包（`v0.2.4` · 测试版）**：在 Releases 下载唯一整包 `borealis-v0.2.4.zip`，既可 **脱离 Obsidian Prism 独立运行于原版 Antigravity**（零外部依赖），也可作为 Ed25519 V2 签名主题包在 **[Obsidian Prism](https://github.com/RMvdesi/obsidian-prism) `v1.1.0+`** 内一键启用。
 
 </div>
 
@@ -16,14 +16,9 @@
 
 ## 安装与自动更新
 
-Borealis（`theme-borealis` `v0.2.4`）以 **唯一跨平台整包** 形式分发，同时内置独立运行壳与经签名的 [`prism-dlc/`](./prism-dlc/) 载荷：
+Borealis（`theme-borealis` `v0.2.4`）以 **唯一跨平台整包** 形式分发，同时内置独立运行壳与经签名的 [`prism-dlc/`](./prism-dlc/) 载荷。
 
-### 安装前请读
-
-- 独立壳使用本机调试连接读取工作窗口状态并加载界面。安装器会登记插件、备份宿主设置，并可能修改 Windows 启动快捷方式或创建 macOS / Linux 启动器，加入 `--remote-debugging-port=0`。调试接口有较高权限，请勿向网络开放。使用 `--no-shortcut` 可跳过启动器变更，完整主题仍需可用的本机调试连接。
-- 这是独立项目，尚未确认 Google 对该接入方式的许可。使用前请核对 [Antigravity 条款](https://antigravity.google/terms/) 和组织规定。不启用独立壳时可单独选择 `themes/` 中的轻装预设，完整动态效果需另行验证。
-- 默认启用 GitHub 发行检查，可在设置中关闭后台检查。旧 V2 包只自动更新验签覆盖的 DLC。外壳替换还需要已签的外层摘要。Borealis 会在本机处理宿主界面状态，头像可能使用宿主提供的图片地址。
-- 运行 `node tools/diagnose.mjs` 可查看离线包检查结果。先在本机预览，再决定是否分享。不要发送完整配置、聊天、账号、调试日志或未遮挡的截图。遇到安全软件警告请暂停安装、核对来源和摘要，勿关闭防护。
+> **独立运行说明（Beta）**：独立模式通过仅限本机的调试端口连接工作窗口（`--remote-debugging-port=0`，可用 `--no-shortcut` 跳过快捷方式修改），并支持在快捷设置中随时关闭 GitHub 更新检查；亦可仅选用 `themes/` 轻装预设。隐私、验签与离线诊断（`node tools/diagnose.mjs`）边界详见 [**SECURITY.md**](./SECURITY.md)。
 
 ### 方式一 · 独立运行（无需安装 Obsidian Prism）
 1. 从 GitHub Releases 下载 `borealis-v0.2.4.zip` 并解压到本地目录。

@@ -41,7 +41,7 @@ To stay focused, fast, and maintainable, Borealis intentionally does **not** inc
 
 ## 4. Security, Hygiene & Quality Gates
 
-The [offline review build](../docs/health-review.md) keeps unsigned changes separate from the signed release. Each factory precedes its consumer in the candidate entry list. The updater accepts outer replacements only when the V2 manifest binds every eligible path and digest in integrity.outerFiles. Legacy V2 manifests authorize DLC updates alone.
+The offline candidate pipeline (`npm run build` / `build/candidate.mjs` → `dist/health/prism-dlc/`) keeps unsigned `src/` changes strictly separate from the signed `prism-dlc/` release snapshot. Each factory script precedes its consumer in the candidate entry list, and `npm run health` checks privacy and dependency guardrails. The updater accepts outer replacements only when the V2 manifest binds every eligible path and digest in `integrity.outerFiles`; legacy V2 manifests authorize DLC updates alone. See [SECURITY.md](../SECURITY.md) for local trust boundaries.
 
 Every change passes `npm test` (`tests/run-all.mjs`) and `npm run pack` before release:
 
