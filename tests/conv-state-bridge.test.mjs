@@ -5,14 +5,16 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
+import { readDlcGroup } from './dlc-group-reader.mjs';
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 const UP_PATH = path.resolve(ROOT_DIR, 'prism-dlc', 'borealis-user-profile.js');
 const IS_PATH = path.resolve(ROOT_DIR, 'prism-dlc', 'borealis-icons-status.js');
 const TEST_PATH = __filename;
-const UP_CODE = fs.readFileSync(UP_PATH, 'utf8');
-const IS_CODE = fs.readFileSync(IS_PATH, 'utf8');
+const UP_CODE = readDlcGroup('borealis-user-profile.js');
+const IS_CODE = readDlcGroup('borealis-icons-status.js');
 
 function splitTopLevel(str,d){const o=[];let dp=0,q='',c='';for(let i=0;i<str.length;i++){const ch=str[i];if(q){c+=ch;if(ch===q&&str[i-1]!=='\\')q='';continue;}if(ch==='"'||ch==="'"){q=ch;c+=ch;continue;}if(ch==='('||ch==='[')dp++;else if(ch===')'||ch===']')dp=Math.max(0,dp-1);if(ch===d&&!dp){if(c.trim())o.push(c.trim());c='';continue;}c+=ch;}if(c.trim())o.push(c.trim());return o;}
 function matchCompound(el,raw){if(!el||el.nodeType!==1)return false;const s=raw.trim();if(!s)return false;if(s==='*')return true;let i=0;while(i<s.length){const ch=s[i];if(ch==='#'){const m=s.slice(i+1).match(/^[A-Za-z0-9_-]+/);if(!m||el.id!==m[0])return false;i+=1+m[0].length;}else if(ch==='.'){const m=s.slice(i+1).match(/^[A-Za-z0-9_-]+/);if(!m||!el.classList.contains(m[0]))return false;i+=1+m[0].length;}else if(ch==='['){const end=s.indexOf(']',i+1);if(end<0)return false;const m=s.slice(i+1,end).trim().match(/^([^\s=*^$|~]+)(?:\s*(\*=|\^=|\$=|=)\s*(?:"([^"]*)"|'([^']*)'|([^\s\]]+))(?:\s+([iI]))?)?$/);if(!m)return false;const av=el.getAttribute(m[1]);if(av===null)return false;if(m[2]){const e=m[3]??m[4]??m[5]??'',a=m[6]?av.toLowerCase():av,b=m[6]?e.toLowerCase():e;if((m[2]==='='&&a!==b)||(m[2]==='*='&&!a.includes(b))||(m[2]==='^='&&!a.startsWith(b))||(m[2]==='$='&&!a.endsWith(b)))return false;}i=end+1;}else if(ch===':'){const m=s.slice(i+1).match(/^([a-z-]+)\(/i);if(!m)return false;const nm=m[1].toLowerCase();let p=i+1+m[0].length,dp=1;while(p<s.length&&dp>0){if(s[p]==='(')dp++;else if(s[p]===')')dp--;p++;}const arg=s.slice(i+1+m[0].length,p-1);if((nm==='not'&&matchesSelector(el,arg))||(nm==='is'&&!matchesSelector(el,arg)))return false;i=p;}else{const m=s.slice(i).match(/^[A-Za-z0-9_-]+/);if(!m||el.tagName.toLowerCase()!==m[0].toLowerCase())return false;i+=m[0].length;}}return true;}

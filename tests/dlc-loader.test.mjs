@@ -60,11 +60,11 @@ function signTestManifest(filesObj, version = '1.0.0') {
   return { manifest, pubRaw };
 }
 
-test('real prism-dlc passes Ed25519 V2 verification with 47/47 SHA-256 intact', () => {
+test('real prism-dlc passes Ed25519 V2 verification with 71/71 SHA-256 intact', () => {
   const res = verifyDlcDirectory(REAL_DLC_DIR);
   assert.equal(res.ok, true, `expected ok=true, got reason=${res.reason}`);
   assert.equal(res.version, EXPECTED_DLC_VERSION);
-  assert.equal(res.filesMap.size, 47);
+  assert.equal(res.filesMap.size, 71);
   assert.equal(res.manifest.integrity.sigVersion, 2);
 });
 

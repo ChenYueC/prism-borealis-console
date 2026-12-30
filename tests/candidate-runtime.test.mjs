@@ -37,7 +37,7 @@ test('replay renderer and controller behavior on the offline build', t => {
       write('prism-dlc/' + file, tail ? Buffer.concat([buf, tail]) : buf);
     }
   }
-  for (const rel of ['tests/home-runtime-fixture.mjs', 'standalone/standalone-shim.js', 'standalone/constants.mjs', 'standalone/config-store.mjs']) {
+  for (const rel of ['tests/dlc-group-reader.mjs', 'tests/home-runtime-fixture.mjs', 'standalone/standalone-shim.js', 'standalone/constants.mjs', 'standalone/config-store.mjs']) {
     write(rel, fs.readFileSync(new URL('../' + rel, import.meta.url)));
   }
   const paths = suites.map(name => 'tests/' + name + '.test.mjs');

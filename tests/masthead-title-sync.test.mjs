@@ -5,6 +5,8 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
+import { readDlcGroup } from './dlc-group-reader.mjs';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const MH_PATH = path.join(ROOT, 'prism-dlc', 'borealis-session-masthead.js');
@@ -12,7 +14,7 @@ const TEST_PATH = path.join(ROOT, 'tests', 'masthead-title-sync.test.mjs');
 const MAX_BYTES = 40 * 1024;
 
 function readMasthead() {
-  return fs.readFileSync(MH_PATH, 'utf8');
+  return readDlcGroup('borealis-session-masthead.js');
 }
 
 function makeFakeEnv() {

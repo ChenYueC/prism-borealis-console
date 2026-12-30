@@ -5,6 +5,8 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
+import { readDlcGroup } from './dlc-group-reader.mjs';
+
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DLC_DIR = path.join(ROOT_DIR, 'prism-dlc');
 const BUS_PATH = path.join(DLC_DIR, 'borealis-bus-router.js');
@@ -12,7 +14,11 @@ const CEL_PATH = path.join(DLC_DIR, 'borealis-celebrate-fx.js');
 const HOST_CSS_PATH = path.join(DLC_DIR, 'borealis-styles-host-native.css');
 const SELF_PATH = fileURLToPath(import.meta.url);
 
-const readText = (p) => fs.readFileSync(p, 'utf8');
+const readText = (p) => {
+  const rel = path.relative(DLC_DIR, p).split(path.sep).join('/');
+  if (rel && !rel.startsWith('..') && !path.isAbsolute(rel)) return readDlcGroup(rel, DLC_DIR);
+  return fs.readFileSync(p, 'utf8');
+};
 
 function splitTop(str, sep) {
   const out = [];
@@ -624,23 +630,25 @@ test('celebrate-fx: pointerover fast-bails with 0 closest() calls when idle or o
 });
 
 test('borealis-styles-host-native.css: stays <= 40,960 B, pure ASCII, 0 :has(, balanced delimiters, and enforces lower rightmost :is() ratchet', () => {
-  const buf = fs.readFileSync(HOST_CSS_PATH);
-  const css = buf.toString('utf8');
-  assert.ok(buf.length <= 40960, `host-native.css exceeds 40,960 B (${buf.length} B)`);
-  assert.equal(buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf, false, 'UTF-8 BOM forbidden');
-  assert.equal(/\r\n/.test(css), false, 'CRLF forbidden');
-  assert.equal(/[^\x00-\x7f]/.test(css), false, 'CSS must be 100% pure ASCII');
-  assert.equal(/:has\s*\(/.test(css), false, 'CSS must contain 0 :has(');
-
-  // Balanced delimiters check
-  const stack = [];
-  const pairs = { '}': '{', ')': '(', ']': '[' };
-  for (let i = 0; i < css.length; i += 1) {
-    const ch = css[i];
-    if (ch === '{' || ch === '(' || ch === '[') stack.push(ch);
-    else if (pairs[ch]) assert.equal(stack.pop(), pairs[ch], `unbalanced ${ch} at offset ${i}`);
+  const sheetPaths = [HOST_CSS_PATH, path.join(DLC_DIR, 'borealis-styles-host-native-continued.css')].filter((p) => fs.existsSync(p));
+  for (const sp of sheetPaths) {
+    const buf = fs.readFileSync(sp);
+    const part = buf.toString('utf8');
+    assert.ok(buf.length <= 40960, `${path.basename(sp)} exceeds 40,960 B (${buf.length} B)`);
+    assert.equal(buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf, false, 'UTF-8 BOM forbidden');
+    assert.equal(/\r\n/.test(part), false, 'CRLF forbidden');
+    assert.equal(/[^\x00-\x7f]/.test(part), false, 'CSS must be 100% pure ASCII');
+    assert.equal(/:has\s*\(/.test(part), false, 'CSS must contain 0 :has(');
+    const stack = [];
+    const pairs = { '}': '{', ')': '(', ']': '[' };
+    for (let i = 0; i < part.length; i += 1) {
+      const ch = part[i];
+      if (ch === '{' || ch === '(' || ch === '[') stack.push(ch);
+      else if (pairs[ch]) assert.equal(stack.pop(), pairs[ch], `unbalanced ${ch} in ${path.basename(sp)} at offset ${i}`);
+    }
+    assert.equal(stack.length, 0, `unclosed delimiter in ${path.basename(sp)}`);
   }
-  assert.equal(stack.length, 0, 'unclosed delimiter in host-native.css');
+  const css = readText(HOST_CSS_PATH);
 
   // Slice markers intact and balanced
   for (const tag of ['POP', 'SET', 'WS', 'AUX']) {

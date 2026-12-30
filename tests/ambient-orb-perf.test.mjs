@@ -4,9 +4,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 
+import { readDlcGroup } from './dlc-group-reader.mjs';
+
 const ROOT_DIR = path.resolve(import.meta.dirname, '..');
 const DLC_DIR = path.join(ROOT_DIR, 'prism-dlc');
-const readDlc = (name) => fs.readFileSync(path.join(DLC_DIR, name), 'utf8');
+const readDlc = (name) => readDlcGroup(name, DLC_DIR);
+const readDlcRaw = (name) => fs.readFileSync(path.join(DLC_DIR, name), 'utf8');
 
 function splitTopLevel(str, sep) {
   const out = [];
@@ -849,7 +852,7 @@ test('target files obey 40960 B budget, zero home CSS leakage outside HOME slice
     'borealis-icon-kit.js',
   ];
   for (const name of targets) {
-    const raw = readDlc(name);
+    const raw = readDlcRaw(name);
     const bytes = Buffer.byteLength(raw, 'utf8');
     assert.ok(bytes <= 40960, `${name} exceeds 40960 B (${bytes} B)`);
     assert.ok(!raw.startsWith('\uFEFF'), `${name} must not have UTF-8 BOM`);
@@ -860,7 +863,7 @@ test('target files obey 40960 B budget, zero home CSS leakage outside HOME slice
 
   // Verify zero non-HOME CSS slices reference home-only custom properties
   for (const f of fs.readdirSync(DLC_DIR).filter((x) => x.endsWith('.css') && x !== 'borealis-styles-home.css')) {
-    const stripped = readDlc(f).replace(/\/\*!@BR_HOME_S\*\/[\s\S]*?\/\*!@BR_HOME_E\*\//g, '');
+    const stripped = readDlcRaw(f).replace(/\/\*!@BR_HOME_S\*\/[\s\S]*?\/\*!@BR_HOME_E\*\//g, '');
     const leak = stripped.match(/var\(--(?:h[123bcphtr]|hrp|hrc|hrcs|hrcsh|hrch|h-ws|h-dr|h-ab|h-ai|h-cs|h-co|h-sa|h-bb|h-bh|h-bi|ag-borealis-home-)[^)]*\)/g);
     assert.equal(leak, null, `${f} must not reference home-only vars outside HOME slice`);
   }

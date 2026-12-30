@@ -6,7 +6,24 @@ import vm from 'node:vm';
 
 const ROOT_DIR = path.resolve(import.meta.dirname, '..');
 const DLC_DIR = path.join(ROOT_DIR, 'prism-dlc');
-const readDlc = (name) => fs.readFileSync(path.join(DLC_DIR, name), 'utf8');
+// Keep self-contained so build/lab.mjs can execute this test file in an isolated temp workspace.
+const WORKSPACE_FACTORIES = {
+  'borealis-action-orb.js': 'borealis-orb-gestures.js',
+  'borealis-ambient-stage.js': 'borealis-ambient-field.js',
+  'borealis-conversation-fx.js': 'borealis-conversation-shapes.js',
+  'borealis-swarm-glyphs.js': 'borealis-swarm-drawing.js',
+  'borealis-session-masthead.js': 'borealis-masthead-fields.js',
+  'borealis-workspace-fx.js': 'borealis-workspace-transitions.js',
+  'borealis-client.js': 'borealis-client-bindings.js',
+};
+const readDlc = (name) => {
+  const factory = WORKSPACE_FACTORIES[name];
+  const factoryPath = factory ? path.join(DLC_DIR, factory) : '';
+  if (factoryPath && fs.existsSync(factoryPath)) {
+    return `${fs.readFileSync(factoryPath, 'utf8')}\n${fs.readFileSync(path.join(DLC_DIR, name), 'utf8')}`;
+  }
+  return fs.readFileSync(path.join(DLC_DIR, name), 'utf8');
+};
 
 function splitTop(str, sep) {
   const out = [];

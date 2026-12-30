@@ -67,15 +67,20 @@ export function candidate() {
   const groups = {};
   const used = new Set();
   const logicalStyles = new Map();
+  const baselineStyles = {};
+  const factoryFiles = new Set(Object.values(factories).map(name => 'borealis-' + name + '.js'));
   for (const key of Object.keys(entry.styles)) {
-    entry.styles[key] = entry.styles[key].flatMap(file => {
+    const baseStyleList = entry.styles[key].filter(file => !file.endsWith('-continued.css'));
+    baselineStyles[key] = baseStyleList;
+    entry.styles[key] = baseStyleList.flatMap(file => {
       const chunks = divideStyle(file, readSource(file, used));
       logicalStyles.set(file, Buffer.concat(chunks.map(([, data]) => data)));
       for (const [name, buf] of chunks) files.set(name, buf);
       return chunks.map(([name]) => name);
     });
   }
-  entry.scripts = entry.scripts.flatMap(file => {
+  const baseScripts = entry.scripts.filter(file => !factoryFiles.has(file));
+  entry.scripts = baseScripts.flatMap(file => {
     const name = file.slice('borealis-'.length, -3);
     const factory = factories[name];
     const paths = factory ? ['borealis-' + factory + '.js', file] : [file];
@@ -90,7 +95,7 @@ export function candidate() {
     if (!used.has(name)) throw new Error('Orphan source ' + name);
   }
   const css = splitBorealisCss({ entry }, files);
-  const baseline = splitBorealisCss(manifest, logicalStyles);
+  const baseline = splitBorealisCss({ entry: { styles: baselineStyles } }, logicalStyles);
   // The host trims each core piece. Splitting can remove empty lines between rules.
   const routed = text => text.replace(/}\n{2,}(?=html\[)/g, '}\n');
   if (routed(css) !== routed(baseline)) throw new Error('CSS routing or bytes changed');

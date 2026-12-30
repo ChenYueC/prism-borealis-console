@@ -5,12 +5,14 @@ import vm from 'node:vm';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { readDlcGroup } from './dlc-group-reader.mjs';
+
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HOST_NATIVE_CSS_PATH = path.join(ROOT_DIR, 'prism-dlc', 'borealis-styles-host-native.css');
 const ICON_KIT_JS_PATH = path.join(ROOT_DIR, 'prism-dlc', 'borealis-icon-kit.js');
 
-const hostNativeCss = () => fs.readFileSync(HOST_NATIVE_CSS_PATH, 'utf8');
-const iconKitJs = () => fs.readFileSync(ICON_KIT_JS_PATH, 'utf8');
+const hostNativeCss = () => readDlcGroup('borealis-styles-host-native.css');
+const iconKitJs = () => readDlcGroup('borealis-icon-kit.js');
 
 function extractSection(css, startMarker, endMarker) {
   const i0 = css.indexOf(startMarker);
@@ -41,7 +43,7 @@ test('#17: Settings switches exclude .bg-primary override and reset Tailwind v4 
 
 test('#18: Settings sidebar maps v2.43.0 Usage screen and avoids double-gap on .ag-br-kit-lead', () => {
   const js = iconKitJs();
-  const screensMatch = js.match(/const NAV_SCREENS = Object\.freeze\(\{([\s\S]*?)\}\);/);
+  const screensMatch = js.match(/const NAV_SCREENS\s*=\s*Object\.freeze\(\{([\s\S]*?)\}\)/);
   assert.ok(screensMatch, 'missing NAV_SCREENS map in borealis-icon-kit.js');
   assert.match(
     screensMatch[1],

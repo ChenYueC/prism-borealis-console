@@ -5,20 +5,22 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
+import { readDlcGroup } from './dlc-group-reader.mjs';
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 const DLC_DIR = path.join(ROOT_DIR, 'prism-dlc');
 
-const HOST_CSS = fs.readFileSync(path.join(DLC_DIR, 'borealis-styles-host-native.css'), 'utf8');
-const COMP_CSS = fs.readFileSync(path.join(DLC_DIR, 'borealis-styles-composer.css'), 'utf8');
-const WS_CSS = fs.readFileSync(path.join(DLC_DIR, 'borealis-styles-workspace.css'), 'utf8');
-const SB_CSS = fs.readFileSync(path.join(DLC_DIR, 'borealis-styles-sidebar.css'), 'utf8');
-const HOME_CSS = fs.readFileSync(path.join(DLC_DIR, 'borealis-styles-home.css'), 'utf8');
-const TOKENS_CSS = fs.readFileSync(path.join(DLC_DIR, 'borealis-styles-tokens.css'), 'utf8');
-const ADDONS_CSS = fs.readFileSync(path.join(DLC_DIR, 'borealis-styles-prism-addons.css'), 'utf8');
-const BUS_JS = fs.readFileSync(path.join(DLC_DIR, 'borealis-bus-router.js'), 'utf8');
-const QS_JS = fs.readFileSync(path.join(DLC_DIR, 'borealis-quick-settings.js'), 'utf8');
+const HOST_CSS = readDlcGroup('borealis-styles-host-native.css', DLC_DIR);
+const COMP_CSS = readDlcGroup('borealis-styles-composer.css', DLC_DIR);
+const WS_CSS = readDlcGroup('borealis-styles-workspace.css', DLC_DIR);
+const SB_CSS = readDlcGroup('borealis-styles-sidebar.css', DLC_DIR);
+const HOME_CSS = readDlcGroup('borealis-styles-home.css', DLC_DIR);
+const TOKENS_CSS = readDlcGroup('borealis-styles-tokens.css', DLC_DIR);
+const ADDONS_CSS = readDlcGroup('borealis-styles-prism-addons.css', DLC_DIR);
+const BUS_JS = readDlcGroup('borealis-bus-router.js', DLC_DIR);
+const QS_JS = readDlcGroup('borealis-quick-settings.js', DLC_DIR);
 
 function createQsEnv() {
   const timers = new Map();

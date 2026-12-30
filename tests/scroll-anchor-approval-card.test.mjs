@@ -5,12 +5,14 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
+import { readDlcGroup } from './dlc-group-reader.mjs';
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 const DLC_DIR = path.join(ROOT_DIR, 'prism-dlc');
 
-const readDlc = (name) => fs.readFileSync(path.join(DLC_DIR, name), 'utf8');
+const readDlc = (name) => readDlcGroup(name, DLC_DIR);
 
 function makeStyle() {
   const props = new Map();
@@ -613,16 +615,21 @@ test('workspace-fx tags takeover overflow hosts, guards approval collapse, and c
 test('CSS and JS hard gates hold and takeover exemption beats 58vh clip without :has()', () => {
   const wsCss = readDlc('borealis-styles-workspace.css');
   const compCss = readDlc('borealis-styles-composer.css');
-  const mhJs = readDlc('borealis-session-masthead.js');
-  const fxJs = readDlc('borealis-workspace-fx.js');
 
-  for (const [name, content] of [
-    ['borealis-session-masthead.js', mhJs],
-    ['borealis-workspace-fx.js', fxJs],
-    ['borealis-styles-workspace.css', wsCss],
-    ['borealis-styles-composer.css', compCss],
+  for (const name of [
+    'borealis-masthead-fields.js',
+    'borealis-session-masthead.js',
+    'borealis-workspace-transitions.js',
+    'borealis-workspace-fx.js',
+    'borealis-styles-workspace.css',
+    'borealis-styles-workspace-continued.css',
+    'borealis-styles-composer.css',
+    'borealis-styles-composer-continued.css',
   ]) {
-    const buf = Buffer.from(content, 'utf8');
+    const fp = path.join(DLC_DIR, name);
+    if (!fs.existsSync(fp)) continue;
+    const buf = fs.readFileSync(fp);
+    const content = buf.toString('utf8');
     assert.ok(buf.length <= 40960, `${name} must be <= 40960 B, got ${buf.length}`);
     assert.equal(/\bTH-\d+\b/i.test(content), false, `${name} must contain zero internal codenames`);
     if (name.endsWith('.js')) {

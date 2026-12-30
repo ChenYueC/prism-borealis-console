@@ -5,9 +5,11 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
+import { readDlcGroup } from './dlc-group-reader.mjs';
+
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DLC_DIR = path.join(ROOT_DIR, 'prism-dlc');
-const readDlc = (name) => fs.readFileSync(path.join(DLC_DIR, name), 'utf8');
+const readDlc = (name) => readDlcGroup(name, DLC_DIR);
 const readDlcBuf = (name) => fs.readFileSync(path.join(DLC_DIR, name));
 
 function mkEl(tag = 'div', attrs = {}, ownerDocument = null) {

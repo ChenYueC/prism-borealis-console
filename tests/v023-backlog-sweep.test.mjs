@@ -11,9 +11,11 @@ import {
   sanitizeBorealisPrefs,
 } from '../standalone/config-store.mjs';
 
+import { readDlcGroup } from './dlc-group-reader.mjs';
+
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DLC_DIR = path.join(ROOT_DIR, 'prism-dlc');
-const readDlc = (rel) => fs.readFileSync(path.join(DLC_DIR, rel), 'utf8');
+const readDlc = (rel) => readDlcGroup(rel, DLC_DIR);
 const readRoot = (rel) => fs.readFileSync(path.join(ROOT_DIR, rel), 'utf8');
 
 class MiniStyle {
@@ -808,8 +810,7 @@ test('hotfix regression: borealis-client runs scoped qPS, setHomePreset, and ste
   assert.equal(routerDestroyed, 1, 'client destroy() must invoke busRouter.destroy()');
 
   // 4) bus-router destroy() source reset check
-  const destroySlice = busJs.slice(busJs.indexOf('destroy() {'));
-  assert.ok(destroySlice.includes('exitRetry.pop = 0;'), 'bus-router destroy() must reset exitRetry.pop = 0');
+  assert.match(busJs, /destroy\(\)\s*\{[\s\S]*?exitRetry\.pop\s*=\s*0/, 'bus-router destroy() must reset exitRetry.pop = 0');
 });
 
 test('themePrefs persistence dual-track: official __agPrismThemePackSetPref RPC + currentThemePrefs merge vs standalone patch-batch fallback', () => {

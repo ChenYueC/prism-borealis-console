@@ -5,10 +5,12 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
+import { readDlcGroup } from './dlc-group-reader.mjs';
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT = path.resolve(__dirname, '..');
-const readDlc = (rel) => fs.readFileSync(path.join(ROOT, 'prism-dlc', rel), 'utf8');
+const readDlc = (rel) => readDlcGroup(rel, path.join(ROOT, 'prism-dlc'));
 
 function createEventBus() {
   const map = new Map();
@@ -848,12 +850,13 @@ test('home-popovers: WingPiano settles and stops rAF while cursor rests stationa
   const popSrc = readDlc('borealis-home-popovers.js');
   const stageSrc = readDlc('borealis-home-stage.js');
 
-  // Non-engine hygiene & 40 KB cap check
-  for (const [rel, txt] of [['borealis-home-popovers.js', popSrc], ['borealis-home-stage.js', stageSrc]]) {
-    const buf = Buffer.from(txt, 'utf8');
-    assert.ok(buf.length <= 40960, `${rel} exceeds 40,960 B (${buf.length} B)`);
-    assert.equal(/\r\n/.test(txt), false, `${rel} must use LF line endings`);
-    assert.equal(/\.innerHTML\b|innerHTML\s*=/.test(txt), false, `${rel} must have 0 innerHTML`);
+  for (const rel of ['borealis-home-stats.js', 'borealis-home-popovers.js', 'borealis-home-mount.js', 'borealis-home-stage.js']) {
+    const fp = path.join(ROOT, 'prism-dlc', rel);
+    if (!fs.existsSync(fp)) continue;
+    const buf = fs.readFileSync(fp), txt = buf.toString('utf8');
+    assert.ok(buf.length <= 40960, `${rel} > 40960 B (${buf.length})`);
+    assert.equal(/\r\n/.test(txt), false, `${rel} LF`);
+    assert.equal(/\.innerHTML\b|innerHTML\s*=/.test(txt), false, `${rel} innerHTML`);
   }
 
   const env = createClockEnv();

@@ -69,7 +69,7 @@ test('pack-release builds single cross-platform ZIP passing both standalone and 
     const extracted = extractDlcEntriesFromZip(parsed.entries);
     assert.equal(extracted.ok, true);
     assert.equal(extracted.mode, 'nested-prism-dlc');
-    assert.equal(extracted.entries.length, 48);
+    assert.equal(extracted.entries.length, 72);
 
     const verified = verifyDlcZipEntries(parsed.entries);
     assert.equal(verified.ok, true, `DLC verification failed: ${verified.reason}`);

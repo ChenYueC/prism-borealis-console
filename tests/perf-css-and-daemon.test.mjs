@@ -17,16 +17,23 @@ import {
 import { canonicalJson, splitBorealisCss } from '../standalone/dlc-loader.mjs';
 import { createStandaloneDaemon } from '../standalone/main.mjs';
 
+import { readDlcGroup } from './dlc-group-reader.mjs';
+
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DLC_DIR = path.join(ROOT_DIR, 'prism-dlc');
 const SELF_PATH = fileURLToPath(import.meta.url);
 
 const OWNED_CSS = [
   'prism-dlc/borealis-styles-islands.css',
+  'prism-dlc/borealis-styles-islands-continued.css',
   'prism-dlc/borealis-styles-prism-addons.css',
+  'prism-dlc/borealis-styles-prism-addons-continued.css',
   'prism-dlc/borealis-styles-motion.css',
+  'prism-dlc/borealis-styles-motion-continued.css',
   'prism-dlc/borealis-styles-composer.css',
+  'prism-dlc/borealis-styles-composer-continued.css',
   'prism-dlc/borealis-styles-sidebar.css',
+  'prism-dlc/borealis-styles-sidebar-continued.css',
   'prism-dlc/borealis-styles-living.css',
 ];
 
@@ -38,6 +45,7 @@ const OWNED_DAEMON = [
 ];
 
 const readRel = (rel) => fs.readFileSync(path.join(ROOT_DIR, rel), 'utf8');
+const readDlcCss = (rel) => readDlcGroup(rel.replace(/^prism-dlc\//, ''), DLC_DIR);
 
 function splitTop(str, sep) {
   const out = [];
@@ -213,7 +221,7 @@ function createSignedTempDlc(dlcDir, version = '0.2.4-perf.1') {
 }
 
 test('CSS Part A1: islands.css gates .hv4-wavy-svg infinite animation to open Quotas island only', () => {
-  const css = readRel('prism-dlc/borealis-styles-islands.css');
+  const css = readDlcCss('prism-dlc/borealis-styles-islands.css');
   const baseLine = css.split('\n').find((l) => l.startsWith('.hv4-wavy-svg{')) || '';
   assert.ok(baseLine.length > 0, 'base .hv4-wavy-svg rule must exist');
   assert.equal(/animation\s*:/.test(baseLine), false, 'closed .hv4-wavy-svg must not declare infinite animation');
@@ -227,7 +235,7 @@ test('CSS Part A1: islands.css gates .hv4-wavy-svg infinite animation to open Qu
 });
 
 test('CSS Part A2: motion.css unwraps nested :is(.sc-a,.sc-p...) and swarm-glyph wrappers out of universal_rules_', () => {
-  const css = readRel('prism-dlc/borealis-styles-motion.css');
+  const css = readDlcCss('prism-dlc/borealis-styles-motion.css');
   assert.ok(css.includes('.ag-br-sculpt-svg{transition:transform .28s var(--S,var(--b-sp));.sc-a,.sc-p{'));
   assert.ok(css.includes('.ag-br-swarm-glyph-wrap,.ag-br-swarm-glyph-slot{transition:color .65s var(--an);'));
   assert.equal(css.includes(':is(.ag-br-swarm-glyph-wrap,.ag-br-swarm-glyph-slot)'), false);
@@ -242,11 +250,12 @@ test('CSS Part A2: motion.css unwraps nested :is(.sc-a,.sc-p...) and swarm-glyph
 
 test('CSS Part A3: composer.css uses [data-bh-cp] and eliminates universal_rules_ on takeover rules', () => {
   const busJs = readRel('prism-dlc/borealis-bus-router.js');
-  assert.ok(
-    busJs.includes("['bh-cp', '[data-testid=\"agent-input-box\"],[data-testid=\"subagent-tab-composer\"],#antigravity\\\\.agentSidePanelInputBox']"),
+  assert.match(
+    busJs,
+    /\['bh-cp',\s*'\[data-testid="agent-input-box"\],\[data-testid="subagent-tab-composer"\],#antigravity\\\\\.agentSidePanelInputBox'\]/,
     'borealis-bus-router.js must stamp [data-bh-cp] on all 3 composer roots',
   );
-  const css = readRel('prism-dlc/borealis-styles-composer.css');
+  const css = readDlcCss('prism-dlc/borealis-styles-composer.css');
   assert.ok(css.includes('&[data-ag-borealis-polarity]:not([data-ag-borealis-home-active="1"]) [data-bh-cp]{'));
   assert.ok(css.includes('&:not([data-ag-borealis-home-active="1"]) [data-bh-cp]{[contenteditable="true"],[data-lexical-editor="true"],textarea{'));
   assert.equal(
@@ -263,7 +272,7 @@ test('CSS Part A3: composer.css uses [data-bh-cp] and eliminates universal_rules
 });
 
 test('CSS Part A4: sidebar.css eliminates all implicit multi-parent & and pure rightmost :is() universal_rules_', () => {
-  const css = readRel('prism-dlc/borealis-styles-sidebar.css');
+  const css = readDlcCss('prism-dlc/borealis-styles-sidebar.css');
   const audit = auditCssUniversalRules(css);
   assert.equal(audit.multiParentAmp.length, 0, `sidebar.css must have 0 implicit multi-parent & rules, got: ${audit.multiParentAmp.join(' | ')}`);
   assert.equal(audit.pureRmIs.length, 0, `sidebar.css must have 0 pure rightmost :is() rules, got: ${audit.pureRmIs.join(' | ')}`);
@@ -273,8 +282,8 @@ test('CSS Part A4: sidebar.css eliminates all implicit multi-parent & and pure r
 });
 
 test('CSS Part A5: prism-addons.css narrows .no-transitions (0 *), drops multi-parent &, and isolates AUX app-region rule in /*!@BR_AUX_S*/', () => {
-  const addonsCss = readRel('prism-dlc/borealis-styles-prism-addons.css');
-  const livingCss = readRel('prism-dlc/borealis-styles-living.css');
+  const addonsCss = readDlcCss('prism-dlc/borealis-styles-prism-addons.css');
+  const livingCss = readDlcCss('prism-dlc/borealis-styles-living.css');
 
   // 0 universal * selectors in prism-addons.css
   const univStars = addonsCss.match(/(?:^|[{},;\s])\*(?=[\s{,:.\[#])/g) || [];

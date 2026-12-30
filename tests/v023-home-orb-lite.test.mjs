@@ -11,9 +11,11 @@ import {
   readStandaloneConfig,
 } from '../standalone/config-store.mjs';
 
+import { readDlcGroup } from './dlc-group-reader.mjs';
+
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DLC_DIR = path.join(ROOT_DIR, 'prism-dlc');
-const readDlc = (rel) => fs.readFileSync(path.join(DLC_DIR, rel), 'utf8');
+const readDlc = (rel) => readDlcGroup(rel, DLC_DIR);
 
 class MiniStyle {
   constructor() { this._m = new Map(); this.display = ''; }

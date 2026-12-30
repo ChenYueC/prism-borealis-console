@@ -5,15 +5,17 @@ import vm from 'node:vm';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { readDlcGroup } from './dlc-group-reader.mjs';
+
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DLC_DIR = path.join(ROOT_DIR, 'prism-dlc');
 const BUS_PATH = path.join(DLC_DIR, 'borealis-bus-router.js');
 const SB_CSS_PATH = path.join(DLC_DIR, 'borealis-styles-sidebar.css');
 const IS_PATH = path.join(DLC_DIR, 'borealis-icons-status.js');
 
-const readBus = () => fs.readFileSync(BUS_PATH, 'utf8');
-const readSbCss = () => fs.readFileSync(SB_CSS_PATH, 'utf8');
-const readIs = () => fs.readFileSync(IS_PATH, 'utf8');
+const readBus = () => readDlcGroup('borealis-bus-router.js', DLC_DIR);
+const readSbCss = () => readDlcGroup('borealis-styles-sidebar.css', DLC_DIR);
+const readIs = () => readDlcGroup('borealis-icons-status.js', DLC_DIR);
 
 class StyleBag {
   constructor() { this._m = new Map(); }

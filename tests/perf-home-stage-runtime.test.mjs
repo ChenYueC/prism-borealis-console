@@ -5,9 +5,11 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
+import { readDlcGroup } from './dlc-group-reader.mjs';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
-const readDlc = (rel) => fs.readFileSync(path.join(ROOT, 'prism-dlc', rel), 'utf8');
+const readDlc = (rel) => readDlcGroup(rel, path.join(ROOT, 'prism-dlc'));
 
 import { createRuntimeEnv } from './home-runtime-fixture.mjs';
 

@@ -5,10 +5,12 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
+import { readDlcGroup } from './dlc-group-reader.mjs';
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DLC_DIR = path.join(path.resolve(__dirname, '..'), 'prism-dlc');
-const readDlc = (n) => fs.readFileSync(path.join(DLC_DIR, n), 'utf8');
+const readDlc = (n) => readDlcGroup(n, DLC_DIR);
 
 function splitTop(str, sep) {
   const out = [];

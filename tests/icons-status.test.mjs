@@ -5,11 +5,13 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
+import { readDlcGroup } from './dlc-group-reader.mjs';
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 const SCRIPT_PATH = path.resolve(ROOT_DIR, 'prism-dlc', 'borealis-icons-status.js');
-const SCRIPT_CODE = fs.readFileSync(SCRIPT_PATH, 'utf8');
+const SCRIPT_CODE = readDlcGroup('borealis-icons-status.js');
 
 function splitTopLevel(str, delim) {
   const out = [];
