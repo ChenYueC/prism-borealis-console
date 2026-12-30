@@ -613,6 +613,7 @@
     PV0 = '.surface-composer',
     PV1 = DT('agent-input-box'),
     PV_SEL = `${PV0},${PV1}`,
+    PV_CV = `${DT('conversation-view')},${DT('subagent-tab-conversation')}`,
     MT_SEL = DT('model-selector-trigger'),
     PV_A = 'data-ag-br-pv-open';
   const CHIP_A = 'tone,vis,first,fold,fold-tok,live,sp,cl,hc,ttft'.split(',').map(k => `data-br-${k}`),
@@ -623,9 +624,13 @@
         nx = [];
       if (on) {
         const p0 = h.closest?.(PV0),
-          p1 = h.closest?.(PV1);
+          p1 = h.closest?.(PV1),
+          base = p1 || p0,
+          cv = base?.closest?.(PV_CV),
+          p2 = base?.closest?.('.z-10');
         if (p0) nx.push(p0);
         if (p1 && p1 !== p0) nx.push(p1);
+        if (p2 && p2 !== p0 && p2 !== p1 && (!cv || cv.contains?.(p2))) nx.push(p2);
       }
       for (const n of prev) if (!nx.includes(n)) rmA(n, PV_A);
       for (const n of nx) setA(n, PV_A, !0);
