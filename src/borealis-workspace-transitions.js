@@ -98,8 +98,8 @@
       const tone = opts.tone === 'success' || opts.tone === 'warn' ? opts.tone : 'info',
         msg = String(opts.message || '').trim();
       if (!msg) return;
-      if (live.tHide) live.tHide = clrT(live.tHide);
-      if (live.tMorph) live.tMorph = clrT(live.tMorph);
+      if (live.hideTimer) live.hideTimer = clrT(live.hideTimer);
+      if (live.morphTimer) live.morphTimer = clrT(live.morphTimer);
       const shown = Boolean(live.toast && live.toast.isConnected);
       if (!live.toast) {
         live.toast = ap(mk(doc, 'div', 'ag-br-toast ag-br-toast-split', {
@@ -119,16 +119,16 @@
       if (te) te.textContent = msg;
       sa1(live.toast, 'data-phase', shown ? 'morphing' : 'entering');
       if (!isSusp()) {
-        live.tMorph = setTimeout(() => {
-          tms.delete(live.tMorph);
-          live.tMorph = 0;
+        live.morphTimer = setTimeout(() => {
+          tms.delete(live.morphTimer);
+          live.morphTimer = 0;
           if (live.toast && !live.dead) sa1(live.toast, 'data-phase', 'shown');
         }, shown ? 180 : 220);
-        tms.add(live.tMorph);
+        tms.add(live.morphTimer);
       } else sa1(live.toast, 'data-phase', 'shown');
-      live.tHide = setTimeout(() => {
-        tms.delete(live.tHide);
-        live.tHide = 0;
+      live.hideTimer = setTimeout(() => {
+        tms.delete(live.hideTimer);
+        live.hideTimer = 0;
         if (!live.toast || live.dead) return;
         sa1(live.toast, 'data-phase', 'exiting');
         const oid = setTimeout(() => {
@@ -140,7 +140,7 @@
         }, isSusp() ? 0 : 180);
         tms.add(oid);
       }, Math.max(1200, Number(opts.durationMs) || 2400));
-      tms.add(live.tHide);
+      tms.add(live.hideTimer);
     }
     mods.showBorealisToast = showBorealisToast;
     function fireBloom() {
@@ -353,25 +353,25 @@
       };
     }
     const cancelTrRaf = () => {
-      live.trGen += 1;
-      if (live.trRaf) {
-        root.cancelAnimationFrame?.(live.trRaf);
-        live.trRaf = 0;
+      live.generation += 1;
+      if (live.transitionFrame) {
+        root.cancelAnimationFrame?.(live.transitionFrame);
+        live.transitionFrame = 0;
       }
       for (const a of routeAnimations.splice(0)) a.cancel?.();
     };
     const dblRaf = fn => {
       cancelTrRaf();
-      const gen = live.trGen;
+      const gen = live.generation;
       if (typeof root.requestAnimationFrame !== 'function') {
         fn();
         return;
       }
-      live.trRaf = root.requestAnimationFrame(() => {
-        if (live.dead || gen !== live.trGen) return;
-        live.trRaf = root.requestAnimationFrame(() => {
-          live.trRaf = 0;
-          if (live.dead || gen !== live.trGen) return;
+      live.transitionFrame = root.requestAnimationFrame(() => {
+        if (live.dead || gen !== live.generation) return;
+        live.transitionFrame = root.requestAnimationFrame(() => {
+          live.transitionFrame = 0;
+          if (live.dead || gen !== live.generation) return;
           fn();
         });
       });
@@ -409,22 +409,22 @@
         } else if (ht.hasAttribute?.('data-ag-br-view')) ra(ht, 'data-ag-br-view');
       }
       if (!v.k || !v.el) {
-        if (live.trRaf) cancelTrRaf();
+        if (live.transitionFrame) cancelTrRaf();
         return;
       }
       if (v.h) root.__agPrismBorealisLastHomeActiveAt = Date.now();
-      if (!live.lKey) {
+      if (!live.route) {
         const recentH = !v.h && (Date.now() - (Number(root.__agPrismBorealisLastHomeActiveAt) || 0) < 2200 || Date.now() - (Number(root.__agPrismBorealisLastHomeSendAt) || 0) < 2200);
         if (!recentH) {
-          live.lKey = v.k;
-          live.lHome = v.h;
+          live.route = v.k;
+          live.wasHome = v.h;
           return v;
         }
-        live.lHome = true;
+        live.wasHome = true;
       }
-      if (v.k === live.lKey || early && !v.h && !v.cid && !live.lHome && live.lKey.startsWith('conv:')) return;
-      const fromH = live.lHome,
-        prevKey = live.lKey;
+      if (v.k === live.route || early && !v.h && !v.cid && !live.wasHome && live.route.startsWith('conv:')) return;
+      const fromH = live.wasHome,
+        prevKey = live.route;
       const lastSend = Math.max(live.lSend, Number(root.__agPrismBorealisLastHomeSendAt) || 0);
       const surge = fromH && !v.h ? mods.homeSurge?.getDebugState?.() : null;
       const surgeLive = surge?.active && surge.mode === 'send';
@@ -435,8 +435,8 @@
         cancelTrRaf();
         return v;
       }
-      live.lKey = v.k;
-      live.lHome = v.h;
+      live.route = v.k;
+      live.wasHome = v.h;
       cancelTrRaf();
       if (isSusp() || ga(ht, 'data-ag-cs-perf-mode') === 'performance') return v;
       const preset = ga(ht, 'data-ag-borealis-preset') || 'terracotta';

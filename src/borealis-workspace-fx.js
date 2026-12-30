@@ -69,26 +69,28 @@
     const tms = new Set(),
       ripSc = new WeakSet(),
       routeAnimations = [];
-    let dead = false,
-      lKey = isHomeVis(qs(doc, '.agy-home')) ? 'home' : '',
-      lHome = lKey === 'home',
-      lSend = 0,
-      lBloom = 0;
-    if (lHome) root.__agPrismBorealisLastHomeActiveAt = Date.now();
-    let tCnt = 0,
-      lMode = 'none',
-      sPill = null,
-      sLbl = null,
-      exitCnt = 0,
-      trRaf = 0,
-      trGen = 0;
-    let dDep = 0,
-      aVeil = null,
-      toast = null,
-      tHide = 0,
-      tMorph = 0,
-      bodyObs = null,
-      portalObs = null;
+    // One per-instance state record shared with the paired factory.
+    const state = {};
+    state.dead = false;
+    state.route = isHomeVis(qs(doc, '.agy-home')) ? 'home' : '';
+    state.wasHome = state.route === 'home';
+    state.lSend = 0;
+    state.lBloom = 0;
+    if (state.wasHome) root.__agPrismBorealisLastHomeActiveAt = Date.now();
+    state.tCnt = 0;
+    state.lMode = 'none';
+    state.sPill = null;
+    state.sLbl = null;
+    let exitCnt = 0;
+    state.transitionFrame = 0;
+    state.generation = 0;
+    let dDep = 0;
+    state.aVeil = null;
+    state.toast = null;
+    state.hideTimer = 0;
+    state.morphTimer = 0;
+    let bodyObs = null;
+    let portalObs = null;
     let aiBeat = 'idle',
       beatTimer = 0,
       typeTimer = 0,
@@ -97,8 +99,8 @@
       magRaf = 0,
       magX = 0,
       magY = 0;
-    let swarmCache = null,
-      swarmCacheAt = 0;
+    state.swarmCache = null;
+    state.swarmCacheAt = 0;
     const nowMs = () => typeof root.performance?.now === 'function' ? root.performance.now() : Date.now();
     const isStreamBurst = () => {
       const h = doc?.documentElement;
@@ -120,7 +122,7 @@
       if (trackedCards.size) cardGeoDirty = true;
     };
     const syncCardScroll = () => {
-      const need = !dead && trackedCards.size > 0;
+      const need = !state.dead && trackedCards.size > 0;
       if (need === cardGeoScOn) return;
       cardGeoScOn = need;
       doc?.[need ? 'addEventListener' : 'removeEventListener']?.('scroll', onCardScroll, need ? {
@@ -129,7 +131,7 @@
       } : true);
     };
     const refreshTrackedGeo = () => {
-      if (dead || !trackedCards.size) return;
+      if (state.dead || !trackedCards.size) return;
       cardGeoDirty = true;
       for (const el of trackedCards) {
         const rec = rcMap.get(el);
@@ -166,7 +168,7 @@
       }
     };
     const syncTakeoverHosts = () => {
-      if (dead || !doc?.querySelectorAll) return;
+      if (state.dead || !doc?.querySelectorAll) return;
       const nextH = new Set(),
         nextF = new Set();
       for (const card of qa(doc, TK_CARD_SEL)) {
@@ -270,7 +272,7 @@
       syncCardScroll();
     };
     const scanExitCards = () => {
-      if (dead || !doc?.querySelectorAll) return;
+      if (state.dead || !doc?.querySelectorAll) return;
       syncTakeoverHosts();
       for (const el of Array.from(trackedCards)) {
         if (isDead(el)) spawnExitGhost(el);
@@ -291,7 +293,7 @@
           continue;
         }
         if (!cardObserver) cardObserver = new root.IntersectionObserver(entries => {
-          if (dead) return;
+          if (state.dead) return;
           for (const {
             target,
             boundingClientRect
@@ -314,7 +316,7 @@
     const spawnExitGhost = card => {
       const rec = rcMap.get(card);
       forgetCard(card);
-      if (!rec || dead || isSusp() || !doc?.body || typeof card.cloneNode !== 'function' || inClosedPane(card) || hasNativeExit(card)) return;
+      if (!rec || state.dead || isSusp() || !doc?.body || typeof card.cloneNode !== 'function' || inClosedPane(card) || hasNativeExit(card)) return;
       if (typeof card.querySelectorAll === 'function' && qa(card, '*').length > 40) return;
       for (const og of Array.from(activeGhosts)) {
         if (og._kind === rec.kind && Math.abs((og._l ?? 0) - rec.l) < 40 && Math.abs((og._t ?? 0) - rec.t) < 40) {
@@ -397,114 +399,17 @@
       sn,
       mk,
       waveSvg
-    }, {
-      get dead() {
-        return dead;
-      },
-      get lKey() {
-        return lKey;
-      },
-      set lKey(nextValue) {
-        lKey = nextValue;
-      },
-      get lHome() {
-        return lHome;
-      },
-      set lHome(nextValue) {
-        lHome = nextValue;
-      },
-      get lSend() {
-        return lSend;
-      },
-      get lBloom() {
-        return lBloom;
-      },
-      set lBloom(nextValue) {
-        lBloom = nextValue;
-      },
-      get tCnt() {
-        return tCnt;
-      },
-      set tCnt(nextValue) {
-        tCnt = nextValue;
-      },
-      get lMode() {
-        return lMode;
-      },
-      set lMode(nextValue) {
-        lMode = nextValue;
-      },
-      get sPill() {
-        return sPill;
-      },
-      set sPill(nextValue) {
-        sPill = nextValue;
-      },
-      get sLbl() {
-        return sLbl;
-      },
-      set sLbl(nextValue) {
-        sLbl = nextValue;
-      },
-      get trRaf() {
-        return trRaf;
-      },
-      set trRaf(nextValue) {
-        trRaf = nextValue;
-      },
-      get trGen() {
-        return trGen;
-      },
-      set trGen(nextValue) {
-        trGen = nextValue;
-      },
-      get aVeil() {
-        return aVeil;
-      },
-      set aVeil(nextValue) {
-        aVeil = nextValue;
-      },
-      get toast() {
-        return toast;
-      },
-      set toast(nextValue) {
-        toast = nextValue;
-      },
-      get tHide() {
-        return tHide;
-      },
-      set tHide(nextValue) {
-        tHide = nextValue;
-      },
-      get tMorph() {
-        return tMorph;
-      },
-      set tMorph(nextValue) {
-        tMorph = nextValue;
-      },
-      get swarmCache() {
-        return swarmCache;
-      },
-      set swarmCache(nextValue) {
-        swarmCache = nextValue;
-      },
-      get swarmCacheAt() {
-        return swarmCacheAt;
-      },
-      set swarmCacheAt(nextValue) {
-        swarmCacheAt = nextValue;
-      }
-    });
+    }, state);
     function triggerSendRipple(box) {
-      if (dead || !box) return;
-      if (clOf(box, '.agy-home')) lSend = Date.now();
+      if (state.dead || !box) return;
+      if (clOf(box, '.agy-home')) state.lSend = Date.now();
       const sc = qs(box, '.surface-composer');
       if (!sc) return;
       ensureRip();
       const had = sc.classList?.contains?.('is-br-send-ripple');
       sc.classList.remove('is-br-send-ripple');
       const addRip = () => {
-        if (!dead && sc.isConnected !== false) sc.classList.add('is-br-send-ripple');
+        if (!state.dead && sc.isConnected !== false) sc.classList.add('is-br-send-ripple');
       };
       if (had && typeof root.requestAnimationFrame === 'function') root.requestAnimationFrame(addRip);else addRip();
       const tid = setTimeout(() => {
@@ -534,7 +439,7 @@
       }
     };
     const applyBeat = next => {
-      if (dead || !doc?.querySelectorAll) return;
+      if (state.dead || !doc?.querySelectorAll) return;
       aiBeat = next;
       for (const bx of qa(doc, BOX_SEL)) {
         const sc = qs(bx, '.surface-composer');
@@ -542,7 +447,7 @@
       }
     };
     const syncAiBeat = cEl => {
-      if (dead || !doc?.querySelector) return;
+      if (state.dead || !doc?.querySelector) return;
       const sc = cEl || qs(doc, CV_SEL);
       const orb = qs(doc, '.ag-br-orb-slot');
       const orbSt = ga(orb, 'data-orb-state');
@@ -558,7 +463,7 @@
         beatTimer = setTimeout(() => {
           tms.delete(beatTimer);
           beatTimer = 0;
-          if (!dead && aiBeat === 'receding') applyBeat('idle');
+          if (!state.dead && aiBeat === 'receding') applyBeat('idle');
         }, 280);
         tms.add(beatTimer);
         return;
@@ -590,14 +495,14 @@
     };
     const paintMag = () => {
       magRaf = 0;
-      if (dead || !magEl || !magRect || isSusp()) return;
+      if (state.dead || !magEl || !magRect || isSusp()) return;
       const dx = Math.max(-1, Math.min(1, (magX - (magRect.left + magRect.width * 0.5)) / (magRect.width * 0.5)));
       const dy = Math.max(-1, Math.min(1, (magY - (magRect.top + magRect.height * 0.5)) / (magRect.height * 0.5)));
       magEl.style?.setProperty?.('--ag-br-mag-x', `${(dx * 3.5).toFixed(2)}px`);
       magEl.style?.setProperty?.('--ag-br-mag-y', `${(dy * 3.5).toFixed(2)}px`);
     };
     const onPe = ev => {
-      if (dead || isSusp()) return;
+      if (state.dead || isSusp()) return;
       const t = ev?.target?.nodeType === 1 ? ev.target : ev?.target?.parentNode;
       if (!t || magEl && (t === magEl || magEl.contains?.(t))) return;
       const btn = findMag(t);
@@ -610,7 +515,7 @@
     };
     const onPm = ev => {
       if (!magEl) return;
-      if (dead || isSusp() || isDead(magEl)) {
+      if (state.dead || isSusp() || isDead(magEl)) {
         clearMag();
         return;
       }
@@ -692,7 +597,7 @@
       typeTimer = setTimeout(() => {
         tms.delete(typeTimer);
         typeTimer = 0;
-        if (!dead && aiBeat === 'typing' && !qs(doc, `${BOX_SEL}[data-ag-br-focused="1"],${BOX_SEL}[data-ag-borealis-focused="1"]`)) applyBeat('idle');
+        if (!state.dead && aiBeat === 'typing' && !qs(doc, `${BOX_SEL}[data-ag-br-focused="1"],${BOX_SEL}[data-ag-borealis-focused="1"]`)) applyBeat('idle');
       }, 1600);
       tms.add(typeTimer);
     };
@@ -703,7 +608,7 @@
         clearMag();
         const tgt = ev.target;
         const commit = () => {
-          if (dead || isDead(b)) return;
+          if (state.dead || isDead(b)) return;
           const ae = doc?.activeElement;
           if (ae && ae !== tgt && !isComposerTextTarget(ae, b)) {
             setBoxFocus(b, false);
@@ -757,8 +662,8 @@
       if (!dDep) ra(b, 'data-ag-br-drag-over');
     };
     const onHs = ev => {
-      if (dead) return;
-      lSend = Math.max(lSend, Number(ev?.detail?.at) || Date.now());
+      if (state.dead) return;
+      state.lSend = Math.max(state.lSend, Number(ev?.detail?.at) || Date.now());
       if (ev?.detail?.box) triggerSendRipple(ev.detail.box);
     };
     const CHIP_BTN_SEL = '[data-testid="attached-context-pill"] button,[data-testid="input-attachment"] button,[data-ag-attachment-chip="1"] button';
@@ -773,7 +678,7 @@
       return Boolean(qs(btn, 'svg.lucide-x,svg[data-lucide="x"]'));
     };
     const onNav = ev => {
-      if (dead) return;
+      if (state.dead) return;
       const t = typeof ev?.target?.closest === 'function' ? ev.target : ev?.target?.parentNode;
       const ec = clOf(t, GHOST_SEL);
       if (ec) snapCard(ec);
@@ -789,7 +694,7 @@
             if (!isTakeover) {
               const tid = setTimeout(() => {
                 tms.delete(tid);
-                if (dead || isDead(card) || hasLiveApprovalBtn(card, apBtn)) return;
+                if (state.dead || isDead(card) || hasLiveApprovalBtn(card, apBtn)) return;
                 card?.classList?.add?.('ag-br-approval-collapsed');
               }, 220);
               tms.add(tid);
@@ -809,7 +714,7 @@
           snapCard(ch, 'chip');
           const tid = setTimeout(() => {
             tms.delete(tid);
-            if (!dead && ch.isConnected !== false) ch.classList?.remove?.('ag-br-chip-exiting');
+            if (!state.dead && ch.isConnected !== false) ch.classList?.remove?.('ag-br-chip-exiting');
           }, 320);
           tms.add(tid);
         }
@@ -818,7 +723,7 @@
       if (fxBtn) triggerFlexPush(fxBtn);
     };
     const onPd = ev => {
-      if (dead) return;
+      if (state.dead) return;
       clearMag();
       const t = typeof ev?.target?.closest === 'function' ? ev.target : ev?.target?.parentNode;
       const ec = clOf(t, GHOST_SEL);
@@ -869,7 +774,7 @@
       root[fn]?.('ag-borealis-home-send', onHs);
       if (add && !bodyObs && doc?.body && typeof root.MutationObserver === 'function') {
         portalObs = new root.MutationObserver(muts => {
-          if (dead) return;
+          if (state.dead) return;
           let needTk = false;
           for (const mt of muts) {
             if (mt.addedNodes?.length) for (const n of mt.addedNodes) if (n?.nodeType === 1) {
@@ -890,7 +795,7 @@
           if (needTk) syncTakeoverHosts();
         });
         bodyObs = new root.MutationObserver(muts => {
-          if (dead) return;
+          if (state.dead) return;
           let needTk = false;
           for (const mt of muts) {
             if (mt.addedNodes?.length) for (const n of mt.addedNodes) {
@@ -946,15 +851,15 @@
       triggerSendRipple,
       showToast: showBorealisToast,
       getDebugState: () => ({
-        lastViewKey: lKey,
-        lastTransitionMode: lMode,
-        transitionCount: tCnt,
-        swarmPillMounted: Boolean(sPill && sPill.isConnected),
+        lastViewKey: state.route,
+        lastTransitionMode: state.lMode,
+        transitionCount: state.tCnt,
+        swarmPillMounted: Boolean(state.sPill && state.sPill.isConnected),
         exitGhostCount: exitCnt,
         aiBeat
       }),
       destroy() {
-        dead = true;
+        state.dead = true;
         cancelTrRaf();
         bind(false);
         clearMag();
@@ -968,10 +873,10 @@
         activeGhosts.clear();
         trackedCards.clear();
         syncCardScroll();
-        rm(aVeil);
-        rm(toast);
-        rm(sPill);
-        aVeil = toast = sPill = sLbl = null;
+        rm(state.aVeil);
+        rm(state.toast);
+        rm(state.sPill);
+        state.aVeil = state.toast = state.sPill = state.sLbl = null;
         if (mods.showBorealisToast === showBorealisToast) delete mods.showBorealisToast;
         if (mods.syncTopbarSwarmPill === syncTopbarSwarmPill) delete mods.syncTopbarSwarmPill;
         for (const h of tkHosts) ra(h, 'data-ag-br-takeover-host');

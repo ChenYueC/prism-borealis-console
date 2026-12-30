@@ -68,47 +68,49 @@
     Z_ST = 32,
     Z_PL = 64,
     Z_ALL = 127;
-  let U,
-    status = 'idle',
-    dead = false,
-    c0 = null,
-    preset = 'terracotta',
-    pl = DK;
-  let mT = 'ultra',
-    tFps = '60',
-    bSav = 'off',
-    ownPm = false,
-    mOff = false,
-    susp = false,
-    dSp = false,
-    sUn = 0,
-    aUnt = 0,
-    pLk = null,
-    pPr = null,
-    pTm = 0;
-  let rT = 0,
-    rTA = 0,
-    pMask = 0,
-    pFull = false,
-    pIk = false,
-    ikRaf = 0,
-    ikAll = false,
-    fPend = false,
-    fRaf = 0,
-    fFace = null,
-    fLoad = false,
-    fDone = false,
-    hadB = false,
-    mB = 0,
-    wT = 0,
-    tT = 0,
-    tfHook = false;
-  let lastCss = '',
-    pSig = '',
-    lAs = '',
-    lIh = null,
-    lCv = null,
-    lVp = null;
+  // One per-instance state record shared with the paired factory.
+  const state = {};
+  let U;
+  let status = 'idle';
+  state.dead = false;
+  state.config = null;
+  state.preset = 'terracotta';
+  state.polarity = DK;
+  state.mT = 'ultra';
+  state.targetFps = '60';
+  state.bSav = 'off';
+  let ownPm = false;
+  state.mOff = false;
+  state.susp = false;
+  let dSp = false;
+  state.sUn = 0;
+  state.aUnt = 0;
+  state.pLk = null;
+  state.pPr = null;
+  state.pTm = 0;
+  state.rT = 0;
+  state.rTA = 0;
+  state.pMask = 0;
+  state.pFull = false;
+  state.pIk = false;
+  let ikRaf = 0;
+  let ikAll = false;
+  let fPend = false;
+  let fRaf = 0;
+  let fFace = null;
+  let fLoad = false;
+  let fDone = false;
+  state.hadB = false;
+  state.mB = 0;
+  state.wT = 0;
+  let tT = 0;
+  let tfHook = false;
+  let lastCss = '';
+  let pSig = '';
+  let lAs = '';
+  let lIh = null;
+  state.lCv = null;
+  state.lVp = null;
   const St = Set,
     WM = WeakMap,
     WS = WeakSet,
@@ -127,28 +129,28 @@
     tS = new St(),
     tNg = new WS(),
     tNs = new St();
-  let aOrb = null,
-    mPk = null,
-    qSet = null,
-    sMh = null,
-    wFx = null,
-    hStg = null,
-    pCmp = null,
-    bRt = null,
-    ikC = null,
-    iSt = null,
-    aHr = null,
-    cAtt = null,
-    cFx = null,
-    cAud = null,
-    aStg = null,
-    cEl = null,
-    dbgRun = null,
-    lastRun = false;
-  let vtF = false,
-    vT = 0,
-    vST = 0,
-    pVtS = null;
+  state.actionOrb = null;
+  state.picker = null;
+  state.settings = null;
+  state.masthead = null;
+  state.workspace = null;
+  state.home = null;
+  state.prism = null;
+  state.router = null;
+  state.icons = null;
+  state.statusIcons = null;
+  state.account = null;
+  state.attachments = null;
+  state.conversation = null;
+  state.audio = null;
+  state.ambient = null;
+  state.celebrate = null;
+  state.dbgRun = null;
+  let lastRun = false;
+  state.transitioning = false;
+  state.vT = 0;
+  let vST = 0;
+  let pVtS = null;
   const tp = (v, t) => typeof v === t,
     isS = v => tp(v, 'string'),
     isF = v => tp(v, 'function'),
@@ -184,7 +186,7 @@
     gM = () => root.__agPrismBorealisModules,
     gBr = () => root.__agPrismBorealisAssetBridge,
     pe = n => n?.parentElement;
-  const isGuard = () => vtF || bRt?.isDragResizing?.();
+  const isGuard = () => state.transitioning || state.router?.isDragResizing?.();
   const emitEv = (doc, n, d) => {
     if (!isF(root.CustomEvent)) return;
     const o = d !== U ? {
@@ -193,7 +195,7 @@
     for (const t of [root, doc]) run(() => t?.dispatchEvent?.(new root.CustomEvent(n, o)));
   };
   function getPol(doc, cfg) {
-    if (pLk && now() < pLk.until && (pLk.pol === LD || pLk.pol === DK)) return pLk.pol;
+    if (state.pLk && now() < state.pLk.until && (state.pLk.pol === LD || state.pLk.pol === DK)) return state.pLk.pol;
     const h = de(doc),
       b = doc?.body,
       o = ga(h, AVo);
@@ -252,10 +254,10 @@
     effectiveMotion: tier,
     off: tier === 'off'
   });
-  const isRed = () => susp || mOff,
-    isDocRed = () => dSp || mOff,
-    isHardRed = doc => mOff || iMAO(doc),
-    isDocSusp = doc => mOff || iMAO(doc) || !!doc?.hidden,
+  const isRed = () => state.susp || state.mOff,
+    isDocRed = () => dSp || state.mOff,
+    isHardRed = doc => state.mOff || iMAO(doc),
+    isDocSusp = doc => state.mOff || iMAO(doc) || !!doc?.hidden,
     isSusp = doc => isDocSusp(doc) || is1(de(doc), ABl);
   const setHomeSh = (d, on) => {
     const el = ge(d, HCS);
@@ -285,13 +287,13 @@
       ih = hh ?? (hh === U ? inHm(d) : false);
     if (ih && ga(h, AV) === 'workspace') {
       sa(h, AV, 'home');
-      if (!isGuard()) wFx?.syncRoute?.();
+      if (!isGuard()) state.workspace?.syncRoute?.();
     }
-    bRt?.syncSheets?.(d, ih, sh === true ? {
+    state.router?.syncSheets?.(d, ih, sh === true ? {
       set: true
     } : null);
     setHomeSh(d, ih);
-    if (!soft || ih !== lIh || !ih && !iC(lCv)) {
+    if (!soft || ih !== lIh || !ih && !iC(state.lCv)) {
       lIh = ih;
       try {
         for (const el of qa(d, HM_HOST_SEL)) {
@@ -307,69 +309,69 @@
   const aCs = (doc, st, css) => {
     if (!isS(css)) return;
     lastCss = css;
-    if (bRt?.applySheets) {
-      bRt.applySheets(doc, st, css);
+    if (state.router?.applySheets) {
+      state.router.applySheets(doc, st, css);
       setHomeSh(doc, inHm(doc));
     } else if (st.textContent !== css) st.textContent = css;
   };
   const LIVE_RUN_SEL = `[${B('thinking-live')}="1"],[${CS('thought-streaming')}="1"],[data-op-thought-state="streaming"],[${CS('spark-streaming')}="1"],${DT('input-cancel-button')},[data-streaming="true"],[${B('status')}="running"]`;
-  const isLiveRun = doc => !!(aOrb?.hasActive?.() || qsOf(doc, LIVE_RUN_SEL) || gM()?.userProfile?.getSwarmLiveStats?.(doc)?.hasRunning);
-  const effRun = doc => dbgRun !== null ? dbgRun : isLiveRun(doc);
+  const isLiveRun = doc => !!(state.actionOrb?.hasActive?.() || qsOf(doc, LIVE_RUN_SEL) || gM()?.userProfile?.getSwarmLiveStats?.(doc)?.hasRunning);
+  const effRun = doc => state.dbgRun !== null ? state.dbgRun : isLiveRun(doc);
   const sLR = (doc, force) => {
-    if (dead || !doc) return false;
+    if (state.dead || !doc) return false;
     const r = effRun(doc);
     if (force || r !== lastRun) {
       lastRun = r;
-      run(() => aStg?.setRunning?.(r));
+      run(() => state.ambient?.setRunning?.(r));
     }
     return r;
   };
   const sLv = doc => {
-    if (dead || !doc) return;
+    if (state.dead || !doc) return;
     const r = effRun(doc),
       red = isHardRed(doc),
       h = de(doc),
       ih = ga(h, AV) !== 'workspace' && inHm(doc),
       bh = isT(h, BH) || isT(doc.body, BH);
-    const ak = `${+ih}|${preset}|${pl}|${mT}|${tFps}|${bSav}|${+red}|${+r}|${+susp}|${+bh}`;
+    const ak = `${+ih}|${state.preset}|${state.polarity}|${state.mT}|${state.targetFps}|${state.bSav}|${+red}|${+r}|${+state.susp}|${+bh}`;
     lastRun = r;
     const c = {
-      ...(c0 || {}),
-      preset,
-      polarity: pl,
-      motionLevel: mT,
-      targetFps: tFps,
-      batterySaver: bSav,
+      ...(state.config || {}),
+      preset: state.preset,
+      polarity: state.polarity,
+      motionLevel: state.mT,
+      targetFps: state.targetFps,
+      batterySaver: state.bSav,
       reduced: red,
       running: r
     };
-    if (ak !== lAs || !ih && (!iC(lCv) || lVp && !iC(lVp))) {
+    if (ak !== lAs || !ih && (!iC(state.lCv) || state.lVp && !iC(state.lVp))) {
       lAs = ak;
-      lCv = ih ? null : qsOf(doc, CV_ROOT);
-      lVp = lCv ? qsOf(lCv, VP_S) : null;
+      state.lCv = ih ? null : qsOf(doc, CV_ROOT);
+      state.lVp = state.lCv ? qsOf(state.lCv, VP_S) : null;
       run(() => {
-        aStg?.sync?.(c);
-        aStg?.setRunning?.(r);
+        state.ambient?.sync?.(c);
+        state.ambient?.setRunning?.(r);
       });
     }
-    run(() => cEl?.sync?.(c));
+    run(() => state.celebrate?.sync?.(c));
   };
   function setPause(doc) {
     const nx = isSusp(doc),
       dnx = isDocSusp(doc),
-      cf = nx !== susp,
+      cf = nx !== state.susp,
       cd = dnx !== dSp;
     if (!cf && !cd) return;
-    susp = nx;
+    state.susp = nx;
     dSp = dnx;
     if (cf) {
-      if (nx) aOrb?.pause?.();else aOrb?.resume?.();
-      hStg?.setReducedMotion?.(nx);
-      cAud?.sync?.();
-      for (const c of [hStg, pCmp, ikC, aHr, cFx]) c?.setSuspended?.(nx);
+      if (nx) state.actionOrb?.pause?.();else state.actionOrb?.resume?.();
+      state.home?.setReducedMotion?.(nx);
+      state.audio?.sync?.();
+      for (const c of [state.home, state.prism, state.icons, state.account, state.conversation]) c?.setSuspended?.(nx);
       sLv(doc);
     }
-    if (cd) for (const c of [iSt, sMh]) c?.setSuspended?.(dnx);
+    if (cd) for (const c of [state.statusIcons, state.masthead]) c?.setSuspended?.(dnx);
   }
   const setVfCss = (doc, on) => run(() => {
     let e = ge(doc, 'ag-br-vt-freeze-style');
@@ -392,24 +394,24 @@
     setVfCss(doc, on);
   });
   function resumeVt(doc) {
-    if (dead) return;
-    ct(vT);
-    vT = 0;
-    vtF = false;
+    if (state.dead) return;
+    ct(state.vT);
+    state.vT = 0;
+    state.transitioning = false;
     if (pVtS) {
       const fn = pVtS;
       pVtS = null;
       ct(vST);
       if (hSt()) vST = sT(() => {
         vST = 0;
-        if (!dead && !vtF) fn();else if (!dead && !pVtS) pVtS = fn;
+        if (!state.dead && !state.transitioning) fn();else if (!state.dead && !pVtS) pVtS = fn;
       }, 0);else fn();
     }
     fixHV(doc);
   }
   let finishTransition = null;
   function aRv(origin, applyFn) {
-    if (dead) return;
+    if (state.dead) return;
     const doc = root.document,
       h = de(doc);
     let applied = false,
@@ -441,7 +443,7 @@
         } catch {}
       }
     };
-    if (!h || vtF || isDocSusp(doc) || !isF(doc[SVT])) return runApply();
+    if (!h || state.transitioning || isDocSusp(doc) || !isF(doc[SVT])) return runApply();
     const vw = Math.max(1, +root.innerWidth || 1280),
       vh = Math.max(1, +root.innerHeight || 800);
     let x = vw * .5,
@@ -465,24 +467,24 @@
       }
     } catch {}
     const maxR = Math.ceil(Math.hypot(Math.max(x, vw - x), Math.max(y, vh - y)));
-    vtF = true;
+    state.transitioning = true;
     setVtFrz(doc, true);
     emitEv(doc, 'ag-br:vt-pause');
     const cleanup = () => {
-      if (cleaned || dead) return;
+      if (cleaned || state.dead) return;
       cleaned = true;
       finishTransition?.();
       setVtFrz(doc, false);
       if (!applied) runApply();
-      if (vtF) {
+      if (state.transitioning) {
         resumeVt(doc);
         emitEv(doc, 'ag-br:vt-resume');
       }
     };
-    if (hSt()) vT = sT(cleanup, 2200);
+    if (hSt()) state.vT = sT(cleanup, 2200);
     try {
       const vt = doc[SVT](() => new Promise(resolve => {
-        if (dead || cleaned) return resolve();
+        if (state.dead || cleaned) return resolve();
         try {
           const sp = h.style?.setProperty?.bind(h.style);
           sp?.('--vt-x', `${Math.round(x)}px`);
@@ -545,22 +547,22 @@
     },
     syncSw = () => gM()?.syncTopbarSwarmPill?.();
   const syncMh = o => {
-    if (sMh?.sync?.(pl, dSp, o)?.swarmChanged) syncSw();
+    if (state.masthead?.sync?.(state.polarity, dSp, o)?.swarmChanged) syncSw();
   };
   const sHS = (tp, pr, o) => {
-    if (!hStg) return;
-    if (hStg.syncStudio) return hStg.syncStudio(tp, pr, o);
+    if (!state.home) return;
+    if (state.home.syncStudio) return state.home.syncStudio(tp, pr, o);
     if (tp === DK) {
-      hStg.setPreset?.(pr);
-      hStg.setPolarity?.(tp);
+      state.home.setPreset?.(pr);
+      state.home.setPolarity?.(tp);
     } else {
-      hStg.setPolarity?.(tp);
-      hStg.setPreset?.(pr);
+      state.home.setPolarity?.(tp);
+      state.home.setPreset?.(pr);
     }
   };
   const fIk = doc => {
     ikRaf = 0;
-    if (dead || !doc) {
+    if (state.dead || !doc) {
       ikSc.clear();
       ikAll = false;
       return;
@@ -570,54 +572,54 @@
     ikSc.clear();
     ikAll = false;
     if (all || !ls?.length) {
-      ikC?.sync?.(pl, null);
+      state.icons?.sync?.(state.polarity, null);
       return;
     }
-    for (const s of ls) if (iC(s)) ikC?.sync?.(pl, s);
+    for (const s of ls) if (iC(s)) state.icons?.sync?.(state.polarity, s);
   };
   const qIk = (doc, sc) => {
-    if (dead || !ikC) return;
+    if (state.dead || !state.icons) return;
     if (!sc) ikAll = true;else if (!ikAll) for (const s of isA(sc) ? sc : [sc]) if (iC(s)) ikSc.add(s);
     if (ikRaf) return;
     if (hRaf()) ikRaf = raf(() => fIk(doc));else fIk(doc);
   };
   function scan(doc, mask = Z_ALL, sc = null, doIk = true) {
-    if (dead || !doc) return;
+    if (state.dead || !doc) return;
     let liv = false;
     if (mask & Z_PL) {
-      const np = getPol(doc, c0);
-      if (np !== pl) {
-        pl = np;
+      const np = getPol(doc, state.config);
+      if (np !== state.polarity) {
+        state.polarity = np;
         sa(de(doc), AP, np);
         mask = Z_ALL;
         sc = null;
         doIk = true;
       } else if (mask !== Z_ALL) mask &= ~Z_PL;
       if (mask & Z_PL) {
-        const ps = susp;
-        mPk?.refreshPolarity?.(pl);
-        qSet?.sync?.(pl, c0);
+        const ps = state.susp;
+        state.picker?.refreshPolarity?.(state.polarity);
+        state.settings?.sync?.(state.polarity, state.config);
         setPause(doc);
-        liv = susp !== ps;
+        liv = state.susp !== ps;
       }
     }
     if (!mask) return;
     if (mask === Z_ALL) rt.fullScans += 1;else rt.zonedScans += 1;
-    if (mask & (Z_PL | Z_CP | Z_ST)) pCmp?.sync?.(pl, susp);
-    const homeLeave = mask & Z_CV && (is1(de(doc), AH) || hStg?.isHomeVisible?.() || now() - root.__agPrismBorealisLastHomeActiveAt < 2500);
+    if (mask & (Z_PL | Z_CP | Z_ST)) state.prism?.sync?.(state.polarity, state.susp);
+    const homeLeave = mask & Z_CV && (is1(de(doc), AH) || state.home?.isHomeVisible?.() || now() - root.__agPrismBorealisLastHomeActiveAt < 2500);
     if (mask & (Z_PL | Z_HOME | Z_SB) || homeLeave) {
-      hStg?.setPolarity?.(pl);
-      hStg?.syncVisibility?.();
+      state.home?.setPolarity?.(state.polarity);
+      state.home?.syncVisibility?.();
       sRC(doc);
     } else if (mask & (Z_CV | Z_ST)) sRC(doc, U, U, !(mask & Z_ST));
     if (mask & (Z_PL | Z_SB | Z_OV | Z_CV | Z_CP | Z_ST)) {
       const runIk = doIk || mask !== Z_CV,
-        slIk = runIk && mask === Z_CV && bRt?.isStreamBurst?.(),
+        slIk = runIk && mask === Z_CV && state.router?.isStreamBurst?.(),
         putIk = t => {
-          if (slIk) qIk(doc, t);else if (runIk) ikC?.sync?.(pl, t);
+          if (slIk) qIk(doc, t);else if (runIk) state.icons?.sync?.(state.polarity, t);
         };
       if (mask === Z_ALL || !sc) {
-        if (mask & Z_SB) bRt?.tagHotHost?.(mask === Z_ALL ? doc : qsOf(doc, SCL) || doc);
+        if (mask & Z_SB) state.router?.tagHotHost?.(mask === Z_ALL ? doc : qsOf(doc, SCL) || doc);
         putIk(null);
       } else if (isA(sc)) {
         const st = new Set(sc);
@@ -626,26 +628,26 @@
           let p = pe(s);
           while (p && !st.has(p)) p = pe(p);
           if (!p) {
-            if (mask & Z_SB) bRt?.tagHotHost?.(s);
+            if (mask & Z_SB) state.router?.tagHotHost?.(s);
             putIk(s);
           }
         }
       } else {
         const t0 = iC(sc) ? sc : null;
-        if (mask & Z_SB) bRt?.tagHotHost?.(t0 || qsOf(doc, SCL) || doc);
+        if (mask & Z_SB) state.router?.tagHotHost?.(t0 || qsOf(doc, SCL) || doc);
         putIk(t0);
       }
     }
-    if (mask & (Z_PL | Z_SB | Z_OV)) iSt?.sync?.(pl, dSp, mask === Z_OV);
-    if (mask & (Z_PL | Z_ST)) aHr?.sync?.(pl, susp);
-    if (mask & (Z_PL | Z_CP | Z_HOME) || mask & Z_CV && aOrb?.hasActive?.()) aOrb?.syncDom?.();
-    if (mask & (Z_PL | Z_CP)) cAtt?.sync?.();
+    if (mask & (Z_PL | Z_SB | Z_OV)) state.statusIcons?.sync?.(state.polarity, dSp, mask === Z_OV);
+    if (mask & (Z_PL | Z_ST)) state.account?.sync?.(state.polarity, state.susp);
+    if (mask & (Z_PL | Z_CP | Z_HOME) || mask & Z_CV && state.actionOrb?.hasActive?.()) state.actionOrb?.syncDom?.();
+    if (mask & (Z_PL | Z_CP)) state.attachments?.sync?.();
     if (mask & (Z_PL | Z_CV)) {
-      wFx?.sync?.();
-      cFx?.sync?.(pl, susp);
+      state.workspace?.sync?.();
+      state.conversation?.sync?.(state.polarity, state.susp);
       if (!liv) sLv(doc);
     } else if (mask & (Z_CP | Z_OV)) sLR(doc);
-    if (mask & (Z_PL | Z_OV | Z_CV)) syncMh(!(mask & (Z_PL | Z_CV)) ? OV_OPT : !(mask & Z_PL) && bRt?.isStreamBurst?.() ? sc ? {
+    if (mask & (Z_PL | Z_OV | Z_CV)) syncMh(!(mask & (Z_PL | Z_CV)) ? OV_OPT : !(mask & Z_PL) && state.router?.isStreamBurst?.() ? sc ? {
       ...STR_OPT,
       scopes: isA(sc) ? sc : [sc]
     } : STR_OPT : U);
@@ -654,13 +656,13 @@
   function fFa(doc) {
     fPend = false;
     fRaf = 0;
-    if (dead || !doc) {
+    if (state.dead || !doc) {
       fSc.clear();
       return;
     }
     const scs = new Set(fSc);
     fSc.clear();
-    if (vtF || now() < aUnt || bRt?.isDragResizing?.()) {
+    if (state.transitioning || now() < state.aUnt || state.router?.isDragResizing?.()) {
       for (const sc of scs) if (iC(sc)) sSc(doc, zoneOf(sc, doc) || Z_SB, sc);
       return;
     }
@@ -671,8 +673,8 @@
       let p = pe(sc);
       while (p && !scs.has(p)) p = pe(p);
       if (!p) {
-        bRt?.tagHotHost?.(sc);
-        ikC?.sync?.(pl, sc);
+        state.router?.tagHotHost?.(sc);
+        state.icons?.sync?.(state.polarity, sc);
       }
       if (clOf(sc, S_OV) || clOf(sc, DT('aux-pane-split'))) {
         m |= Z_OV;
@@ -680,8 +682,8 @@
       } else if (!clOf(sc, S_MENU) && clOf(sc, S_SB)) m |= Z_SB;
     }
     if (m & Z_CP) {
-      pCmp?.sync?.(pl, susp);
-      aOrb?.syncDom?.();
+      state.prism?.sync?.(state.polarity, state.susp);
+      state.actionOrb?.syncDom?.();
     }
     if (m & Z_OV) syncMh(OV_OPT);
     if (m & (Z_OV | Z_CP)) sLR(doc);
@@ -691,12 +693,12 @@
         allCl = false;
         break;
       }
-      iSt?.sync?.(pl, dSp, false, allCl);
+      state.statusIcons?.sync?.(state.polarity, dSp, false, allCl);
     }
   }
   function sFa(doc, sc) {
-    if (dead || !sc) return;
-    if (now() < aUnt) {
+    if (state.dead || !sc) return;
+    if (now() < state.aUnt) {
       sSc(doc, zoneOf(sc, doc) || Z_SB, sc);
       return;
     }
@@ -738,16 +740,16 @@
     return cl(DT('sidebar-split')) ? Z_SB : 0;
   }
   function sSc(doc, mask = Z_ALL, sc = null, ik = true) {
-    if (dead) return;
-    pMask |= mask || Z_ALL;
-    if (ik || mask !== Z_CV) pIk = true;
+    if (state.dead) return;
+    state.pMask |= mask || Z_ALL;
+    if (ik || mask !== Z_CV) state.pIk = true;
     if (mask === Z_ALL || !sc) {
-      pFull = true;
+      state.pFull = true;
       pSc.clear();
-    } else if (!pFull) for (const s of isA(sc) ? sc : [sc]) {
+    } else if (!state.pFull) for (const s of isA(sc) ? sc : [sc]) {
       if (pSc.has(s)) continue;
       if (pSc.size >= 12) {
-        pFull = true;
+        state.pFull = true;
         pSc.clear();
         break;
       }
@@ -756,26 +758,26 @@
     qPS(doc);
   }
   function qPS(doc) {
-    if (dead || !pMask || isGuard()) return;
-    const rD = () => pMask & (Z_PL | Z_HOME) ? 0 : Math.max(0, aUnt - now()),
+    if (state.dead || !state.pMask || isGuard()) return;
+    const rD = () => state.pMask & (Z_PL | Z_HOME) ? 0 : Math.max(0, state.aUnt - now()),
       arm = w => {
-        rTA = now() + w;
-        rT = sT(run, w);
+        state.rTA = now() + w;
+        state.rT = sT(run, w);
       },
       run = () => {
-        rT = rTA = 0;
-        if (dead || isGuard()) return;
+        state.rT = state.rTA = 0;
+        if (state.dead || isGuard()) return;
         const rem = rD();
         if (rem > 0 && hSt()) {
           arm(Math.min(260, rem + 16));
           return;
         }
-        const m = pMask,
-          sr = pFull ? null : [...pSc],
-          doIk = pIk;
-        pMask = 0;
-        pFull = false;
-        pIk = false;
+        const m = state.pMask,
+          sr = state.pFull ? null : [...pSc],
+          doIk = state.pIk;
+        state.pMask = 0;
+        state.pFull = false;
+        state.pIk = false;
         pSc.clear();
         if (m) scan(doc, m, sr?.length ? sr : null, doIk);
       };
@@ -784,12 +786,12 @@
       return;
     }
     const rem = rD(),
-      urg = pMask & (Z_PL | Z_HOME),
-      w = bRt?.isStreamBurst?.() && !(urg || pMask & Z_ST) ? 160 : rem > 0 ? Math.min(260, rem + 16) : rT && urg && rTA - now() > 16 ? 0 : 80;
-    if (rT) {
-      if (now() + w + 16 >= rTA) return;
-      ct(rT);
-      rT = 0;
+      urg = state.pMask & (Z_PL | Z_HOME),
+      w = state.router?.isStreamBurst?.() && !(urg || state.pMask & Z_ST) ? 160 : rem > 0 ? Math.min(260, rem + 16) : state.rT && urg && state.rTA - now() > 16 ? 0 : 80;
+    if (state.rT) {
+      if (now() + w + 16 >= state.rTA) return;
+      ct(state.rT);
+      state.rT = 0;
     }
     arm(w);
   }
@@ -853,18 +855,18 @@
     return bp;
   }
   function loadFont() {
-    if (dead || fDone || fLoad) return;
+    if (state.dead || fDone || fLoad) return;
     const br = gBr(),
       FC = root.FontFace,
       fs = root.document?.fonts;
     if (!isF(br?.loadAssetObjectUrl) || !isF(FC) || !fs?.add) return;
     fLoad = true;
-    PR(br.loadAssetObjectUrl('google-sans-flex-latin-full-normal.woff2', 'borealis')).then(u => !u || dead ? null : new FC('Google Sans Flex', `url("${u}")`, {
+    PR(br.loadAssetObjectUrl('google-sans-flex-latin-full-normal.woff2', 'borealis')).then(u => !u || state.dead ? null : new FC('Google Sans Flex', `url("${u}")`, {
       weight: '100 1000',
       style: 'normal',
       display: 'swap'
     }).load().then(ld => {
-      if (!dead) {
+      if (!state.dead) {
         fs.add(ld);
         fFace = ld;
         fDone = true;
@@ -874,10 +876,10 @@
     });
   }
   function sPD(doc, np, tp, sp) {
-    preset = np;
-    pl = tp;
-    if (isO(c0)) c0 = {
-      ...c0,
+    state.preset = np;
+    state.polarity = tp;
+    if (isO(state.config)) state.config = {
+      ...state.config,
       borealisHomePreset: np,
       ...(sp ? {
         themeOverride: tp
@@ -887,26 +889,26 @@
     sa(h, AR, np);
     if (sp) sa(h, AP, tp);
     sHS(tp, np);
-    qSet?.sync?.(tp, c0);
-    mPk?.refreshPolarity?.(tp);
+    state.settings?.sync?.(tp, state.config);
+    state.picker?.refreshPolarity?.(tp);
   }
   function sPH(doc, tp) {
-    if (dead) return;
-    for (const c of [pCmp, aHr, cFx]) c?.sync?.(tp, susp);
-    for (const c of [iSt, sMh]) c?.sync?.(tp, dSp);
-    ikC?.sync?.(tp);
-    aOrb?.syncDom?.();
+    if (state.dead) return;
+    for (const c of [state.prism, state.account, state.conversation]) c?.sync?.(tp, state.susp);
+    for (const c of [state.statusIcons, state.masthead]) c?.sync?.(tp, dSp);
+    state.icons?.sync?.(tp);
+    state.actionOrb?.syncDom?.();
     sLv(doc);
   }
   function cPV(doc, np, tp, sp, df) {
-    if (dead) return;
+    if (state.dead) return;
     sPD(doc, np, tp, sp);
     if (df) {
-      pVtS = () => sPH(doc, pl);
+      pVtS = () => sPH(doc, state.polarity);
       ct(vST);
       if (hSt()) vST = sT(() => {
         vST = 0;
-        if (!dead && pVtS) {
+        if (!state.dead && pVtS) {
           const fn = pVtS;
           pVtS = null;
           fn();
@@ -920,36 +922,36 @@
     sPH(doc, tp);
   }
   function aPr(doc, np, m = null) {
-    if (dead || !PRESETS.has(np)) return false;
+    if (state.dead || !PRESETS.has(np)) return false;
     savePr(np);
     const sp = m?.syncPolarity === true,
-      tp = sp ? P_POL[np] || pl : pl,
+      tp = sp ? P_POL[np] || state.polarity : state.polarity,
       tt = root.__agPrismToggleTheme;
-    ct(pTm);
-    pTm = 0;
-    pPr = null;
+    ct(state.pTm);
+    state.pTm = 0;
+    state.pPr = null;
     if (sp) {
-      pLk = {
+      state.pLk = {
         pol: tp,
         preset: np,
         until: now() + 1400
       };
-      sUn = now() + 700;
+      state.sUn = now() + 700;
       patchSet({
         borealisHomePreset: np,
         themeOverride: tp
       });
       if (isF(tt)) {
         if (isF(doc?.[SVT])) {
-          pPr = {
+          state.pPr = {
             np,
             tp
           };
-          if (hSt()) pTm = sT(() => {
-            pTm = 0;
-            if (!dead && pPr) {
-              const q = pPr;
-              pPr = null;
+          if (hSt()) state.pTm = sT(() => {
+            state.pTm = 0;
+            if (!state.dead && state.pPr) {
+              const q = state.pPr;
+              state.pPr = null;
               cPV(doc, q.np, q.tp, true);
             }
           }, 60);
@@ -1119,12 +1121,12 @@
     }
   }
   function sTF(d) {
-    if (dead || !d) return;
-    if (!uTF(c0)) return rTF();
+    if (state.dead || !d) return;
+    if (!uTF(state.config)) return rTF();
     if (!tfHook && d.fonts?.ready?.then) {
       tfHook = true;
       PR(d.fonts.ready).then(() => {
-        if (!dead && uTF(c0)) sTF(d);
+        if (!state.dead && uTF(state.config)) sTF(d);
       }).catch(() => {});
     }
     for (const t of cXT(d)) {
@@ -1155,11 +1157,11 @@
     }
   }
   function schedTf(d) {
-    if (dead || tT || !d) return;
+    if (state.dead || tT || !d) return;
     if (!hSt()) return sTF(d);
     tT = sT(() => {
       tT = 0;
-      if (!dead) sTF(d);
+      if (!state.dead) sTF(d);
     }, 50);
     tT?.unref?.();
   }
@@ -1266,265 +1268,24 @@
     aPr,
     uTF,
     schedTf
-  }, {
-    get dead() {
-      return dead;
-    },
-    get c0() {
-      return c0;
-    },
-    get preset() {
-      return preset;
-    },
-    get pl() {
-      return pl;
-    },
-    set pl(nextValue) {
-      pl = nextValue;
-    },
-    get mT() {
-      return mT;
-    },
-    set mT(nextValue) {
-      mT = nextValue;
-    },
-    get tFps() {
-      return tFps;
-    },
-    set tFps(nextValue) {
-      tFps = nextValue;
-    },
-    get bSav() {
-      return bSav;
-    },
-    set bSav(nextValue) {
-      bSav = nextValue;
-    },
-    get mOff() {
-      return mOff;
-    },
-    set mOff(nextValue) {
-      mOff = nextValue;
-    },
-    get susp() {
-      return susp;
-    },
-    get sUn() {
-      return sUn;
-    },
-    set sUn(nextValue) {
-      sUn = nextValue;
-    },
-    get aUnt() {
-      return aUnt;
-    },
-    get pLk() {
-      return pLk;
-    },
-    set pLk(nextValue) {
-      pLk = nextValue;
-    },
-    get pPr() {
-      return pPr;
-    },
-    set pPr(nextValue) {
-      pPr = nextValue;
-    },
-    get pTm() {
-      return pTm;
-    },
-    set pTm(nextValue) {
-      pTm = nextValue;
-    },
-    get rT() {
-      return rT;
-    },
-    set rT(nextValue) {
-      rT = nextValue;
-    },
-    get rTA() {
-      return rTA;
-    },
-    set rTA(nextValue) {
-      rTA = nextValue;
-    },
-    get pMask() {
-      return pMask;
-    },
-    set pMask(nextValue) {
-      pMask = nextValue;
-    },
-    get pFull() {
-      return pFull;
-    },
-    set pFull(nextValue) {
-      pFull = nextValue;
-    },
-    get pIk() {
-      return pIk;
-    },
-    set pIk(nextValue) {
-      pIk = nextValue;
-    },
-    get hadB() {
-      return hadB;
-    },
-    set hadB(nextValue) {
-      hadB = nextValue;
-    },
-    get mB() {
-      return mB;
-    },
-    set mB(nextValue) {
-      mB = nextValue;
-    },
-    get wT() {
-      return wT;
-    },
-    set wT(nextValue) {
-      wT = nextValue;
-    },
-    get lCv() {
-      return lCv;
-    },
-    set lCv(nextValue) {
-      lCv = nextValue;
-    },
-    get lVp() {
-      return lVp;
-    },
-    set lVp(nextValue) {
-      lVp = nextValue;
-    },
-    get aOrb() {
-      return aOrb;
-    },
-    set aOrb(nextValue) {
-      aOrb = nextValue;
-    },
-    get mPk() {
-      return mPk;
-    },
-    set mPk(nextValue) {
-      mPk = nextValue;
-    },
-    get qSet() {
-      return qSet;
-    },
-    set qSet(nextValue) {
-      qSet = nextValue;
-    },
-    get sMh() {
-      return sMh;
-    },
-    set sMh(nextValue) {
-      sMh = nextValue;
-    },
-    get wFx() {
-      return wFx;
-    },
-    set wFx(nextValue) {
-      wFx = nextValue;
-    },
-    get hStg() {
-      return hStg;
-    },
-    set hStg(nextValue) {
-      hStg = nextValue;
-    },
-    get pCmp() {
-      return pCmp;
-    },
-    set pCmp(nextValue) {
-      pCmp = nextValue;
-    },
-    get bRt() {
-      return bRt;
-    },
-    get ikC() {
-      return ikC;
-    },
-    set ikC(nextValue) {
-      ikC = nextValue;
-    },
-    get iSt() {
-      return iSt;
-    },
-    set iSt(nextValue) {
-      iSt = nextValue;
-    },
-    get aHr() {
-      return aHr;
-    },
-    set aHr(nextValue) {
-      aHr = nextValue;
-    },
-    get cAtt() {
-      return cAtt;
-    },
-    set cAtt(nextValue) {
-      cAtt = nextValue;
-    },
-    get cFx() {
-      return cFx;
-    },
-    set cFx(nextValue) {
-      cFx = nextValue;
-    },
-    get cAud() {
-      return cAud;
-    },
-    set cAud(nextValue) {
-      cAud = nextValue;
-    },
-    get aStg() {
-      return aStg;
-    },
-    set aStg(nextValue) {
-      aStg = nextValue;
-    },
-    get cEl() {
-      return cEl;
-    },
-    set cEl(nextValue) {
-      cEl = nextValue;
-    },
-    get dbgRun() {
-      return dbgRun;
-    },
-    set dbgRun(nextValue) {
-      dbgRun = nextValue;
-    },
-    get vtF() {
-      return vtF;
-    },
-    set vtF(nextValue) {
-      vtF = nextValue;
-    },
-    get vT() {
-      return vT;
-    },
-    set vT(nextValue) {
-      vT = nextValue;
-    }
-  });
+  }, state);
   function sync(cfg = {}) {
-    if (dead) return {
+    if (state.dead) return {
       ok: false,
       status: 'destroyed'
     };
     const doc = root.document,
       h = de(doc);
-    if (pLk && (now() >= pLk.until || cfg.themeOverride && (cfg.themeOverride === pLk.pol || now() >= sUn && (cfg.themeOverride === LD || cfg.themeOverride === DK)))) pLk = null;
+    if (state.pLk && (now() >= state.pLk.until || cfg.themeOverride && (cfg.themeOverride === state.pLk.pol || now() >= state.sUn && (cfg.themeOverride === LD || cfg.themeOverride === DK)))) state.pLk = null;
     const initPol = getPol(doc, cfg);
-    let pr = PRESETS.has(cfg.borealisHomePreset) ? cfg.borealisHomePreset : readPr() || preset || (initPol === DK ? 'deep_night' : 'terracotta');
-    if (pLk && now() < pLk.until && pLk.preset && cfg.themeOverride && cfg.themeOverride !== pLk.pol) pr = pLk.preset;
+    let pr = PRESETS.has(cfg.borealisHomePreset) ? cfg.borealisHomePreset : readPr() || state.preset || (initPol === DK ? 'deep_night' : 'terracotta');
+    if (state.pLk && now() < state.pLk.until && state.pLk.preset && cfg.themeOverride && cfg.themeOverride !== state.pLk.pol) pr = state.pLk.preset;
     if (!h) return {
       ok: false,
       status: 'no-document'
     };
     let st = ge(doc, CSS_ID);
-    const pT0 = mT,
+    const pT0 = state.mT,
       fM = status === 'idle',
       tier = normMotion(cfg.motionLevel, cfg.performanceMode, doc),
       fps = normFps(cfg.targetFps, doc),
@@ -1532,20 +1293,20 @@
       pmRaw = lc(cfg.performanceMode),
       pm = PERFS.has(pmRaw) ? pmRaw : '',
       npf = pfKey(cfg);
-    if (!fM && cfg.cssText && (cfg.cssText === lastCss || cfg.cssText === st?.textContent) && pr === preset && initPol === pl && tier === mT && fps === tFps && bat === bSav && susp === isSusp(doc) && dSp === isDocSusp(doc) && [['data-ag-theme-id', 'borealis'], [AP, pl], [AR, pr], [AM, tier], [AFp, fps], [AB, bat]].every(([k, v]) => ga(h, k) === v) && (!pm || ga(h, APm) === pm) && npf === pSig && 'themeOverride,language,performanceMode,terminalFont,targetFps,batterySaver'.split(',').every(k => cfg[k] === c0[k])) return {
+    if (!fM && cfg.cssText && (cfg.cssText === lastCss || cfg.cssText === st?.textContent) && pr === state.preset && initPol === state.polarity && tier === state.mT && fps === state.targetFps && bat === state.bSav && state.susp === isSusp(doc) && dSp === isDocSusp(doc) && [['data-ag-theme-id', 'borealis'], [AP, state.polarity], [AR, pr], [AM, tier], [AFp, fps], [AB, bat]].every(([k, v]) => ga(h, k) === v) && (!pm || ga(h, APm) === pm) && npf === pSig && 'themeOverride,language,performanceMode,terminalFont,targetFps,batterySaver'.split(',').every(k => cfg[k] === state.config[k])) return {
       ok: true,
       status,
-      preset,
-      polarity: pl,
+      preset: state.preset,
+      polarity: state.polarity,
       motionLevel: tier,
       targetFps: fps,
       batterySaver: bat
     };
-    if (fM || pr !== preset) savePr(pr);
-    preset = pr;
-    mT = tier;
-    tFps = fps;
-    bSav = bat;
+    if (fM || pr !== state.preset) savePr(pr);
+    state.preset = pr;
+    state.mT = tier;
+    state.targetFps = fps;
+    state.bSav = bat;
     pSig = npf;
     if (pm) {
       if (ga(h, APm) == null) ownPm = true;
@@ -1554,12 +1315,12 @@
     sa(h, 'data-ag-theme-id', 'borealis');
     sa(h, AR, pr);
     sa(h, AP, initPol);
-    sa(h, AM, mT);
-    sa(h, AFp, tFps);
-    sa(h, AB, bSav);
-    mOff = tier === 'off' || iMAO(doc);
+    sa(h, AM, state.mT);
+    sa(h, AFp, state.targetFps);
+    sa(h, AB, state.bSav);
+    state.mOff = tier === 'off' || iMAO(doc);
     const bp = hyPf(doc, cfg);
-    c0 = {
+    state.config = {
       ...cfg,
       borealisHomePreset: pr,
       motionLevel: tier,
@@ -1578,51 +1339,51 @@
       sa(st, OWN, '1');
       (doc.head || h).appendChild(st);
     }
-    if (!bRt && isF(gM()?.createBusRouter)) bRt = gM().createBusRouter(doc, {
+    if (!state.router && isF(gM()?.createBusRouter)) state.router = gM().createBusRouter(doc, {
       onRouteTransitionStart: ms => {
-        aUnt = Math.max(aUnt, now() + ms);
+        state.aUnt = Math.max(state.aUnt, now() + ms);
       }
     });
     aCs(doc, st, cfg.cssText ?? root.__agPrismBorealisCss);
-    pl = initPol;
-    if (!fM && mT !== pT0) eME(doc, mT);
+    state.polarity = initPol;
+    if (!fM && state.mT !== pT0) eME(doc, state.mT);
     root.__agBrAnchorReveal = aRv;
     loadFont();
     iSb(doc);
-    bRt?.tagHotHost?.(doc);
-    cAud?.sync?.(c0);
+    state.router?.tagHotHost?.(doc);
+    state.audio?.sync?.(state.config);
     sRC(doc);
-    sHS(pl, pr, {
+    sHS(state.polarity, pr, {
       isInit: fM,
       preserveSkin: true,
       orbSkin: bp?.orbSkin
     });
     const om = nOm(bp);
-    if (om) hStg?.setOrbMode?.(om, {
+    if (om) state.home?.setOrbMode?.(om, {
       persist: false
     });
-    if (vtF && !fM) sSc(doc);else scan(doc);
+    if (state.transitioning && !fM) sSc(doc);else scan(doc);
     status = 'mounted';
     return {
       ok: true,
       status,
       preset: pr,
-      polarity: pl,
-      motionLevel: mT,
-      targetFps: tFps,
-      batterySaver: bSav
+      polarity: state.polarity,
+      motionLevel: state.mT,
+      targetFps: state.targetFps,
+      batterySaver: state.bSav
     };
   }
   const gd = x => x?.getDebugState?.() || null;
   const getDebugState = () => ({
-    destroyed: dead,
+    destroyed: state.dead,
     status,
-    preset,
-    polarity: pl,
-    motionLevel: mT,
-    targetFps: tFps,
-    batterySaver: bSav,
-    suspended: susp,
+    preset: state.preset,
+    polarity: state.polarity,
+    motionLevel: state.mT,
+    targetFps: state.targetFps,
+    batterySaver: state.bSav,
+    suspended: state.susp,
     docSuspended: dSp,
     pendingFrames: +fPend,
     activeObservers: obs.size,
@@ -1634,65 +1395,65 @@
       cached: 0,
       pending: 0
     },
-    actionOrb: aOrb?.getStateSummary?.() || null,
-    modelPicker: gd(mPk),
-    home: gd(hStg),
-    prismCompat: gd(pCmp),
-    iconKit: gd(ikC),
-    iconsStatus: gd(iSt),
-    accountHero: gd(aHr),
-    quickSettings: gd(qSet),
-    sessionMasthead: gd(sMh),
-    composerAttachments: gd(cAtt),
-    workspaceFx: gd(wFx),
-    conversationFx: gd(cFx),
-    ceramicAudio: gd(cAud),
-    ambientStage: aStg?.getState?.() || null,
-    celebrateFx: cEl?.getState?.() || null
+    actionOrb: state.actionOrb?.getStateSummary?.() || null,
+    modelPicker: gd(state.picker),
+    home: gd(state.home),
+    prismCompat: gd(state.prism),
+    iconKit: gd(state.icons),
+    iconsStatus: gd(state.statusIcons),
+    accountHero: gd(state.account),
+    quickSettings: gd(state.settings),
+    sessionMasthead: gd(state.masthead),
+    composerAttachments: gd(state.attachments),
+    workspaceFx: gd(state.workspace),
+    conversationFx: gd(state.conversation),
+    ceramicAudio: gd(state.audio),
+    ambientStage: state.ambient?.getState?.() || null,
+    celebrateFx: state.celebrate?.getState?.() || null
   });
   function destroy() {
-    if (dead) return;
-    dead = true;
+    if (state.dead) return;
+    state.dead = true;
     finishTransition?.();
     status = 'destroyed';
-    dbgRun = null;
+    state.dbgRun = null;
     lastRun = false;
-    for (const t of [rT, pTm, vT, vST, tT]) ct(t);
-    rT = rTA = pTm = vT = vST = tT = 0;
+    for (const t of [state.rT, state.pTm, state.vT, vST, tT]) ct(t);
+    state.rT = state.rTA = state.pTm = state.vT = vST = tT = 0;
     pVtS = null;
-    vtF = false;
+    state.transitioning = false;
     rTF();
     tfHook = false;
-    pPr = null;
-    pLk = null;
-    if (wT) {
-      root.clearInterval?.(wT);
-      wT = 0;
+    state.pPr = null;
+    state.pLk = null;
+    if (state.wT) {
+      root.clearInterval?.(state.wT);
+      state.wT = 0;
     }
     try {
       caf(fRaf);
       caf(ikRaf);
     } catch {}
-    fRaf = ikRaf = pMask = 0;
-    ikAll = pFull = pIk = fPend = false;
+    fRaf = ikRaf = state.pMask = 0;
+    ikAll = state.pFull = state.pIk = fPend = false;
     ikSc.clear();
     pSc.clear();
     fSc.clear();
     lastCss = '';
     pSig = '';
     lAs = '';
-    lIh = lCv = lVp = null;
+    lIh = state.lCv = state.lVp = null;
     for (const o of obs) o.disconnect?.();
     obs.clear();
     for (const [tg, nm, fn, op] of lsns) tg.removeEventListener?.(nm, fn, op);
     lsns.length = 0;
-    for (const c of [aOrb, mPk, wFx, cAtt, cFx, hStg, iSt, ikC, aHr, pCmp, bRt, qSet, sMh, cAud, aStg, cEl]) try {
+    for (const c of [state.actionOrb, state.picker, state.workspace, state.attachments, state.conversation, state.home, state.statusIcons, state.icons, state.account, state.prism, state.router, state.settings, state.masthead, state.audio, state.ambient, state.celebrate]) try {
       c?.destroy?.();
     } catch {}
     try {
       gM()?.stepMorph?.destroy?.();
     } catch {}
-    aOrb = mPk = wFx = cAtt = cFx = hStg = iSt = ikC = aHr = pCmp = bRt = qSet = sMh = cAud = aStg = cEl = null;
+    state.actionOrb = state.picker = state.workspace = state.attachments = state.conversation = state.home = state.statusIcons = state.icons = state.account = state.prism = state.router = state.settings = state.masthead = state.audio = state.ambient = state.celebrate = null;
     const doc = root.document;
     if (fFace && doc?.fonts?.delete) try {
       doc.fonts.delete(fFace);
@@ -1729,19 +1490,19 @@
     sync,
     syncConfig: sync,
     getStatus: () => ({
-      status: dead ? 'destroyed' : status
+      status: state.dead ? 'destroyed' : status
     }),
     getDebugState,
     setHomePreset: (p, m = null) => aPr(root.document, p, m || {
       syncPolarity: false
     }),
-    setOrbSkin: (id, o) => hStg?.setOrbSkin?.(id, o) || false,
-    setOrbMode: (m, o) => hStg?.setOrbMode?.(nOm({
+    setOrbSkin: (id, o) => state.home?.setOrbSkin?.(id, o) || false,
+    setOrbMode: (m, o) => state.home?.setOrbMode?.(nOm({
       orbMode: m
     }) || m, o) || false,
-    pokeHomeOrb: () => hStg?.pokeOrb?.(),
-    triggerHomeOrbAction: n => hStg?.triggerOrbAction?.(n) || false,
-    triggerHomePropSpin: i => hStg?.triggerPropSpin?.(i) || null,
+    pokeHomeOrb: () => state.home?.pokeOrb?.(),
+    triggerHomeOrbAction: n => state.home?.triggerOrbAction?.(n) || false,
+    triggerHomePropSpin: i => state.home?.triggerPropSpin?.(i) || null,
     rescan: () => scan(root.document),
     loadAssetObjectUrl: p => gBr()?.loadAssetObjectUrl?.(p, 'borealis'),
     destroy

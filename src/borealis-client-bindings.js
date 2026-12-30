@@ -108,7 +108,7 @@
       const m = gM();
       if (!m || !doc?.body) return;
       m.patchBorealisPrefs = pBP;
-      const gp = () => live.pl,
+      const gp = () => live.polarity,
         sO = {
           isSuspended: isRed
         },
@@ -117,28 +117,28 @@
         },
         mkF = (c, fn, ...a) => c || (isF(fn) ? fn(...a) : null),
         mkC = (c, k, ...a) => mkF(c, m[`create${k}Controller`], ...a);
-      live.pCmp = mkC(live.pCmp, 'PrismCompat', doc);
-      live.ikC = mkC(live.ikC, 'IconKit', doc);
-      live.iSt = mkC(live.iSt, 'IconsStatus', doc, dO);
-      live.aHr = mkC(live.aHr, 'AccountHero', doc, {
+      live.prism = mkC(live.prism, 'PrismCompat', doc);
+      live.icons = mkC(live.icons, 'IconKit', doc);
+      live.statusIcons = mkC(live.statusIcons, 'IconsStatus', doc, dO);
+      live.account = mkC(live.account, 'AccountHero', doc, {
         getPolarity: gp,
         ...sO
       });
-      live.wFx = mkC(live.wFx, 'WorkspaceFx', {
+      live.workspace = mkC(live.workspace, 'WorkspaceFx', {
         ...sO,
-        onHomeReturn: () => live.hStg?.playReturnBloom?.()
+        onHomeReturn: () => live.home?.playReturnBloom?.()
       });
-      live.cAtt = mkC(live.cAtt, 'ComposerAttachments', doc, sO);
-      live.cFx = mkC(live.cFx, 'ConversationFx', doc, sO);
-      live.aOrb = mkC(live.aOrb, 'ActionOrb', {
+      live.attachments = mkC(live.attachments, 'ComposerAttachments', doc, sO);
+      live.conversation = mkC(live.conversation, 'ConversationFx', doc, sO);
+      live.actionOrb = mkC(live.actionOrb, 'ActionOrb', {
         isReducedMotion: () => live.mOff,
         isSuspended: () => live.susp,
         getPreset: () => live.preset,
         getPolarity: gp,
-        triggerSendRipple: b => live.wFx?.triggerSendRipple?.(b)
+        triggerSendRipple: b => live.workspace?.triggerSendRipple?.(b)
       });
-      live.mPk = mkC(live.mPk, 'ModelPicker');
-      live.hStg = mkF(live.hStg, m.homeStage?.createHomeStageController, doc, {
+      live.picker = mkC(live.picker, 'ModelPicker');
+      live.home = mkF(live.home, m.homeStage?.createHomeStageController, doc, {
         onPresetSelected: (np, mt) => aPr(doc, np, mt),
         onSkinSelected: sk => pBP({
           orbSkin: sk
@@ -146,11 +146,11 @@
         onOrbModeSelected: om => pBP({
           orbMode: om
         }),
-        initialSkin: live.c0?.themePrefs?.borealis?.orbSkin,
-        initialOrbMode: nOm(rdBp(live.c0)),
-        themePrefs: live.c0?.themePrefs
+        initialSkin: live.config?.themePrefs?.borealis?.orbSkin,
+        initialOrbMode: nOm(rdBp(live.config)),
+        themePrefs: live.config?.themePrefs
       });
-      live.qSet = mkC(live.qSet, 'QuickSettings', doc, {
+      live.settings = mkC(live.settings, 'QuickSettings', doc, {
         persistSettingBatch: patchSet,
         toggleTheme: (p, x, y) => {
           live.sUn = now() + 360;
@@ -160,15 +160,15 @@
         },
         getPolarity: gp
       });
-      live.sMh = mkC(live.sMh, 'SessionMasthead', doc, {
+      live.masthead = mkC(live.masthead, 'SessionMasthead', doc, {
         ...dO,
         getPolarity: gp,
         onSwarmCountChange: syncSw
       });
-      live.cAud = mkC(live.cAud, 'CeramicAudio', {
+      live.audio = mkC(live.audio, 'CeramicAudio', {
         isSuspended: () => live.susp,
         isReducedMotion: () => live.mOff || iMAO(doc),
-        config: live.c0
+        config: live.config
       });
       const lctx = {
         doc,
@@ -179,12 +179,12 @@
         getPolarity: gp,
         isReduced: () => isHardRed(doc)
       };
-      live.aStg = mkF(live.aStg, m.ambientStage?.create, lctx);
-      live.cEl = mkF(live.cEl, m.celebrateFx?.create, lctx);
+      live.ambient = mkF(live.ambient, m.ambientStage?.create, lctx);
+      live.celebrate = mkF(live.celebrate, m.celebrateFx?.create, lctx);
       root.__agBrLiving = {
-        getAmbientState: () => live.aStg?.getState?.() || null,
-        getCelebrateState: () => live.cEl?.getState?.() || null,
-        triggerMoment: (k, el) => live.cEl?.triggerMoment?.(k, el) ?? false,
+        getAmbientState: () => live.ambient?.getState?.() || null,
+        getCelebrateState: () => live.celebrate?.getState?.() || null,
+        triggerMoment: (k, el) => live.celebrate?.triggerMoment?.(k, el) ?? false,
         setDebugRunning: v => {
           live.dbgRun = v == null ? null : !!v;
           return sLR(doc, true);
@@ -215,18 +215,18 @@
           root.queueMicrotask(() => {
             hQ = false;
             if (!live.dead) {
-              live.hStg?.syncVisibility?.();
+              live.home?.syncVisibility?.();
               sRC(doc);
             }
           });
         };
         const lHN = nodes => {
-          if (!live.hStg || !is1(de(doc), AH) && !live.hStg.isHomeVisible?.()) return false;
+          if (!live.home || !is1(de(doc), AH) && !live.home.isHomeVisible?.()) return false;
           for (let j = 0; j < nodes.length; j++) {
             const rn = nodes[j];
             if (!isIgn(rn) && hit(rn, HM)) {
               try {
-                live.hStg.syncVisibility?.();
+                live.home.syncVisibility?.();
               } catch {}
               if (!qsOf(doc, HM)) sRC(doc, false);
               return true;
@@ -273,8 +273,8 @@
             if (!t || t.nodeType !== 1) continue;
             if (clOf(t, IG)) {
               if (isCL && t.id === 'ag-prism-overlay-portal') {
-                if (aL) pPop(adds, 16, x => live.bRt?.syncOnAdded?.(x));
-                if (rL) pPop(rems, 6, x => live.bRt?.syncOnRemoved?.(x));
+                if (aL) pPop(adds, 16, x => live.router?.syncOnAdded?.(x));
+                if (rL) pPop(rems, 6, x => live.router?.syncOnRemoved?.(x));
               } else if (isAt && an === 'hidden' && isPopA(t, pa)) sRC(doc);
               continue;
             }
@@ -286,10 +286,10 @@
               if (an === ABl || an === AM || an === ACm || an === APm || an === AFp || an === AB || an === ACf || an === ATf || an === ACb) {
                 if (an === AFp || an === ACf || an === ATf) {
                   const nf = normFps(ga(hEl, an), doc);
-                  live.tFps = nf;
+                  live.targetFps = nf;
                   if (ga(hEl, AFp) !== nf) sa(hEl, AFp, nf);
-                  if (isO(live.c0)) live.c0.targetFps = nf;
-                  live.aOrb?.syncDom?.();
+                  if (isO(live.config)) live.config.targetFps = nf;
+                  live.actionOrb?.syncDom?.();
                   sLv(doc);
                   continue;
                 }
@@ -297,8 +297,8 @@
                   const nb = normBat(ga(hEl, an), doc);
                   live.bSav = nb;
                   if (ga(hEl, AB) !== nb) sa(hEl, AB, nb);
-                  if (isO(live.c0)) live.c0.batterySaver = nb;
-                  live.aOrb?.syncDom?.();
+                  if (isO(live.config)) live.config.batterySaver = nb;
+                  live.actionOrb?.syncDom?.();
                   sLv(doc);
                   continue;
                 }
@@ -311,14 +311,14 @@
                   } else {
                     const pm = ga(hEl, APm),
                       cm = lc(ga(hEl, ACm));
-                    live.mT = pm === 'performance' ? 'off' : MOTIONS.has(cm) ? cm : normMotion(live.c0?.motionLevel, live.c0?.performanceMode, doc);
+                    live.mT = pm === 'performance' ? 'off' : MOTIONS.has(cm) ? cm : normMotion(live.config?.motionLevel, live.config?.performanceMode, doc);
                     if (ga(hEl, AM) !== live.mT) sa(hEl, AM, live.mT);
                   }
                   live.mOff = live.mT === 'off' || iMAO(doc);
-                  if (isO(live.c0)) live.c0.motionLevel = live.mT;
+                  if (isO(live.config)) live.config.motionLevel = live.mT;
                   if (live.mT !== pT0) {
                     eME(doc, live.mT);
-                    live.aOrb?.syncDom?.();
+                    live.actionOrb?.syncDom?.();
                     sLv(doc);
                   }
                 }
@@ -329,7 +329,7 @@
                 mk |= Z_HOME;
                 continue;
               }
-              if (an === 'class' && getPol(doc, live.c0) === live.pl) continue;
+              if (an === 'class' && getPol(doc, live.config) === live.polarity) continue;
               if ((an === AVo || an === AT) && live.pLk && now() >= live.sUn) {
                 const hv = ga(hEl, an);
                 if ((hv === LD || hv === DK) && hv !== live.pLk.pol) live.pLk = null;
@@ -368,7 +368,7 @@
             }
             if (t === doc.body) {
               if (isAt) {
-                if (an === BH || an === DBH) mk |= Z_HOME;else if (an === AGY_T && getPol(doc, live.c0) !== live.pl) {
+                if (an === BH || an === DBH) mk |= Z_HOME;else if (an === AGY_T && getPol(doc, live.config) !== live.polarity) {
                   mk |= Z_PL;
                   scNull = true;
                   ikHit = true;
@@ -395,8 +395,8 @@
                   if (aL && nz & (Z_OV | Z_SB)) sFa(doc, nd);
                 }
               }
-              if (aL) pPop(adds, 16, x => live.bRt?.syncOnAdded?.(x));
-              if (rL) pPop(rems, 6, x => live.bRt?.syncOnRemoved?.(x));
+              if (aL) pPop(adds, 16, x => live.router?.syncOnAdded?.(x));
+              if (rL) pPop(rems, 6, x => live.router?.syncOnRemoved?.(x));
               if (rL && lHN(rems)) {
                 rD0 = true;
                 bz |= Z_HOME | Z_CV;
@@ -407,8 +407,8 @@
             }
             if (isAt && (an === 'class' || an === 'style') && clOf(t, SCL) && !mtOf(t, 'button,a,[role="button"],[data-testid*="conversation-row"],[data-testid*="project-header"],.ag-prism-part-conv-row')) continue;
             if (isCL && (aL || rL)) {
-              if (aL && aL <= 16) for (let j = 0; j < aL; j++) if (isIgn(adds[j]) && isPopA(adds[j], pa)) live.bRt?.syncOnAdded?.(adds[j]);
-              if (rL) for (let j = 0; j < rL && j < 6; j++) if (isIgn(rems[j]) && isPopA(rems[j], pa)) live.bRt?.syncOnRemoved?.(rems[j]);
+              if (aL && aL <= 16) for (let j = 0; j < aL; j++) if (isIgn(adds[j]) && isPopA(adds[j], pa)) live.router?.syncOnAdded?.(adds[j]);
+              if (rL) for (let j = 0; j < rL && j < 6; j++) if (isIgn(rems[j]) && isPopA(rems[j], pa)) live.router?.syncOnRemoved?.(rems[j]);
               let real = false;
               for (const lst of [adds, rems]) if (!real && lst?.length) for (let j = 0; j < lst.length && j < 16; j++) if (!isIgn(lst[j])) {
                 real = true;
@@ -416,11 +416,11 @@
               }
               if (!real) continue;
               if (aL) {
-                if (aL > 16) live.bRt?.tagHotHost?.(t);else for (let j = 0; j < aL; j++) if (!isIgn(adds[j])) live.bRt?.syncOnAdded?.(adds[j]);
+                if (aL > 16) live.router?.tagHotHost?.(t);else for (let j = 0; j < aL; j++) if (!isIgn(adds[j])) live.router?.syncOnAdded?.(adds[j]);
               }
-              if (rL) for (let j = 0; j < rL && j < 6; j++) if (!isIgn(rems[j])) live.bRt?.syncOnRemoved?.(rems[j]);
+              if (rL) for (let j = 0; j < rL && j < 6; j++) if (!isIgn(rems[j])) live.router?.syncOnRemoved?.(rems[j]);
             }
-            if (aL && uTF(live.c0)) for (let j = 0; j < aL && j < 6; j++) if (!isIgn(adds[j]) && hit(adds[j], '.xterm')) {
+            if (aL && uTF(live.config)) for (let j = 0; j < aL && j < 6; j++) if (!isIgn(adds[j]) && hit(adds[j], '.xterm')) {
               schedTf(doc);
               break;
             }
@@ -430,7 +430,7 @@
             }
             let z = zoneOf(t, doc);
             if (z === Z_CV && aL) {
-              live.bRt?.noteStreamActivity?.();
+              live.router?.noteStreamActivity?.();
               if (mtOf(t, CV_ROOT) || !live.lVp) {
                 for (let j = 0; j < aL && j < 4; j++) if (mtOf(adds[j], VP_S) || mtOf(t, CV_ROOT) && qsOf(adds[j], VP_S)) {
                   rD0 = true;
@@ -503,18 +503,18 @@
             addSc(t);
             mk |= z;
           }
-          if (tD0 && !isGuard()) live.sMh?.syncTurns?.();
+          if (tD0 && !isGuard()) live.masthead?.syncTurns?.();
           if (!isGuard() && (rD0 || mk & (Z_CV | Z_HOME) && now() < live.aUnt)) {
-            const view = live.wFx?.syncRoute?.();
+            const view = live.workspace?.syncRoute?.();
             if (view) {
-              live.bRt?.syncRouteSheets?.(view.h, view.cv, view.vp);
+              live.router?.syncRouteSheets?.(view.h, view.cv, view.vp);
               setHomeSh(doc, !!view.h);
               if (view.h || view.vp) syncMh(ROUTE_HEADER);
             }
-            if (rD0 && !live.lCv) run(() => live.aStg?.reconcile?.());
+            if (rD0 && !live.lCv) run(() => live.ambient?.reconcile?.());
           }
           if (mk) {
-            if (!live.vtF && mk & Z_PL && getPol(doc, live.c0) !== live.pl) {
+            if (!live.transitioning && mk & Z_PL && getPol(doc, live.config) !== live.polarity) {
               ct(live.rT);
               live.rT = live.rTA = 0;
               live.pMask = 0;
@@ -544,8 +544,8 @@
       if (lsns.length === 0) {
         const onP = () => setPause(doc),
           onVtP = () => {
-            if (live.dead || live.vtF) return;
-            live.vtF = true;
+            if (live.dead || live.transitioning) return;
+            live.transitioning = true;
             ct(live.vT);
             live.vT = sT(() => resumeVt(doc), 2200);
           },
@@ -553,8 +553,8 @@
           onSw = ev => {
             if (live.dead) return;
             const rt0 = ev?.detail?.resolvedTheme || ev?.detail?.theme,
-              np = rt0 === LD || rt0 === DK ? rt0 : getPol(doc, live.c0),
-              df = !!(live.vtF || ev?.detail?.deferHeavy || is1(de(doc), AF));
+              np = rt0 === LD || rt0 === DK ? rt0 : getPol(doc, live.config),
+              df = !!(live.transitioning || ev?.detail?.deferHeavy || is1(de(doc), AF));
             live.pLk = {
               pol: np,
               preset: '',
@@ -570,7 +570,7 @@
               return;
             }
             if (now() < live.sUn) {
-              live.pl = np;
+              live.polarity = np;
               sa(de(doc), AP, np);
               return;
             }

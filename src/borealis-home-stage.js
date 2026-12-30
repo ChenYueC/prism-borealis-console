@@ -77,85 +77,87 @@
         id: P_SP[hP] ? hP : iP === 'dark' ? 'deep_night' : 'terracotta',
         p: iP
       };
-    let fluidHost = null,
-      orbHost = null,
-      propsHost = null,
-      epop = null,
-      epi = null,
-      ecl = null,
-      egl = null,
-      eth = null,
-      velvetLoader = null,
-      eit = null,
-      eis = null,
-      ejl = null,
-      egz = null,
-      elv = null;
+    // One per-instance state record shared with the paired factory.
+    const state = {};
+    state.fluidHost = null;
+    state.orbHost = null;
+    state.propsHost = null;
+    state.popovers = null;
+    state.title = null;
+    state.clock = null;
+    state.glance = null;
+    state.theater = null;
+    state.velvetLoader = null;
+    state.intro = null;
+    state.inspiration = null;
+    state.rail = null;
+    state.gaze = null;
+    state.living = null;
     const s0 = nSk(iSk) || nSk(tPf?.orbSkin) || nSk(tPf?.borealis?.orbSkin) || nSk(ht.readSavedSkin?.()),
       om0 = vOm(iOM) || vOm(tPf?.orbMode) || vOm(tPf?.borealis?.orbMode) || vOm(ga(hE, OM_A)) || vOm(oL()?.readSavedOrbMode?.());
-    let appPr = '',
-      appPol = '',
-      skI = s0 || 'classic',
-      hasSk = !!s0,
-      orbModeId = om0 || V3,
-      inited = F,
-      whipRgb = [.32, .59, 1];
-    const isLM = () => orbModeId !== V3;
-    if (hE) sa(hE, OM_A, orbModeId);
-    let susp = F,
-      eSu = F,
-      vSu = F,
-      vtS = F,
-      vtT = 0,
-      pTm = 0,
-      pEc = F,
-      pShk = F,
-      red = F,
-      eRd = F,
-      pHid = !!doc?.hidden,
-      dead = F,
-      cFoc = F,
-      compF = F,
-      navOut = F,
-      cRdy = F,
-      wasAct = F,
-      lOrb = null,
-      lPd = null,
-      oOk = F,
-      lConv = F,
-      lSC = 0,
-      lDr = 0,
-      lHA = 0,
-      cch = F,
-      rCalm = 0,
-      rPend = 0,
-      rCol = '',
-      orbReady = F,
-      orbRepairing = F;
-    let gen = 0,
-      homeW = 0,
-      uReqAt = 0,
-      sAt = 0,
-      uSig = '',
-      sId = 0,
-      sSw = 0,
-      bgT = 0,
-      ro = null,
-      tx = -999,
-      ty = -999,
-      layRaf = 0,
-      lPr = F,
-      lSn = F,
-      lPop = F,
-      popT = 0,
-      wR1 = 0,
-      wR2 = 0,
-      wR3 = 0,
-      pmR = 0,
-      pmE = null,
-      pmY = 0,
-      bR1 = 0,
-      bR2 = 0;
+    state.appPr = '';
+    state.appPol = '';
+    state.skin = s0 || 'classic';
+    let hasSk = !!s0;
+    state.orbModeId = om0 || V3;
+    let inited = F;
+    let whipRgb = [.32, .59, 1];
+    const isLM = () => state.orbModeId !== V3;
+    if (hE) sa(hE, OM_A, state.orbModeId);
+    state.susp = F;
+    let eSu = F;
+    state.hidden = F;
+    let vtS = F;
+    let vtT = 0;
+    let pTm = 0;
+    let pEc = F;
+    let pShk = F;
+    state.red = F;
+    let eRd = F;
+    state.pHid = !!doc?.hidden;
+    state.dead = F;
+    state.cFoc = F;
+    state.compF = F;
+    state.navOut = F;
+    state.cRdy = F;
+    let wasAct = F;
+    let lOrb = null;
+    let lPd = null;
+    let oOk = F;
+    let lConv = F;
+    state.lSC = 0;
+    state.lDr = 0;
+    let lHA = 0;
+    state.cch = F;
+    state.rCalm = 0;
+    state.rPend = 0;
+    state.rCol = '';
+    state.orbReady = F;
+    state.orbRepairing = F;
+    state.generation = 0;
+    state.homeW = 0;
+    let uReqAt = 0;
+    state.sAt = 0;
+    let uSig = '';
+    let sId = 0;
+    let sSw = 0;
+    let bgT = 0;
+    state.resizeObserver = null;
+    state.tx = -999;
+    state.ty = -999;
+    let layRaf = 0;
+    let lPr = F;
+    let lSn = F;
+    let lPop = F;
+    let popT = 0;
+    state.wR1 = 0;
+    state.wR2 = 0;
+    state.wR3 = 0;
+    state.pmR = 0;
+    state.pmE = null;
+    state.pmY = 0;
+    state.bR1 = 0;
+    state.bR2 = 0;
     const vReq = {
         pile: F,
         normal: F
@@ -167,10 +169,10 @@
       lsns = [],
       vtL = [];
     const hEl = () => doc?.documentElement,
-      dSub = () => elv?.getRestSubtitle?.() || ht.DEFAULT_SUBTITLE,
+      dSub = () => state.living?.getRestSubtitle?.() || ht.DEFAULT_SUBTITLE,
       yld = () => {
-        eth?.yieldActivity?.();
-        elv?.noteActivity?.();
+        state.theater?.yieldActivity?.();
+        state.living?.noteActivity?.();
       },
       nF = fn => rAF && isFn(root.requestAnimationFrame) ? rAF(fn) : (fn(), 0),
       cTo = id => id && root.clearTimeout?.(id),
@@ -178,7 +180,7 @@
         x: r.left + r.width * .5,
         y: r.top + r.height * .5
       });
-    const aG = g0 => !dead && gen === g0 && iLv() && !vSu,
+    const aG = g0 => !state.dead && state.generation === g0 && iLv() && !state.hidden,
       ok = fn => {
         try {
           return fn();
@@ -188,7 +190,7 @@
         if (!isFn(root.setTimeout)) return 0;
         const id = root.setTimeout(() => {
           s.delete(id);
-          if (!dead) fn();
+          if (!state.dead) fn();
         }, ms);
         s.add(id);
         return id;
@@ -217,13 +219,13 @@
       };
     const hCv = c => {
         if (c?.style) {
-          c.style.transition = red ? '' : 'opacity .16s ease';
+          c.style.transition = state.red ? '' : 'opacity .16s ease';
           c.style.opacity = '0';
         }
       },
       sCv = c => {
         if (!c?.style || c.style.opacity !== '0') return;
-        if (red) {
+        if (state.red) {
           c.style.transition = c.style.opacity = '';
           return;
         }
@@ -263,13 +265,13 @@
       };
     const setEngineMotion = (x, v) => x?.setReducedMotion?.(v),
       pRd = () => {
-        red = isRed();
-        for (const x of [fluidHost, orbHost, propsHost]) setEngineMotion(x, red);
-        elv?.syncMotion?.();
+        state.red = isRed();
+        for (const x of [state.fluidHost, state.orbHost, state.propsHost]) setEngineMotion(x, state.red);
+        state.living?.syncMotion?.();
       },
       sAn = () => {
-        eit?.finish?.();
-        ejl?.stop?.();
+        state.intro?.finish?.();
+        state.rail?.stop?.();
       };
     const sAt0 = s => {
       if (!s) return;
@@ -285,30 +287,30 @@
       surg = () => mods.homeSurge,
       destroyEngine = x => ok(() => x?.destroy?.()),
       setEngineSuspended = (x, v) => x?.setSuspended?.(v),
-      swp = (a, d) => epi?.triggerSweep?.(a, d),
-      lift = a => propsHost?.gentleLiftAll?.(a),
-      tBt = a => fluidHost?.pulseTypingBeat?.(a),
-      sCp = v => fluidHost?.setComposerActive?.(v),
-      sCl = (s, i) => ecl?.syncPresetDefault?.(s.defaultClockShape, i),
+      swp = (a, d) => state.title?.triggerSweep?.(a, d),
+      lift = a => state.propsHost?.gentleLiftAll?.(a),
+      tBt = a => state.fluidHost?.pulseTypingBeat?.(a),
+      sCp = v => state.fluidHost?.setComposerActive?.(v),
+      sCl = (s, i) => state.clock?.syncPresetDefault?.(s.defaultClockShape, i),
       wSk = s => ht.writeSavedSkin?.(s),
       hPld = b => ht.hasComposerPayload?.(b);
     const fireSurge = (cx, cy, p) => surg()?.triggerSendBreakthrough?.(cx, cy, p),
-      whip = (n, a) => orbHost?.triggerWhip?.(n, a),
-      pulse = (x, y, a) => fluidHost?.triggerRadialPulse?.(x, y, a),
+      whip = (n, a) => state.orbHost?.triggerWhip?.(n, a),
+      pulse = (x, y, a) => state.fluidHost?.triggerRadialPulse?.(x, y, a),
       dis = (ev, d) => ok(() => {
         if (isFn(root.CustomEvent) && isFn(root.dispatchEvent)) root.dispatchEvent(new root.CustomEvent(ev, {
           detail: d
         }));
       });
-    const pntO = () => orbHost?.paintNow?.(),
-      setM = m => orbHost?.setAiMode?.(m),
-      popA = () => epop?.getActive?.() || null,
-      popP = () => epop?.syncPosition?.(),
-      pLay = () => propsHost?.syncLayout?.(),
+    const pntO = () => state.orbHost?.paintNow?.(),
+      setM = m => state.orbHost?.setAiMode?.(m),
+      popA = () => state.popovers?.getActive?.() || null,
+      popP = () => state.popovers?.syncPosition?.(),
+      pLay = () => state.propsHost?.syncLayout?.(),
       onClk = (el, fn) => el.addEventListener('click', fn),
-      sGz = (k, x, y) => egz?.setSource?.(k, x, y),
-      isOff = () => red || susp;
-    const setSk = (s, i, p, f) => orbHost?.setSkin?.(s, {
+      sGz = (k, x, y) => state.gaze?.setSource?.(k, x, y),
+      isOff = () => state.red || state.susp;
+    const setSk = (s, i, p, f) => state.orbHost?.setSkin?.(s, {
         instant: !!i,
         persist: !!p,
         fx: !!f
@@ -337,12 +339,12 @@
       };
     const sWh = () => {
       const pol = cS()?.polarity || st.p;
-      whipRgb = ht.resolveWhipTintRgb ? ht.resolveWhipTintRgb(pol, skI) : pol === 'dark' ? [1, 1, 1] : [.32, .59, 1];
+      whipRgb = ht.resolveWhipTintRgb ? ht.resolveWhipTintRgb(pol, state.skin) : pol === 'dark' ? [1, 1, 1] : [.32, .59, 1];
       if (ui.wc?.style) ui.wc.style.filter = 'none';
-      orbHost?.setWhipTintRgb?.(whipRgb);
+      state.orbHost?.setWhipTintRgb?.(whipRgb);
     };
     const p1 = h => {
-      if (!h || dead || doc?.hidden) return;
+      if (!h || state.dead || doc?.hidden) return;
       ok(() => {
         if (h.isSuspended?.()) {
           setEngineSuspended(h, F);
@@ -351,23 +353,23 @@
       });
     };
     const sFr = () => {
-      if (dead || doc?.hidden) return;
+      if (state.dead || doc?.hidden) return;
       const s = cS();
-      if (s) fluidHost?.setPalette?.(s.fluid, Y);
-      if (fluidHost?.isSuspended?.()) p1(fluidHost);
-      p1(orbHost);
-      p1(propsHost);
-      if (fluidHost) for (const c of [ui.bg, ui.sg]) sCv(c);
-      if (orbHost && orbReady) {
+      if (s) state.fluidHost?.setPalette?.(s.fluid, Y);
+      if (state.fluidHost?.isSuspended?.()) p1(state.fluidHost);
+      p1(state.orbHost);
+      p1(state.propsHost);
+      if (state.fluidHost) for (const c of [ui.bg, ui.sg]) sCv(c);
+      if (state.orbHost && state.orbReady) {
         sCv(ui.oc);
         if (!isLM()) sCv(ui.wc);
       }
-      if (propsHost) sCv(ui.pr);
+      if (state.propsHost) sCv(ui.pr);
     };
     const sSP = (wR, sr = rect(ui.stage), ib = gIB(), br0, bar0) => {
       if (!ui.sw || !sr) return;
       const br = br0 || rect(ib),
-        bar = bar0 || (wR && eis ? rect(ui.br) : null);
+        bar = bar0 || (wR && state.inspiration ? rect(ui.br) : null);
       let topY = Infinity;
       const probe = el => {
         const r = el === ib ? br : rect(el);
@@ -380,11 +382,11 @@
         if (pv && pv !== ui.stage && pv !== ui.pop && pv !== ui.greetWrap && pv !== ui.wsBar) probe(pv);
       }
       probe(ib);
-      if (wR) eis?.syncPosition(sr, br, bar);
+      if (wR) state.inspiration?.syncPosition(sr, br, bar);
       if (sr.height >= 160 && topY < Infinity) ui.sw.style.setProperty('--ag-br-sub-bottom', `${Math.max(220, Math.min(mr(sr.height - 96), mr(sr.bottom - topY + 16)))}px`);
     };
     const sSb = (text, holdMs = 3400, pos) => {
-      if (!ui.sw || !ui.sb || dead) return;
+      if (!ui.sw || !ui.sb || state.dead) return;
       clrT(sId);
       clrT(sSw);
       sId = sSw = 0;
@@ -392,7 +394,7 @@
       if (!pos) sL();
       sa(ui.sw, 'data-idle', 'false');
       const swC = on => ui.sb?.classList?.toggle?.(B + 'sub-swap', on);
-      if (ui.sb.textContent && ui.sb.textContent !== text && !red && !susp) {
+      if (ui.sb.textContent && ui.sb.textContent !== text && !state.red && !state.susp) {
         sa(ui.sb, 'data-swapping', 'true');
         swC(Y);
         sSw = af(() => {
@@ -411,10 +413,10 @@
       }
       if (holdMs > 0) sId = af(() => {
         sId = 0;
-        elv ? rSub() : sa(ui.sw, 'data-idle', 'true');
+        state.living ? rSub() : sa(ui.sw, 'data-idle', 'true');
       }, holdMs);
     };
-    const rSub = () => cFoc && ht.FOCUS_SUBTITLE ? sSb(ht.FOCUS_SUBTITLE, 0) : sSb(dSub(), elv ? 0 : 3400);
+    const rSub = () => state.cFoc && ht.FOCUS_SUBTITLE ? sSb(ht.FOCUS_SUBTITLE, 0) : sSb(dSub(), state.living ? 0 : 3400);
     const invG = () => {
         oOk = F;
         lPd = null;
@@ -449,10 +451,10 @@
     };
     const gOC = () => oOk && lOrb ? lOrb : orbOf(rect(ui.os));
     const sEx = ocR => {
-      const r = ocR || (fluidHost?.setExclusionZone && ui.oc ? rect(ui.oc) : null);
+      const r = ocR || (state.fluidHost?.setExclusionZone && ui.oc ? rect(ui.oc) : null);
       if (r?.width > 0 && r.height > 0) {
         const m = mid(r);
-        fluidHost?.setExclusionZone?.({
+        state.fluidHost?.setExclusionZone?.({
           cx: m.x,
           cy: m.y,
           halfW: r.width * .5,
@@ -460,45 +462,45 @@
         });
       }
     };
-    const sB = hp => eis?.syncBloom?.({
-      introReady: cRdy,
+    const sB = hp => state.inspiration?.syncBloom?.({
+      introReady: state.cRdy,
       islandOpen: !!popA(),
       hasPayload: !!hp,
-      focused: cFoc
+      focused: state.cFoc
     });
     const sCpIn = b => {
       const cs = ht.readComposerState?.(b) || {
         has: !!hPld(b),
         len: 0
       };
-      if (b) lDr = cs.has ? nM() : 0;
+      if (b) state.lDr = cs.has ? nM() : 0;
       sB(cs.has);
       return cs;
     };
     const runLay = (wp, ws) => {
       const sg = ui.stage;
-      if (!sg || dead || !iLv() || vSu) return;
+      if (!sg || state.dead || !iLv() || state.hidden) return;
       const sr = rect(sg),
         ib = gIB(),
         br = rect(ib),
-        bar = eis ? rect(ui.br) : null,
-        ocR = fluidHost?.setExclusionZone && ui.oc ? rect(ui.oc) : null,
+        bar = state.inspiration ? rect(ui.br) : null,
+        ocR = state.fluidHost?.setExclusionZone && ui.oc ? rect(ui.oc) : null,
         osR = ui.os ? rect(ui.os) : null,
         o = orbOf(osR, sr);
       lPd = oOk ? mkPd(sr, o, br) : null;
-      epi?.invalidateLayout?.();
+      state.title?.invalidateLayout?.();
       if (ocR) sEx(ocR);
       sSP(Y, sr, ib, br, bar);
-      eis?.syncContext?.(ui.hh);
+      state.inspiration?.syncContext?.(ui.hh);
       sB(hPld(ib));
       popP();
       if (wp) pLay();
-      if (ws && susp) sFr();
+      if (ws && state.susp) sFr();
     };
     const sL = (wp, ws) => {
         if (wp) lPr = Y;
         if (ws) lSn = Y;
-        if (layRaf || dead) return;
+        if (layRaf || state.dead) return;
         layRaf = nF(() => {
           const p = lPr,
             s = lSn;
@@ -516,22 +518,22 @@
       return oOk ? lPd = p : p;
     };
     const tJl = btn => {
-      if (!btn || red || susp) return;
+      if (!btn || state.red || state.susp) return;
       ra(btn, 'data-jelly');
       nF(() => {
-        if (!dead && btn.isConnected) {
+        if (!state.dead && btn.isConnected) {
           sa(btn, 'data-jelly', 'true');
           af(() => ra(btn, 'data-jelly'), 380);
         }
       });
     };
     const nD = b => {
-        if (b) lDr = hPld(b) ? nM() : 0;
+        if (b) state.lDr = hPld(b) ? nM() : 0;
       },
-      hD = b => Boolean(hPld(b) || lDr > 0 && nM() - lDr < 1800);
+      hD = b => Boolean(hPld(b) || state.lDr > 0 && nM() - state.lDr < 1800);
     const sDk = dl => {
       const eff = eP(),
-        curSk = skI || 'classic',
+        curSk = state.skin || 'classic',
         ap = popA(),
         po = !!ap;
       for (const b of pBtns) sa(b, 'aria-pressed', ga(b, 'data-preset') === eff);
@@ -539,7 +541,7 @@
       sa(ui.qb, 'data-expanded', ap === 'quotas');
       sa(ui.ob, 'data-expanded', ap === 'overview');
       sa(ui.hh, 'data-island-open', po);
-      fluidHost?.setForegroundFocus?.(po);
+      state.fluidHost?.setForegroundFocus?.(po);
       if (po !== lPop) {
         lPop = po;
         invG();
@@ -554,8 +556,8 @@
       if (ap) {
         yld();
         nF(() => {
-          if (dead || popA() !== ap) return;
-          const a = epop?.getTopCenterAnchor?.();
+          if (state.dead || popA() !== ap) return;
+          const a = state.popovers?.getTopCenterAnchor?.();
           if (a) sGz('popover', a.x, a.y);
         });
       } else sGz('popover', null, null);
@@ -564,28 +566,28 @@
       const x = !!exp;
       invG();
       if (ui.stage) sa(ui.stage, DD, x ? 'open' : 'closed');
-      ejl?.trigger?.(x);
-      fluidHost?.triggerRailPushWave?.(x);
-      propsHost?.triggerRailTideWave?.(x);
-      epi?.invalidateLayout?.();
-      if (!red && !susp && !navOut) egz?.triggerRailGlance?.(x, gOC());
+      state.rail?.trigger?.(x);
+      state.fluidHost?.triggerRailPushWave?.(x);
+      state.propsHost?.triggerRailTideWave?.(x);
+      state.title?.invalidateLayout?.();
+      if (!state.red && !state.susp && !state.navOut) state.gaze?.triggerRailGlance?.(x, gOC());
     };
     const pRS = () => {
       invG();
       const until = nM() + 220;
-      if (until > rCalm) rCalm = until;
-      clrT(rPend);
-      const g = gen;
-      rPend = af(() => {
-        rPend = 0;
+      if (until > state.rCalm) state.rCalm = until;
+      clrT(state.rPend);
+      const g = state.generation;
+      state.rPend = af(() => {
+        state.rPend = 0;
         if (!aG(g) || !ui.hh) return;
-        rCol = gCl();
+        state.rCol = gCl();
         tAx(ui.hh, eRW());
         sL(Y, Y);
       }, 220);
     };
     function rSt() {
-      if (dead || !ui.qb || !ui.ob) return F;
+      if (state.dead || !ui.qb || !ui.ob) return F;
       const pc = mods.prismCompat,
         sn = pc?.readHomeTelemetry?.() || {
           quotas: {},
@@ -628,14 +630,14 @@
         sepBefore: oI.length > 0
       });
       const oCh = ht.fillRuler?.(doc, ui.ob, oI, '本地脉搏');
-      if (qCh !== F || oCh !== F || popA()) epop?.refresh?.();
+      if (qCh !== F || oCh !== F || popA()) state.popovers?.refresh?.();
       if (!hL) {
         const b = root.__agPrismUsageBridge;
         if (b?.listSummaries && (!isFn(b.isOnline) || b.isOnline()) && nM() - uReqAt > 1200) {
           uReqAt = nM();
-          const g = gen;
+          const g = state.generation;
           pc?.requestUsageSummary?.(() => {
-            if (!dead && gen === g) rSt();
+            if (!state.dead && state.generation === g) rSt();
           });
         }
       }
@@ -663,7 +665,7 @@
             ev.stopPropagation();
             cTap();
             tJl(b);
-            epop?.open?.(p);
+            state.popovers?.open?.(p);
           });
           bM(b, 6);
           return b;
@@ -687,7 +689,7 @@
           const r = rect(btn),
             m = r && mid(r);
           setPreset(pid);
-          if (!elv) sSb(`已切换至「${sp.label}」画室`);
+          if (!state.living) sSb(`已切换至「${sp.label}」画室`);
           if (m && !isOff()) pulse(m.x, m.y, .86);
           onPS?.(pid, {
             originX: m ? mr(m.x) : void 0,
@@ -713,16 +715,16 @@
         bM(btn, 4);
         onClk(btn, () => {
           pTy(S_PITCH[sid] || 1);
-          skI = sid;
+          state.skin = sid;
           hasSk = Y;
           wSk(sid);
           onSS?.(sid);
           setSk(sid, isOff(), 1, !isOff());
           sWh();
-          if (susp) p1(orbHost);
+          if (state.susp) p1(state.orbHost);
           const o = gOC();
           pulse(o.cx, o.cy, .78);
-          sSb(`极光球已换装「${ss?.name || sid}」${orbModeId === 'static' ? '纯色流体配色' : '丝绒皮肤'}`);
+          sSb(`极光球已换装「${ss?.name || sid}」${state.orbModeId === 'static' ? '纯色流体配色' : '丝绒皮肤'}`);
           sDk();
         });
         sBtns.push(btn);
@@ -735,37 +737,37 @@
       return bar;
     }
     const sWk = () => {
-      cAF?.(wR1);
-      cAF?.(wR2);
-      cAF?.(wR3);
-      cAF?.(bR1);
-      cAF?.(bR2);
-      wR1 = wR2 = wR3 = bR1 = bR2 = 0;
+      cAF?.(state.wR1);
+      cAF?.(state.wR2);
+      cAF?.(state.wR3);
+      cAF?.(state.bR1);
+      cAF?.(state.bR2);
+      state.wR1 = state.wR2 = state.wR3 = state.bR1 = state.bR2 = 0;
     };
     function detachHome() {
-      gen += 1;
-      cFoc = compF = navOut = lPop = F;
+      state.generation += 1;
+      state.cFoc = state.compF = state.navOut = lPop = F;
       invG();
       ra(hEl(), ACT_A);
       clrSet(tmrs);
-      sId = sSw = bgT = rPend = popT = 0;
+      sId = sSw = bgT = state.rPend = popT = 0;
       cAF?.(layRaf);
       layRaf = 0;
       lPr = lSn = F;
-      cAF?.(pmR);
-      pmR = 0;
-      pmE = null;
+      cAF?.(state.pmR);
+      state.pmR = 0;
+      state.pmE = null;
       sWk();
       offL(lsns);
-      ok(() => ro?.disconnect?.());
-      ro = null;
+      ok(() => state.resizeObserver?.disconnect?.());
+      state.resizeObserver = null;
       sAn();
-      epi?.stop?.();
-      ecl?.stopRaf?.();
-      epop?.close?.();
-      egz?.clearAll?.();
-      elv?.disarm?.();
-      setEngineSuspended(eth, Y);
+      state.title?.stop?.();
+      state.clock?.stopRaf?.();
+      state.popovers?.close?.();
+      state.gaze?.clearAll?.();
+      state.living?.disarm?.();
+      setEngineSuspended(state.theater, Y);
       ht.clearHomeAuxDom?.(ui);
       if (ui.hh) for (const a of ht.HOME_ATTRS || []) ra(ui.hh, a);
       ra(ui.stage, CF);
@@ -773,9 +775,9 @@
     }
     const releaseEngines = () => {
       cPk();
-      for (const x of [orbHost, propsHost, fluidHost]) destroyEngine(x);
-      orbHost = propsHost = fluidHost = null;
-      orbReady = orbRepairing = F;
+      for (const x of [state.orbHost, state.propsHost, state.fluidHost]) destroyEngine(x);
+      state.orbHost = state.propsHost = state.fluidHost = null;
+      state.orbReady = state.orbRepairing = F;
       for (const k of ['oc', 'wc', 'pr']) {
         const c = ui[k];
         if (c) {
@@ -791,22 +793,22 @@
     };
     const sVF = () => {
       cPk();
-      if (dead || !orbHost && !propsHost && !fluidHost) return;
+      if (state.dead || !state.orbHost && !state.propsHost && !state.fluidHost) return;
       pEc = isEco();
       pTm = aA(() => {
         pTm = 0;
         pEc = F;
-        if (!dead && (cch || vSu)) releaseEngines();
+        if (!state.dead && (state.cch || state.hidden)) releaseEngines();
       }, pEc ? 5000 : 12000);
     };
     const pStg = () => {
       if (!ui.stage) return;
       detachHome();
-      vSu = Y;
+      state.hidden = Y;
       aSu(F);
       ui.stage.remove?.();
       ui.pop?.remove?.();
-      cch = Y;
+      state.cch = Y;
       sVF();
     };
     function unmountHome() {
@@ -814,12 +816,12 @@
       cPk();
       pEc = F;
       clrSet(asTmrs);
-      cRdy = cch = orbReady = orbRepairing = pShk = F;
-      appPr = appPol = '';
-      for (const x of [eit, ejl, eis, eth, ecl, egl, epi, epop, fluidHost, orbHost, propsHost, elv]) destroyEngine(x);
-      fluidHost = orbHost = propsHost = epop = epi = ecl = egl = eth = eit = eis = ejl = egz = elv = null;
-      ok(() => velvetLoader?.revokeFallbacks?.());
-      velvetLoader = null;
+      state.cRdy = state.cch = state.orbReady = state.orbRepairing = pShk = F;
+      state.appPr = state.appPol = '';
+      for (const x of [state.intro, state.rail, state.inspiration, state.theater, state.clock, state.glance, state.title, state.popovers, state.fluidHost, state.orbHost, state.propsHost, state.living]) destroyEngine(x);
+      state.fluidHost = state.orbHost = state.propsHost = state.popovers = state.title = state.clock = state.glance = state.theater = state.intro = state.inspiration = state.rail = state.gaze = state.living = null;
+      ok(() => state.velvetLoader?.revokeFallbacks?.());
+      state.velvetLoader = null;
       ui.stage?.remove?.();
       ui.pop?.remove?.();
       for (const k of Object.keys(ui)) ui[k] = null;
@@ -956,304 +958,21 @@
       F,
       Y,
       BPR
-    }, {
-      get fluidHost() {
-        return fluidHost;
-      },
-      set fluidHost(nextValue) {
-        fluidHost = nextValue;
-      },
-      get orbHost() {
-        return orbHost;
-      },
-      set orbHost(nextValue) {
-        orbHost = nextValue;
-      },
-      get propsHost() {
-        return propsHost;
-      },
-      set propsHost(nextValue) {
-        propsHost = nextValue;
-      },
-      get epop() {
-        return epop;
-      },
-      set epop(nextValue) {
-        epop = nextValue;
-      },
-      get epi() {
-        return epi;
-      },
-      set epi(nextValue) {
-        epi = nextValue;
-      },
-      get ecl() {
-        return ecl;
-      },
-      set ecl(nextValue) {
-        ecl = nextValue;
-      },
-      get egl() {
-        return egl;
-      },
-      set egl(nextValue) {
-        egl = nextValue;
-      },
-      get eth() {
-        return eth;
-      },
-      set eth(nextValue) {
-        eth = nextValue;
-      },
-      get velvetLoader() {
-        return velvetLoader;
-      },
-      set velvetLoader(nextValue) {
-        velvetLoader = nextValue;
-      },
-      get eit() {
-        return eit;
-      },
-      set eit(nextValue) {
-        eit = nextValue;
-      },
-      get eis() {
-        return eis;
-      },
-      set eis(nextValue) {
-        eis = nextValue;
-      },
-      get ejl() {
-        return ejl;
-      },
-      set ejl(nextValue) {
-        ejl = nextValue;
-      },
-      get egz() {
-        return egz;
-      },
-      set egz(nextValue) {
-        egz = nextValue;
-      },
-      get elv() {
-        return elv;
-      },
-      set elv(nextValue) {
-        elv = nextValue;
-      },
-      get appPr() {
-        return appPr;
-      },
-      set appPr(nextValue) {
-        appPr = nextValue;
-      },
-      get appPol() {
-        return appPol;
-      },
-      set appPol(nextValue) {
-        appPol = nextValue;
-      },
-      get skI() {
-        return skI;
-      },
-      get orbModeId() {
-        return orbModeId;
-      },
-      set orbModeId(nextValue) {
-        orbModeId = nextValue;
-      },
-      get susp() {
-        return susp;
-      },
-      get vSu() {
-        return vSu;
-      },
-      set vSu(nextValue) {
-        vSu = nextValue;
-      },
-      get red() {
-        return red;
-      },
-      set red(nextValue) {
-        red = nextValue;
-      },
-      get pHid() {
-        return pHid;
-      },
-      set pHid(nextValue) {
-        pHid = nextValue;
-      },
-      get dead() {
-        return dead;
-      },
-      get cFoc() {
-        return cFoc;
-      },
-      set cFoc(nextValue) {
-        cFoc = nextValue;
-      },
-      get compF() {
-        return compF;
-      },
-      set compF(nextValue) {
-        compF = nextValue;
-      },
-      get navOut() {
-        return navOut;
-      },
-      set navOut(nextValue) {
-        navOut = nextValue;
-      },
-      get cRdy() {
-        return cRdy;
-      },
-      set cRdy(nextValue) {
-        cRdy = nextValue;
-      },
-      get lSC() {
-        return lSC;
-      },
-      set lSC(nextValue) {
-        lSC = nextValue;
-      },
-      get lDr() {
-        return lDr;
-      },
-      set lDr(nextValue) {
-        lDr = nextValue;
-      },
-      get cch() {
-        return cch;
-      },
-      set cch(nextValue) {
-        cch = nextValue;
-      },
-      get rCalm() {
-        return rCalm;
-      },
-      get rPend() {
-        return rPend;
-      },
-      get rCol() {
-        return rCol;
-      },
-      set rCol(nextValue) {
-        rCol = nextValue;
-      },
-      get orbReady() {
-        return orbReady;
-      },
-      set orbReady(nextValue) {
-        orbReady = nextValue;
-      },
-      get orbRepairing() {
-        return orbRepairing;
-      },
-      set orbRepairing(nextValue) {
-        orbRepairing = nextValue;
-      },
-      get gen() {
-        return gen;
-      },
-      set gen(nextValue) {
-        gen = nextValue;
-      },
-      get homeW() {
-        return homeW;
-      },
-      set homeW(nextValue) {
-        homeW = nextValue;
-      },
-      get sAt() {
-        return sAt;
-      },
-      set sAt(nextValue) {
-        sAt = nextValue;
-      },
-      get ro() {
-        return ro;
-      },
-      set ro(nextValue) {
-        ro = nextValue;
-      },
-      get tx() {
-        return tx;
-      },
-      set tx(nextValue) {
-        tx = nextValue;
-      },
-      get ty() {
-        return ty;
-      },
-      set ty(nextValue) {
-        ty = nextValue;
-      },
-      get wR1() {
-        return wR1;
-      },
-      set wR1(nextValue) {
-        wR1 = nextValue;
-      },
-      get wR2() {
-        return wR2;
-      },
-      set wR2(nextValue) {
-        wR2 = nextValue;
-      },
-      get wR3() {
-        return wR3;
-      },
-      set wR3(nextValue) {
-        wR3 = nextValue;
-      },
-      get pmR() {
-        return pmR;
-      },
-      set pmR(nextValue) {
-        pmR = nextValue;
-      },
-      get pmE() {
-        return pmE;
-      },
-      set pmE(nextValue) {
-        pmE = nextValue;
-      },
-      get pmY() {
-        return pmY;
-      },
-      set pmY(nextValue) {
-        pmY = nextValue;
-      },
-      get bR1() {
-        return bR1;
-      },
-      set bR1(nextValue) {
-        bR1 = nextValue;
-      },
-      get bR2() {
-        return bR2;
-      },
-      set bR2(nextValue) {
-        bR2 = nextValue;
-      },
-      get warmV() {
-        return warmV;
-      }
-    });
+    }, state);
     const shS = () => {
-      if (dead || red || susp || !iLv()) return;
+      if (state.dead || state.red || state.susp || !iLv()) return;
       lift(1.45);
-      propsHost?.triggerShowcaseSpin?.();
+      state.propsHost?.triggerShowcaseSpin?.();
       const o = gOC();
       pulse(o.cx, o.cy, .72);
     };
     function apS(inst, chg) {
       const s = cS();
       if (!s) return;
-      appPr = eP();
-      appPol = st.p;
+      state.appPr = eP();
+      state.appPol = st.p;
       sAt0(s);
-      const snap = !!(inst || susp && !vtS || red),
+      const snap = !!(inst || state.susp && !vtS || state.red),
         vtSnap = !!(!snap && vtS),
         hard = snap || vtSnap;
       if (ui.hh?.style) {
@@ -1271,34 +990,34 @@
         }
       }
       if (hard) {
-        if (chg && vtS && !red) pShk = Y;
-        fluidHost?.setPalette?.(s.fluid, Y);
+        if (chg && vtS && !state.red) pShk = Y;
+        state.fluidHost?.setPalette?.(s.fluid, Y);
       }
-      orbHost?.setBgHex?.(s.baseBg, hard, !hard);
-      orbHost?.setStudio?.(s.studioId, s.polarity, hard);
-      orbHost?.setRimTint?.(s.rimTint, s.rimStrength, hard);
+      state.orbHost?.setBgHex?.(s.baseBg, hard, !hard);
+      state.orbHost?.setStudio?.(s.studioId, s.polarity, hard);
+      state.orbHost?.setRimTint?.(s.rimTint, s.rimStrength, hard);
       sWh();
-      (propsHost?.setStudioEnv || propsHost?.setEnv)?.call(propsHost, s.propsEnv, hard);
+      (state.propsHost?.setStudioEnv || state.propsHost?.setEnv)?.call(state.propsHost, s.propsEnv, hard);
       if (hard) {
         if (vtSnap) sFr();
-        sL(F, susp);
+        sL(F, state.susp);
       } else {
         if (chg) shS();
-        fluidHost?.transitionToStudio?.(s.fluid, F, sI);
+        state.fluidHost?.transitionToStudio?.(s.fluid, F, sI);
       }
-      epi?.snapRest?.();
+      state.title?.snapRest?.();
       if (!hard) swp(.72, .85);
       sDk(inst);
     }
     const sSk = (s, p, sn) => {
       if (!s?.defaultSkin) return;
-      skI = s.defaultSkin;
+      state.skin = s.defaultSkin;
       if (p) {
         hasSk = Y;
-        wSk(skI);
-        onSS?.(skI);
+        wSk(state.skin);
+        onSS?.(state.skin);
       }
-      setSk(skI, sn || isOff(), p, 0);
+      setSk(state.skin, sn || isOff(), p, 0);
     };
     function syncStudio(p, nid, o) {
       const pid = normPr(nid),
@@ -1309,21 +1028,21 @@
       inited = Y;
       const c = pid !== st.id,
         pc = np !== st.p,
-        sc = !!(sk && sk !== skI),
-        lv = !!ui.stage && !cch;
+        sc = !!(sk && sk !== state.skin),
+        lv = !!ui.stage && !state.cch;
       if (sk) {
-        skI = sk;
+        state.skin = sk;
         hasSk = Y;
         wSk(sk);
       }
       if (!c && !pc) {
         if (sc) {
-          setSk(skI, !lv || isOff(), 0, 0);
+          setSk(state.skin, !lv || isOff(), 0, 0);
           sWh();
           sDk(Y);
         } else if (i && !hasSk) {
           const s0 = cS();
-          if (s0?.defaultSkin && s0.defaultSkin !== skI) sSk(s0, F, !lv);
+          if (s0?.defaultSkin && s0.defaultSkin !== state.skin) sSk(s0, F, !lv);
         }
         return;
       }
@@ -1331,14 +1050,14 @@
       st.p = np;
       const s = cS();
       if (i || o?.preserveSkin) {
-        if (sc) setSk(skI, !lv || isOff(), 0, 0);else if (!hasSk) sSk(s, F, !lv);
+        if (sc) setSk(state.skin, !lv || isOff(), 0, 0);else if (!hasSk) sSk(s, F, !lv);
       } else if (c) sSk(s, Y, !lv);
       sCl(s, !lv);
       if (lv) {
         apS(i, !i);
         if (!i && c) {
-          elv?.onStudioSwitch?.();
-          if (!cFoc && !susp) rSub();
+          state.living?.onStudioSwitch?.();
+          if (!state.cFoc && !state.susp) rSub();
         }
       }
     }
@@ -1348,28 +1067,28 @@
       },
       setPolarity = p => syncStudio(p, eP());
     function aSu(cs) {
-      const next = !!(eSu || vSu || vtS),
-        wasH = pHid;
-      pHid = !!doc?.hidden;
-      if (next && (cch || vSu) && pTm && !pEc && isEco()) sVF();
-      if (next === susp) {
-        if (next && !vSu && !vtS && !pHid && iLv() && (wasH || orbHost?.getDrawCount?.() === 0 || propsHost?.getDrawCount?.() === 0)) sFr();
+      const next = !!(eSu || state.hidden || vtS),
+        wasH = state.pHid;
+      state.pHid = !!doc?.hidden;
+      if (next && (state.cch || state.hidden) && pTm && !pEc && isEco()) sVF();
+      if (next === state.susp) {
+        if (next && !state.hidden && !vtS && !state.pHid && iLv() && (wasH || state.orbHost?.getDrawCount?.() === 0 || state.propsHost?.getDrawCount?.() === 0)) sFr();
         return;
       }
-      susp = next;
-      if (susp) {
+      state.susp = next;
+      if (state.susp) {
         sWk();
-        for (const x of [orbHost, propsHost, fluidHost]) setEngineSuspended(x, Y);
+        for (const x of [state.orbHost, state.propsHost, state.fluidHost]) setEngineSuspended(x, Y);
         sAn();
-        epi?.stop?.();
-        ecl?.stopRaf?.();
-        elv?.disarm?.();
-        setEngineSuspended(eth, Y);
+        state.title?.stop?.();
+        state.clock?.stopRaf?.();
+        state.living?.disarm?.();
+        setEngineSuspended(state.theater, Y);
         if (cs) surg()?.clear?.();
       } else wE();
     }
     function sVt(flag) {
-      if (dead) return;
+      if (state.dead) return;
       vtT = clrAs(vtT);
       const nx = !!flag;
       if (nx) vtT = aA(() => {
@@ -1381,7 +1100,7 @@
       aSu(F);
       if (!nx && pShk) {
         pShk = F;
-        if (!dead && !red && !susp && iLv()) {
+        if (!state.dead && !state.red && !state.susp && iLv()) {
           shS();
           swp(.72, .85);
         }
@@ -1401,7 +1120,7 @@
     }
     aVt(root, OM_EV, ev => {
       const m = vOm(ev?.detail?.orbMode);
-      if (m && !dead) setOrbMode(m, {
+      if (m && !state.dead) setOrbMode(m, {
         persist: F,
         fromEvent: Y
       });
@@ -1409,8 +1128,8 @@
     function fLF() {
       const now = nM(),
         hasCv = !!qs(doc, CV_SEL),
-        hasIntent = lDr > 0 && now - lDr < 3500,
-        navGuard = now - lSC < 3500;
+        hasIntent = state.lDr > 0 && now - state.lDr < 3500,
+        navGuard = now - state.lSC < 3500;
       if (wasAct) {
         lHA = now;
         wasAct = F;
@@ -1419,45 +1138,45 @@
           if (lHA > 0 && (!h0 || !ht.isHomeVis?.(h0)) && qs(doc, CV_SEL)) fLF();
         }, ms);
       }
-      if (!hasCv || !hasIntent || navGuard || !(lHA > 0 && now - lHA <= 900) || red || eSu || now - sAt < 1800 || surg()?.isActive?.()) return;
+      if (!hasCv || !hasIntent || navGuard || !(lHA > 0 && now - lHA <= 900) || state.red || eSu || now - state.sAt < 1800 || surg()?.isActive?.()) return;
       lHA = 0;
-      lDr = 0;
-      sAt = now;
+      state.lDr = 0;
+      state.sAt = now;
       root[BPR + 'LastHomeSendAt'] = now;
       const o = lOrb || gOC();
       fireSurge(o.cx, o.cy, eP());
     }
     const mBl = fc => {
-      if (fc && !red && !susp) nF(() => {
-        if (!dead && iLv() && !susp) {
+      if (fc && !state.red && !state.susp) nF(() => {
+        if (!state.dead && iLv() && !state.susp) {
           setM('wake');
           swp(.68, .72);
         }
       });
     };
     function syncVisibility() {
-      if (dead) return;
+      if (state.dead) return;
       bindTpSurge?.(eP);
       const html = hEl(),
         h0 = qs(doc, '.agy-home');
       if (!h0) {
         fLF();
         lConv = !!qs(doc, CV_SEL);
-        if (ui.stage && !cch) pStg();
+        if (ui.stage && !state.cch) pStg();
         return;
       }
       if (hasHole(doc)) {
         wasAct = F;
         lHA = 0;
-        if (ui.stage && !cch) pStg();
+        if (ui.stage && !state.cch) pStg();
         return;
       }
       if (h0 !== ui.hh && root.location?.pathname === '/' && !h0.hidden && ga(h0, 'aria-hidden') !== 'true' && !qs(doc, CV_SEL)) sa(html, ACT_A, '1');
       if (!(ht.isHomeVis ? ht.isHomeVis(h0) : Y)) {
         fLF();
         lConv = !!qs(doc, CV_SEL);
-        if (!vSu || ga(html, ACT_A) === '1') {
-          vSu = Y;
+        if (!state.hidden || ga(html, ACT_A) === '1') {
+          state.hidden = Y;
           ra(html, ACT_A);
           ht.clearHomeAuxDom?.(ui);
         }
@@ -1466,13 +1185,13 @@
         return;
       }
       cPk();
-      const wasV = vSu,
+      const wasV = state.hidden,
         fc = lConv;
-      vSu = F;
+      state.hidden = F;
       lConv = F;
       lHA = 0;
       if (ui.hh !== h0 || !iLv()) {
-        if (!cch) aSu(F);
+        if (!state.cch) aSu(F);
         mount(h0);
         mBl(fc);
       } else {
@@ -1481,30 +1200,30 @@
         const col = gCl(),
           r = gRl(),
           rCh = r !== ui.rr;
-        if (col !== rCol) {
-          rCol = col;
+        if (col !== state.rCol) {
+          state.rCol = col;
           pRS();
         }
         if (rCh) {
-          if (ro && ui.rr) ro.unobserve?.(ui.rr);
+          if (state.resizeObserver && ui.rr) state.resizeObserver.unobserve?.(ui.rr);
           ui.rr = r;
-          if (ro && r) ro.observe(r);
+          if (state.resizeObserver && r) state.resizeObserver.observe(r);
         }
         if (wasV) {
           invG();
           aSu(F);
-          restoreEngines(gen, cS());
-          if (appPr !== eP() || appPol !== st.p) apS(Y, F);else {
-            epi?.snapRest?.();
+          restoreEngines(state.generation, cS());
+          if (state.appPr !== eP() || state.appPol !== st.p) apS(Y, F);else {
+            state.title?.snapRest?.();
             sDk(Y);
           }
-          ecl?.sync?.(F);
+          state.clock?.sync?.(F);
           rSt();
-          egl?.sync?.();
+          state.glance?.sync?.();
           tAx(h0, eRW());
-          sL(Y, susp);
+          sL(Y, state.susp);
           mBl(fc);
-        } else if (!cch && (rCh || (!ui.wsBar ? ht.WS_TRIG_SEL && qs(h0, ht.WS_TRIG_SEL) : !ui.wsBar.isConnected) || ui.railTop && !ui.railTop.isConnected) && nM() >= rCalm) {
+        } else if (!state.cch && (rCh || (!ui.wsBar ? ht.WS_TRIG_SEL && qs(h0, ht.WS_TRIG_SEL) : !ui.wsBar.isConnected) || ui.railTop && !ui.railTop.isConnected) && nM() >= state.rCalm) {
           tAx(h0, eRW());
           invG();
           sL();
@@ -1516,9 +1235,9 @@
     function setReducedMotion(f) {
       eRd = !!f;
       pRd();
-      if (red) {
+      if (state.red) {
         sAn();
-        epi?.snapRest?.();
+        state.title?.snapRest?.();
         surg()?.clear?.();
       }
     }
@@ -1527,11 +1246,11 @@
       aSu(!!f);
     }
     function setOrbMode(m, op) {
-      if (dead) return F;
+      if (state.dead) return F;
       const nx = nOm(m),
-        prev = orbModeId,
+        prev = state.orbModeId,
         h = hEl();
-      orbModeId = nx;
+      state.orbModeId = nx;
       if (h && ga(h, OM_A) !== nx) sa(h, OM_A, nx);
       if (op?.persist !== F) {
         if (oL()?.writeSavedOrbMode) oL().writeSavedOrbMode(nx);else ok(() => root.localStorage?.setItem?.('borealis:v4:orb-mode', nx));
@@ -1540,25 +1259,25 @@
       if (!op?.fromEvent && op?.broadcast !== F) dis(OM_EV, {
         orbMode: nx
       });
-      if (nx === prev) return orbModeId;
-      if (iLv() && !vSu) {
+      if (nx === prev) return state.orbModeId;
+      if (iLv() && !state.hidden) {
         mountOrb(cS(), Y);
         if (nx === V3) {
-          watchOrb(gen);
-          if (!vReq.pile) warmV(0);
+          watchOrb(state.generation);
+          if (!vReq.pile) state.warmV(0);
         }
-      } else if (orbHost) {
-        destroyEngine(orbHost);
-        orbHost = null;
-        orbReady = F;
+      } else if (state.orbHost) {
+        destroyEngine(state.orbHost);
+        state.orbHost = null;
+        state.orbReady = F;
       }
-      return orbModeId;
+      return state.orbModeId;
     }
-    const warmV = n => {
-      if (isLM() || !iLv() || vSu) return;
+    state.warmV = n => {
+      if (isLM() || !iLv() || state.hidden) return;
       const b = root[BPR + 'AssetBridge'];
-      if (!b?.loadAssetObjectUrl) return n < 2 && aA(() => warmV(n + 1), 600);
-      for (const f of ['velvet_micro_pile_2k.webp', 'velvet_micro_normal_2k.webp']) ok(() => Promise.resolve(b.loadAssetObjectUrl(f, 'borealis')).catch(() => !n && aA(() => warmV(1), 800)));
+      if (!b?.loadAssetObjectUrl) return n < 2 && aA(() => state.warmV(n + 1), 600);
+      for (const f of ['velvet_micro_pile_2k.webp', 'velvet_micro_normal_2k.webp']) ok(() => Promise.resolve(b.loadAssetObjectUrl(f, 'borealis')).catch(() => !n && aA(() => state.warmV(1), 800)));
     };
     return {
       syncVisibility,
@@ -1568,17 +1287,17 @@
       setReducedMotion,
       setSuspended,
       setOrbMode,
-      isHomeVisible: () => !!(ui.hh && !vSu),
+      isHomeVisible: () => !!(ui.hh && !state.hidden),
       setOrbSkin: (s, o) => {
-        skI = nSk(s) || 'classic';
+        state.skin = nSk(s) || 'classic';
         hasSk = Y;
         if (o?.persist !== F) {
-          wSk(skI);
-          onSS?.(skI);
+          wSk(state.skin);
+          onSS?.(state.skin);
         }
-        const r = orbHost?.setSkin?.(skI, o) || skI;
+        const r = state.orbHost?.setSkin?.(state.skin, o) || state.skin;
         sWh();
-        if (susp) p1(orbHost);
+        if (state.susp) p1(state.orbHost);
         sDk();
         return r;
       },
@@ -1586,34 +1305,34 @@
         pTy(1.02);
         return whip('poke_snap');
       },
-      triggerOrbAction: n => orbHost?.playAction?.(n) || F,
-      triggerPropSpin: i => propsHost?.triggerShowcaseSpin?.(i) || null,
-      triggerIdleBeat: i => eth?.triggerIdleBeat?.(i) || null,
-      triggerPianoKeyRipple: a => epi?.triggerKey?.(a),
-      playIntro: () => eit?.start?.(),
+      triggerOrbAction: n => state.orbHost?.playAction?.(n) || F,
+      triggerPropSpin: i => state.propsHost?.triggerShowcaseSpin?.(i) || null,
+      triggerIdleBeat: i => state.theater?.triggerIdleBeat?.(i) || null,
+      triggerPianoKeyRipple: a => state.title?.triggerKey?.(a),
+      playIntro: () => state.intro?.start?.(),
       triggerRailPushWave: pRW,
       playReturnBloom() {
-        if (dead || susp || red) return;
-        navOut = F;
-        egz?.setLocked?.(F);
-        sSb(dSub(), elv ? 0 : 4200, Y);
+        if (state.dead || state.susp || state.red) return;
+        state.navOut = F;
+        state.gaze?.setLocked?.(F);
+        sSb(dSub(), state.living ? 0 : 4200, Y);
         setM('wake');
-        orbHost?.setExpression?.('happy', F);
-        fluidHost?.playReturnBloom?.(370);
-        propsHost?.playReturnBloom?.();
+        state.orbHost?.setExpression?.('happy', F);
+        state.fluidHost?.playReturnBloom?.(370);
+        state.propsHost?.playReturnBloom?.();
         swp(.7, .74);
         tBt(.5);
         sI();
       },
-      openStatsPopover: k => epop?.open?.(k),
+      openStatsPopover: k => state.popovers?.open?.(k),
       getDebugState() {
-        const os = orbHost?.getSnapshot?.() || null,
+        const os = state.orbHost?.getSnapshot?.() || null,
           sp = cS(),
-          th = eth?.getStats?.() || {
+          th = state.theater?.getStats?.() || {
             beatCount: 0,
             lastLabel: null
           },
-          cs = ecl?.getState?.() || {
+          cs = state.clock?.getState?.() || {
             shape: 'Cookie7Sided',
             analog: F
           },
@@ -1622,64 +1341,64 @@
           su = x => !!x?.isSuspended?.();
         return {
           mounted: iLv(),
-          cached: cch,
-          homeVisible: !!(ui.hh && !vSu),
-          vramFreed: !orbHost && !propsHost && !fluidHost,
+          cached: state.cch,
+          homeVisible: !!(ui.hh && !state.hidden),
+          vramFreed: !state.orbHost && !state.propsHost && !state.fluidHost,
           presetId: eP(),
           studioEnv: sp?.studioId || null,
           polarity: sp?.polarity || st.p,
-          orbMode: orbModeId,
-          suspended: susp,
+          orbMode: state.orbModeId,
+          suspended: state.susp,
           vtSuspended: vtS,
-          reducedMotion: red,
-          backdropEngine: fluidHost ? 'fluid-1d-verbatim' : 'none',
-          backdropDraws: gd(fluidHost),
-          wingCharCount: epi?.getCount?.() ?? 0,
+          reducedMotion: state.red,
+          backdropEngine: state.fluidHost ? 'fluid-1d-verbatim' : 'none',
+          backdropDraws: gd(state.fluidHost),
+          wingCharCount: state.title?.getCount?.() ?? 0,
           activeStatsPopover: popA(),
           clockShape: cs.shape,
           clockAnalog: cs.analog,
-          intro: gs(eit) || {
+          intro: gs(state.intro) || {
             done: Y,
             active: F,
             durationMs: 800
           },
-          inspireCount: eis?.getCount?.() ?? 0,
-          inspireVisible: !!eis?.isVisible?.(),
-          inspirePage: eis?.getPage?.() ?? 0,
-          glance: gs(egl),
-          gazeSource: egz?.getActiveSource?.() || null,
-          railJelly: ejl?.getStats?.() || null,
+          inspireCount: state.inspiration?.getCount?.() ?? 0,
+          inspireVisible: !!state.inspiration?.isVisible?.(),
+          inspirePage: state.inspiration?.getPage?.() ?? 0,
+          glance: gs(state.glance),
+          gazeSource: state.gaze?.getActiveSource?.() || null,
+          railJelly: state.rail?.getStats?.() || null,
           idleTheater: th,
-          living: gs(elv),
+          living: gs(state.living),
           whipTintRgb: whipRgb,
           homeSurge: surg()?.getDebugState?.() || null,
-          orb: orbHost ? {
-            engine: orbModeId === V3 ? 'v7-verbatim' : 'lite-pure-fluid',
-            mode: orbModeId,
-            webgl2: orbModeId === V3,
-            ready: !!orbHost.isReady?.(),
-            skinId: orbHost.getSkin?.() || skI,
+          orb: state.orbHost ? {
+            engine: state.orbModeId === V3 ? 'v7-verbatim' : 'lite-pure-fluid',
+            mode: state.orbModeId,
+            webgl2: state.orbModeId === V3,
+            ready: !!state.orbHost.isReady?.(),
+            skinId: state.orbHost.getSkin?.() || state.skin,
             glError: os ? os.glError : 0,
-            drawCount: gd(orbHost),
-            suspended: su(orbHost),
+            drawCount: gd(state.orbHost),
+            suspended: su(state.orbHost),
             velvetAssetsRequested: {
               ...vReq
             },
             snapshot: os
           } : null,
-          props: propsHost ? {
+          props: state.propsHost ? {
             engine: 'r21-three-verbatim',
             webgl2: Y,
-            glError: propsHost.getGlError?.() ?? 0,
-            drawCount: gd(propsHost),
-            suspended: su(propsHost),
-            sculptures: propsHost.getSnapshots?.() || []
+            glError: state.propsHost.getGlError?.() ?? 0,
+            drawCount: gd(state.propsHost),
+            suspended: su(state.propsHost),
+            sculptures: state.propsHost.getSnapshots?.() || []
           } : null
         };
       },
       destroy() {
-        if (dead) return;
-        dead = Y;
+        if (state.dead) return;
+        state.dead = Y;
         vtS = F;
         cPk();
         vtT = clrAs(vtT);

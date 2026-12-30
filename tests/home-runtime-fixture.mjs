@@ -1,6 +1,7 @@
 function createEventBus() {
   const map = new Map();
   return {
+    count() { return [...map.values()].reduce((total, listeners) => total + listeners.size, 0); },
     addEventListener(type, fn) {
       if (!map.has(type)) map.set(type, new Set());
       map.get(type).add(fn);
@@ -328,5 +329,5 @@ export function createRuntimeEnv(opts = {}) {
     nowMs = end;
   };
   const advanceNow = (dtMs) => { nowMs += dtMs; };
-  return { win, doc, MiniNode, rafs, timers, timerStats, queryLog, resizeObservers, winBus, stepRaf, flushTimers, advanceNow };
+  return { win, doc, MiniNode, rafs, timers, intervals, timerStats, queryLog, resizeObservers, winBus, stepRaf, flushTimers, advanceNow };
 }

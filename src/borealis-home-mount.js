@@ -144,13 +144,13 @@
         at: now,
         box
       });
-      live.epop?.close?.();
+      live.popovers?.close?.();
       yld();
       live.navOut = Y;
-      live.egz?.setLocked?.(Y);
+      live.gaze?.setLocked?.(Y);
       af(() => {
         live.navOut = F;
-        live.egz?.setLocked?.(F);
+        live.gaze?.setLocked?.(F);
       }, 900);
       if (live.red || live.susp) return;
       setM('thinking');
@@ -174,8 +174,8 @@
           if (!dup) pRW(exp);
         },
         kU = () => {
-          if (!live.dead && live.gen === g0 && !rSt()) mods.prismCompat?.requestUsageSummary?.(() => {
-            if (!live.dead && live.gen === g0) rSt();
+          if (!live.dead && live.generation === g0 && !rSt()) mods.prismCompat?.requestUsageSummary?.(() => {
+            if (!live.dead && live.generation === g0) rSt();
           });
         };
       kU();
@@ -194,9 +194,9 @@
         if (live.dead || live.susp || !ev) return;
         const x = ev.clientX,
           y = ev.clientY;
-        live.epi?.setPointer?.(x, y);
+        live.title?.setPointer?.(x, y);
         live.fluidHost?.setPointer?.(x, y);
-        live.elv?.onPointerMove?.(ev);
+        live.living?.onPointerMove?.(ev);
         const dx = x - live.tx,
           dy = y - live.ty;
         if (dx * dx + dy * dy > 36) {
@@ -219,11 +219,11 @@
         cAF?.(live.pmR);
         live.pmR = 0;
         live.pmE = null;
-        live.epi?.setPointer?.(null, null);
+        live.title?.setPointer?.(null, null);
         live.fluidHost?.setPointer?.(null, null);
-        live.elv?.onPointerLeave?.();
+        live.living?.onPointerLeave?.();
       }, PAS);
-      live.elv?.bindHost?.(h0, lsn);
+      live.living?.bindHost?.(h0, lsn);
       aL('input', ev => {
         const b = boxOf(ev);
         if (live.dead || !b) return;
@@ -232,14 +232,14 @@
         yld();
         tBt(.9);
         live.orbHost?.triggerTypingBeat?.();
-        live.epi?.triggerKey?.(1);
-        live.egz?.guideComposer?.(b, cs.len);
+        live.title?.triggerKey?.(1);
+        live.gaze?.guideComposer?.(b, cs.len);
       }, Y);
       aL('compositionend', ev => {
         const b = boxOf(ev);
         if (!live.dead && b) {
           const cs = sCpIn(b);
-          if (!live.susp) live.egz?.guideComposer?.(b, cs.len);
+          if (!live.susp) live.gaze?.guideComposer?.(b, cs.len);
         }
       }, Y);
       aL('focusin', ev => {
@@ -255,7 +255,7 @@
           live.compF = Y;
           if (live.orbHost?.getSnapshot?.()?.aiMode === 'idle') setM('wake');
         }
-        if (!live.susp) live.egz?.guideComposer?.(b, cs.len);
+        if (!live.susp) live.gaze?.guideComposer?.(b, cs.len);
       }, Y);
       aL('focusout', ev => {
         const b = boxOf(ev);
@@ -335,22 +335,22 @@
       dL('pointerdown', ev => {
         const t = ev?.target;
         markNav(t);
-        if (popA() && !live.epop.contains(t) && !ui.qb?.contains(t) && !ui.ob?.contains(t)) live.epop.close();
+        if (popA() && !live.popovers.contains(t) && !ui.qb?.contains(t) && !ui.ob?.contains(t)) live.popovers.close();
       }, Y);
       dL('keydown', ev => {
-        if (ev?.key === 'Escape' && popA()) live.epop.close();
+        if (ev?.key === 'Escape' && popA()) live.popovers.close();
       }, Y);
       const onReveal = () => {
-        if (live.dead || live.gen !== g0) return;
+        if (live.dead || live.generation !== g0) return;
         live.pHid = !!doc?.hidden;
         if (live.pHid) {
-          live.elv?.disarm?.();
+          live.living?.disarm?.();
           return sAn();
         }
         invG();
-        live.elv?.syncMotion?.();
-        live.ecl?.sync?.(F);
-        live.egl?.sync?.();
+        live.living?.syncMotion?.();
+        live.clock?.sync?.(F);
+        live.glance?.sync?.();
         rSt();
         sL(F, Y);
       };
@@ -370,8 +370,8 @@
       if (isFn(root.ResizeObserver)) {
         live.homeW = 0;
         live.rCol = gCl();
-        live.ro = new root.ResizeObserver(es => {
-          if (live.dead || live.gen !== g0) return;
+        live.resizeObserver = new root.ResizeObserver(es => {
+          if (live.dead || live.generation !== g0) return;
           invG();
           const col = gCl();
           if (col !== live.rCol) {
@@ -384,14 +384,14 @@
           for (const en of es) {
             const cr = en.contentRect;
             if (en.target === ui.rr) {
-              if (!live.vSu && cr) ht.syncRailWidth?.(doc, ui, cr.width || 0);
+              if (!live.hidden && cr) ht.syncRailWidth?.(doc, ui, cr.width || 0);
               continue;
             }
             rO = F;
             if (en.target === h0) {
               const w = cr?.width || 0,
                 h = cr?.height || 0;
-              if (w <= 0 || h <= 0 || live.vSu) {
+              if (w <= 0 || h <= 0 || live.hidden) {
                 vC = Y;
                 continue;
               }
@@ -401,18 +401,18 @@
           }
           if (vC) {
             syncVisibility();
-            if (live.vSu) return;
+            if (live.hidden) return;
           }
-          if (live.vSu || rO) return;
+          if (live.hidden || rO) return;
           tAx(h0, eRW());
           sL(F, Y);
         });
         ok(() => {
-          live.ro.observe(h0);
+          live.resizeObserver.observe(h0);
           const ib = gIB();
-          if (ib) live.ro.observe(ib);
-          if (ui.wsBar) live.ro.observe(ui.wsBar);
-          if (rail) live.ro.observe(rail);
+          if (ib) live.resizeObserver.observe(ib);
+          if (ui.wsBar) live.resizeObserver.observe(ui.wsBar);
+          if (rail) live.resizeObserver.observe(rail);
         });
       }
     }
@@ -422,7 +422,7 @@
         ha = vOm(ga(h, OM_A));
       if ((pa === 'dark' || pa === 'light') && pa !== st.p) st.p = pa;
       if (ha && ha !== live.orbModeId) live.orbModeId = ha;
-      const g0 = ++live.gen,
+      const g0 = ++live.generation,
         spec = cS(),
         rw = eRW(),
         ro0 = gCl() !== '1' && rw > 120;
@@ -467,7 +467,7 @@
     const restoreEngines = (g, sp) => {
       if (!isLM() && !vReq.pile) live.warmV(0);
       bE(g, sp, Y);
-      if (live.orbHost && live.skI && live.orbHost.getSkin?.() !== live.skI) setSk(live.skI, 1, 0, 0);
+      if (live.orbHost && live.skin && live.orbHost.getSkin?.() !== live.skin) setSk(live.skin, 1, 0, 0);
     };
     const dId = (g0, ms, fn) => af(() => {
       if (!aG(g0)) return;
@@ -552,9 +552,9 @@
           sCv(ui.sg);
         }
         pRd();
-        live.ecl?.sync?.(F);
-        live.elv?.syncMotion?.();
-        setEngineSuspended(live.eth, F);
+        live.clock?.sync?.(F);
+        live.living?.syncMotion?.();
+        setEngineSuspended(live.theater, F);
         sL();
         live.wR2 = nF(s2);
       });
@@ -696,7 +696,7 @@
         const cur = cS();
         live.red = isRed();
         setEngineMotion(h, live.red);
-        if (live.skI) setSk(live.skI, 1, 0, 0);
+        if (live.skin) setSk(live.skin, 1, 0, 0);
         h.setBgHex?.(cur.baseBg, Y, F);
         h.setRimTint?.(cur.rimTint, cur.rimStrength, Y);
         if (lite) h.setStudio?.(cur.studioId, cur.polarity, Y);
@@ -715,7 +715,7 @@
           live.orbHost = lh.createLiteOrbHost({
             orbCanvas: ui.oc,
             mode: live.orbModeId,
-            initialSkin: live.skI,
+            initialSkin: live.skin,
             studioId: spec.studioId,
             polarity: spec.polarity,
             initialBgHex: spec.baseBg,
@@ -779,7 +779,7 @@
         live.orbHost = oE.createBorealisOrbHost({
           orbCanvas: ui.oc,
           whipCanvas: ui.wc,
-          initialSkin: live.skI,
+          initialSkin: live.skin,
           initialBgHex: spec.baseBg,
           initialRimTint: spec.rimTint,
           initialRimStrength: spec.rimStrength,
@@ -828,7 +828,7 @@
         if (ui.pop) h0.appendChild(ui.pop);
         tAx(h0, rw);
         bindHomeEvents(h0, g0);
-        live.vSu = F;
+        live.hidden = F;
         aSu(F);
         restoreEngines(g0, spec);
         if (live.appPr !== eP() || live.appPol !== st.p) {
@@ -838,15 +838,15 @@
           pRd();
           sWh();
           sDk(Y);
-          live.epi?.snapRest?.();
+          live.title?.snapRest?.();
         }
-        live.ecl?.sync?.(F);
-        live.egl?.sync?.();
+        live.clock?.sync?.(F);
+        live.glance?.sync?.();
         sL(Y, live.susp);
         if (!live.susp) {
-          setEngineSuspended(live.eth, F);
-          live.elv?.onHomeEnter?.(Y);
-          sSb(dSub(), live.elv ? 0 : 4200, Y);
+          setEngineSuspended(live.theater, F);
+          live.living?.onHomeEnter?.(Y);
+          sSb(dSub(), live.living ? 0 : 4200, Y);
         }
         watchOrb(g0);
         return pLy(h0, g0, 0);
@@ -877,7 +877,7 @@
       addAll(ui.stage, [ui.bg, ui.sg, ui.pr]);
       const rd = () => live.red,
         sp = () => live.susp;
-      live.ejl = ht.createHomeRailJellyController?.(doc, {
+      live.rail = ht.createHomeRailJellyController?.(doc, {
         getStage: () => ui.stage,
         isReduced: rd,
         isSuspended: sp,
@@ -886,8 +886,8 @@
           sL();
         }
       }) || null;
-      if (live.ejl?.el) ui.stage.appendChild(live.ejl.el);
-      live.egz = ht.createOrbGazeController?.({
+      if (live.rail?.el) ui.stage.appendChild(live.rail.el);
+      live.gaze = ht.createOrbGazeController?.({
         applyTarget: (x, y) => live.orbHost?.setExternalLookTarget?.(x, y)
       }) || null;
       const tEl = mk('h1', HB + 'title', {
@@ -902,11 +902,11 @@
             yld();
             invG();
             sL();
-            if (m) live.elv?.onTitleFlip?.();
+            if (m) live.living?.onTitleFlip?.();
           }
         };
-      live.epi = hLv?.createLivingTitleController?.(doc, tEl, tOpt) || hh.createWingPianoController?.(doc, tEl, tOpt) || null;
-      live.elv = hLv?.createHomeLivingController?.(doc, {
+      live.title = hLv?.createLivingTitleController?.(doc, tEl, tOpt) || hh.createWingPianoController?.(doc, tEl, tOpt) || null;
+      live.living = hLv?.createHomeLivingController?.(doc, {
         getPreset: eP,
         getOrbC: gOC,
         isBusy: () => !!(live.cFoc || popA() || live.navOut),
@@ -916,7 +916,7 @@
         setGaze: sGz,
         getOrb: () => live.orbHost,
         setSub: sSb,
-        getTitleCtrl: () => live.epi,
+        getTitleCtrl: () => live.title,
         sendSel: ht.SEND_SEL
       }) || null;
       ui.os = mk('span', HB + 'orb-slot', {
@@ -946,7 +946,7 @@
       ui.sw = addAll(mk('div', HB + 'subtitle-wrap', {
         'data-idle': 'true'
       }), [ui.sb]);
-      live.ecl = ht.createClockController?.(doc, {
+      live.clock = ht.createClockController?.(doc, {
         isReduced: rd,
         isSuspended: sp,
         after: af,
@@ -963,7 +963,7 @@
         }
       }) || null;
       sCl(spec, Y);
-      live.egl = ht.createGlanceRowController?.(doc, {
+      live.glance = ht.createGlanceRowController?.(doc, {
         isReduced: rd,
         isSuspended: sp,
         onJump() {
@@ -971,7 +971,7 @@
           live.lDr = 0;
         }
       }) || null;
-      live.eis = ht.createInspirationRowController?.(doc, {
+      live.inspiration = ht.createInspirationRowController?.(doc, {
         isDisabled: isOff,
         onSelect(d) {
           const b = gIB();
@@ -982,7 +982,7 @@
             nD(b);
             sFc(b, Y);
             sCp(Y);
-            live.egz?.guideComposer?.(b);
+            live.gaze?.guideComposer?.(b);
           }
           lift(1.4);
           whip('poke_snap', {
@@ -990,7 +990,7 @@
             strength: 1.05
           });
           tBt(.85);
-          live.epi?.triggerKey?.(1);
+          live.title?.triggerKey?.(1);
           sSb('已填入起步灵感，可直接补充细节或回车发送', 3600);
           sI();
         },
@@ -1000,12 +1000,12 @@
           sSb('已换一批工作区起手灵感', 2600);
         }
       }) || null;
-      addAll(ui.stage, [hR, ui.sw, live.ecl?.el, live.egl?.el, live.eis?.el, bBr()].filter(Boolean));
+      addAll(ui.stage, [hR, ui.sw, live.clock?.el, live.glance?.el, live.inspiration?.el, bBr()].filter(Boolean));
       h0.insertBefore(ui.stage, h0.firstChild || null);
       h0.appendChild(ui.pop);
       tAx(h0, rw);
       const popC = mods.createHomeStatsPopoversController;
-      if (isFn(popC)) live.epop = ok(() => popC(doc, {
+      if (isFn(popC)) live.popovers = ok(() => popC(doc, {
         hostEl: ui.pop,
         getStageCenterX: () => {
           const sr = rect(ui.stage);
@@ -1016,7 +1016,7 @@
       })) || null;
       if (!isLM() && !vReq.pile) live.warmV(0);
       bE(g0, spec, F);
-      live.eth = ht.createIdleTheaterController?.(doc, {
+      live.theater = ht.createIdleTheaterController?.(doc, {
         isSuspended: sp,
         isReduced: () => live.red || isLite(),
         isBusy: () => !!(live.cFoc || popA() || live.navOut),
@@ -1031,16 +1031,16 @@
       }) || null;
       bindHomeEvents(h0, g0);
       pRd();
-      live.epi?.snapRest?.();
+      live.title?.snapRest?.();
       sDk();
-      live.eit = ht.createHomeIntroController?.(doc, {
+      live.intro = ht.createHomeIntroController?.(doc, {
         getStage: () => ui.stage,
         getOrbDrop: () => ui.od,
         setFluidIntro: s => live.fluidHost?.setIntroState?.(s),
-        setPianoIntro: (t, ez) => live.epi?.setIntroAt?.(t, ez),
-        clearPianoIntro: () => live.epi?.clearIntro?.(),
+        setPianoIntro: (t, ez) => live.title?.setIntroAt?.(t, ez),
+        clearPianoIntro: () => live.title?.clearIntro?.(),
         getComposerEls: () => [gIB(), ui.wsBar, ui.sw].filter(Boolean),
-        getChromeEls: () => [ui.br, live.ecl?.el, live.egl?.el].filter(Boolean),
+        getChromeEls: () => [ui.br, live.clock?.el, live.glance?.el].filter(Boolean),
         isReduced: rd,
         isSuspended: sp,
         onComposerReady: () => {
@@ -1052,13 +1052,13 @@
           sI();
         }
       }) || null;
-      if (live.eit) live.eit.start();else {
+      if (live.intro) live.intro.start();else {
         live.cRdy = Y;
         sI();
       }
       if (!live.susp) {
-        live.elv?.onHomeEnter?.(F);
-        sSb(dSub(), live.elv ? 0 : 5200);
+        live.living?.onHomeEnter?.(F);
+        sSb(dSub(), live.living ? 0 : 5200);
       }
       pLy(h0, g0, 1);
     }

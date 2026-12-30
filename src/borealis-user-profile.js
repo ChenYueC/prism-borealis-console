@@ -68,14 +68,16 @@
     cwM = new Map(),
     bwS = new Set(),
     advM = new Map();
-  let csR = null,
-    lvD = null,
-    lvE = null,
-    lvT = 0,
-    lvP = 0,
-    lvPD = null,
-    lvPS = null,
-    exFC = new WeakMap();
+  // One per-instance state record shared with the paired factory.
+  const state = {};
+  state.csR = null;
+  state.lvD = null;
+  state.lvE = null;
+  state.lvT = 0;
+  state.lvP = 0;
+  state.lvPD = null;
+  state.lvPS = null;
+  state.exFC = new WeakMap();
   const WL_RE = /^(?:(?:waiting|awaiting|needs|pending)\s+(?:for\s+)?(?:approval|reply|answer|input|action|takeover)|等待(?:你的)?(?:批准|审批|回复|确认|输入|接管|提问)|待(?:审批|处理|确认)|需要接管|承認待[ち機]|返信待ち|入力待ち|確認待ち|승인\s*대기|응답\s*대기|입력\s*대기)$/i,
     WQ_RE = /(?:reply|answer|input|回复|提问|输入|返信|入力|응답|입력)/i,
     WT_RE = /(?:takeover|接管)/i;
@@ -454,53 +456,7 @@
     isBgSummary,
     nN,
     isBgOnlySummary
-  }, {
-    get csR() {
-      return csR;
-    },
-    set csR(nextValue) {
-      csR = nextValue;
-    },
-    get lvD() {
-      return lvD;
-    },
-    set lvD(nextValue) {
-      lvD = nextValue;
-    },
-    get lvE() {
-      return lvE;
-    },
-    set lvE(nextValue) {
-      lvE = nextValue;
-    },
-    get lvT() {
-      return lvT;
-    },
-    set lvT(nextValue) {
-      lvT = nextValue;
-    },
-    get lvP() {
-      return lvP;
-    },
-    set lvP(nextValue) {
-      lvP = nextValue;
-    },
-    get lvPD() {
-      return lvPD;
-    },
-    set lvPD(nextValue) {
-      lvPD = nextValue;
-    },
-    get lvPS() {
-      return lvPS;
-    },
-    set lvPS(nextValue) {
-      lvPS = nextValue;
-    },
-    get exFC() {
-      return exFC;
-    }
-  });
+  }, state);
   const isWaitLabel = t => WL_RE.test(String(t || '').trim()),
     waitLabelKind = t => WQ_RE.test(String(t || '')) ? 'question' : WT_RE.test(String(t || '')) ? 'takeover' : 'approval';
   const resetConvStateCache = () => {
@@ -509,10 +465,10 @@
     cwM.clear();
     bwS.clear();
     advM.clear();
-    lvD = lvE = lvPD = lvPS = null;
-    lvT = lvP = 0;
-    csR = null;
-    exFC = new WeakMap();
+    state.lvD = state.lvE = state.lvPD = state.lvPS = null;
+    state.lvT = state.lvP = 0;
+    state.csR = null;
+    state.exFC = new WeakMap();
   };
   function classifyStepActionKind(stepCase, toolName) {
     const sc = String(stepCase || '').trim(),

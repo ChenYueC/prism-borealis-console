@@ -184,3 +184,28 @@ test('destroy cancels transient animation frames, classes and the pending view t
   assert.equal(observers.size, 0);
   assert.equal(timers.size, 0);
 });
+
+test('100 synthetic Home round trips release per-instance subscriptions and scheduled work', () => {
+  const { win, doc, MiniNode, rafs, timers, intervals, winBus, flushTimers, stepRaf } = createRuntimeEnv();
+  const owner = new MiniNode('div');
+  owner.className = 'agy-home';
+  doc.body.appendChild(owner);
+  for (const name of ['home-popovers', 'home-theater', 'home-living', 'home-orb-lite', 'home-stage']) {
+    for (const rel of plan.groups['borealis-' + name + '.js']) {
+      vm.runInNewContext(files.get(rel).toString(), win, { filename: rel });
+    }
+  }
+  const snapshot = () => [winBus.count(), doc._bus.count(), timers.size, intervals.size, rafs.size];
+  const before = snapshot();
+  const presets = ['terracotta', 'lilac_mint', 'porcelain', 'deep_night'];
+  for (let i = 0; i < 100; i++) {
+    const stage = win.__agPrismBorealisModules.homeStage.createHomeStageController(doc, { initialOrbMode: 'static' });
+    stage.syncVisibility();
+    flushTimers(400);
+    stepRaf(17);
+    stage.syncStudio(i % 2 ? 'light' : 'dark', presets[Math.floor(i / 2) % 4]);
+    stage.destroy();
+    stage.destroy();
+    assert.deepEqual(snapshot(), before, 'residual work on cycle ' + i);
+  }
+});
