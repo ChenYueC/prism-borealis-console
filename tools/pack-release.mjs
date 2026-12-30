@@ -8,20 +8,7 @@ import { verifyDlcZipEntries } from '../standalone/dlc-loader.mjs';
 import { createZipBuffer, extractDlcEntriesFromZip, parseZipBuffer } from '../standalone/zip-utils.mjs';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PACK_ITEMS = Object.freeze([
-  'plugin.json',
-  'package.json',
-  'sidecars',
-  'standalone',
-  'tools',
-  'themes',
-  'assets/native-theme',
-  'LICENSE',
-  'README.md',
-  'README.zh-CN.md',
-  'prism-dlc',
-]);
-const SKIP_NAMES = new Set(['.git', 'node_modules', 'tests', 'dist', '.DS_Store', 'Thumbs.db']);
+import { releaseFiles, readShell } from './release-files.mjs';
 
 function parseArgs(argv) {
   const args = { version: '', outDir: path.join(ROOT_DIR, 'dist'), json: false };
@@ -36,48 +23,18 @@ function parseArgs(argv) {
   return args;
 }
 
-function collectFiles(absPath, relPrefix, out, preserveAll = false) {
-  const st = fs.lstatSync(absPath);
-  if (st.isSymbolicLink()) return;
-  if (st.isDirectory()) {
-    const ents = fs.readdirSync(absPath, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
-    for (const ent of ents) {
-      if (!preserveAll && (SKIP_NAMES.has(ent.name) || ent.name.endsWith('.tmp') || ent.name.endsWith('.log'))) continue;
-      collectFiles(path.join(absPath, ent.name), `${relPrefix}/${ent.name}`, out, preserveAll);
-    }
-    return;
-  }
-  if (st.isFile()) {
-    // Raw binary read: NEVER normalize CRLF/LF so signed prism-dlc SHA-256 hashes stay bit-exact
-    const data = fs.readFileSync(absPath);
-    out.push({
-      path: relPrefix.replace(/\\/g, '/'),
-      data,
-      mode: relPrefix.endsWith('.sh') ? 0o755 : 0o644,
-    });
-  }
-}
-
 function main() {
   const args = parseArgs(process.argv.slice(2));
-  const manifestPath = path.join(ROOT_DIR, 'prism-dlc', 'dlc.manifest.json');
-  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8').replace(/^\uFEFF/, ''));
-  const version = args.version || String(manifest.version || '0.0.0').trim();
-  if (!version) throw new Error('Missing release version');
-
-  const files = [];
-  for (const item of PACK_ITEMS) {
-    const fp = path.join(ROOT_DIR, item);
-    if (!fs.existsSync(fp)) continue;
-    collectFiles(fp, item, files, item === 'prism-dlc');
-  }
-  files.sort((a, b) => a.path.localeCompare(b.path));
-
   if (args.outerHashes) {
-    const entries = extractOuterEntries(files, 'nested-prism-dlc');
+    const entries = extractOuterEntries(readShell(ROOT_DIR), 'nested-prism-dlc');
     const hashes = entries.map(f => [f.path, crypto.createHash('sha256').update(f.data).digest('hex')]);
     console.log(JSON.stringify(Object.fromEntries(hashes), null, 2));
     return;
+  }
+  const { files, verified: snapshot } = releaseFiles(ROOT_DIR);
+  const version = snapshot.version;
+  if (!/^[0-9]+\.[0-9]+\.[0-9]+(?:-[\w.-]+)?$/.test(version) || (args.version && args.version !== version)) {
+    throw new Error('release_version_mismatch');
   }
   const zipBuf = createZipBuffer(files, { level: 6 });
 

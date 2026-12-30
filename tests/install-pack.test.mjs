@@ -179,3 +179,20 @@ test('failed install preserves prior plugin and host settings before and after t
     assert.deepEqual(fs.readdirSync(path.dirname(installed)), ['prism-borealis-console']);
   }
 });
+
+test('release inventory is exact and reproducible across time zones, version overrides cannot relabel', t => {
+  const dir = makeTempDir('br-package-');
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const pack = tz => {
+    const summary = JSON.parse(execFileSync(process.execPath, [PACK_SCRIPT, '--out-dir', dir, '--json'],
+      { env: { ...process.env, TZ: tz }, encoding: 'utf8' }));
+    return fs.readFileSync(summary.zipPath);
+  };
+  const zip = pack('Asia/Shanghai');
+  assert.ok(zip.equals(pack('America/Los_Angeles')));
+  const names = parseZipBuffer(zip).entries.map(e => e.path);
+  assert.ok(names.includes('tools/release-files.mjs'));
+  assert.ok(names.includes('standalone/privacy.mjs'));
+  assert.equal(names.some(name => /(?:^|\/)(?:\.env|config\.json|update-state\.json|dist|tests|src|node_modules)(?:\/|$)/i.test(name)), false);
+  assert.throws(() => execFileSync(process.execPath, [PACK_SCRIPT, '--out-dir', dir, '--version', '9.9.9'], { stdio: 'pipe' }));
+});

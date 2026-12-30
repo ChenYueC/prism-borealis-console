@@ -13,20 +13,7 @@ const winLnk = require('../standalone/win-lnk.cjs');
 
 const CDP_FLAG = '--remote-debugging-port=0';
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const INSTALL_ITEMS = Object.freeze([
-  'plugin.json',
-  'package.json',
-  'sidecars',
-  'standalone',
-  'tools',
-  'themes',
-  'assets/native-theme',
-  'prism-dlc',
-  'LICENSE',
-  'README.md',
-  'README.zh-CN.md',
-]);
-const SKIP_NAMES = new Set(['.git', 'node_modules', 'tests', 'dist', '.DS_Store', 'Thumbs.db']);
+import { releaseFiles } from './release-files.mjs';
 
 function parseArgs(argv) {
   const args = {
@@ -99,29 +86,6 @@ function saveHostConfig(file, snapshot, data) {
   if (readHostConfig(file).raw !== snapshot.raw) throw new Error('host_config_changed');
   if (snapshot.raw !== null) writeFileAtomicSync(file + '.bak', snapshot.raw);
   writeFileAtomicSync(file, JSON.stringify(data, null, 2) + '\n');
-}
-
-function copyTreeClean(src, dst) {
-  const st = fs.lstatSync(src);
-  if (st.isSymbolicLink()) throw new Error('linked_install_source');
-  if (st.isDirectory()) {
-    fs.mkdirSync(dst, { recursive: true });
-    let count = 0;
-    for (const ent of fs.readdirSync(src, { withFileTypes: true })) {
-      if (SKIP_NAMES.has(ent.name) || ent.name.endsWith('.tmp') || ent.name.endsWith('.log')) continue;
-      count += copyTreeClean(path.join(src, ent.name), path.join(dst, ent.name));
-    }
-    return count;
-  }
-  if (st.isFile()) {
-    fs.mkdirSync(path.dirname(dst), { recursive: true });
-    fs.copyFileSync(src, dst);
-    if (process.platform !== 'win32' && src.endsWith('.sh')) {
-      fs.chmodSync(dst, 0o755);
-    }
-    return 1;
-  }
-  return 0;
 }
 
 function isPrismInstalled(paths) {
@@ -272,12 +236,7 @@ function runInstall(args) {
   const homeDir = args.targetHome || os.homedir();
   const isSandbox = Boolean(args.targetHome);
   const paths = resolvePaths({ homeDir });
-  const srcDlc = path.join(args.sourceDir, 'prism-dlc');
-  const verified = verifyDlcDirectory(srcDlc);
-  if (!verified || verified.ok !== true) {
-    throw new Error(`Borealis prism-dlc signature check failed: ${verified?.error || verified?.reason || 'unknown'}`);
-  }
-
+  const { files, verified } = releaseFiles(args.sourceDir);
   const snapshot = readHostConfig(paths.hostConfigPath);
   const plugins = snapshot.data.plugins || {};
   const next = { ...snapshot.data, plugins: {
@@ -288,10 +247,11 @@ function runInstall(args) {
   let copiedFiles = 0;
   try {
     fs.mkdirSync(stageDir);
-    for (const item of INSTALL_ITEMS) {
-      const src = path.join(args.sourceDir, item);
-      if (!fs.existsSync(src)) continue;
-      copiedFiles += copyTreeClean(src, path.join(stageDir, item));
+    for (const file of files) {
+      const dest = path.join(stageDir, file.path);
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.writeFileSync(dest, file.data, { flag: 'wx', mode: file.path.endsWith('.sh') ? 0o755 : 0o644 });
+      copiedFiles++;
     }
     const staged = verifyDlcDirectory(path.join(stageDir, 'prism-dlc'));
     if (!staged.ok || staged.manifest.integrity.signature !== verified.manifest.integrity.signature) {
