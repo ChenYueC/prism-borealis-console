@@ -8,6 +8,7 @@
   "scripts": {
     "build": "node build/candidate.mjs",
     "diagnose": "node tools/diagnose.mjs",
+    "lab": "node build/lab.mjs",
     "health": "node build/health.mjs",
     "test": "node tests/run-all.mjs",
     "pack": "node tools/pack-release.mjs",

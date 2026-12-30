@@ -38,3 +38,13 @@ test('reviewed source and shipping scripts satisfy privacy and dependency guardr
   assert.ok(report.sizes.every(item => item.level !== 'blocked' || item.file.startsWith('engines/')));
   assert.ok(report.metrics.some(item => item.observers > 0));
 });
+
+test('eight studio palettes and six timed petal samples match the signed baseline', async () => {
+  const { capture } = await import('../build/lab.mjs');
+  const { base, next } = capture();
+  assert.equal(new Set(next.studios.map(x => x.id + x.mode)).size, 8);
+  assert.equal(next.frames.length, 6);
+  assert.ok(next.frames.every(frame => frame.pathD.length > 0));
+  assert.ok(new Set(next.frames.map(frame => frame.rotationDeg)).size > 3);
+  assert.deepEqual(next, base);
+});

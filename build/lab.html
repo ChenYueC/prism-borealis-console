@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Borealis · 画室对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f4ef;color:#222e32;font:15px/1.5 "Microsoft YaHei",sans-serif}
+main{max-width:1240px;margin:auto;padding:36px 44px}header,section,.caption{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{border-bottom:1px solid #d5d6ca;padding-bottom:20px}h1{font:500 44px/1 Georgia;margin:6px 0 10px;letter-spacing:-2px}
+small,b,output{font:600 12px/1.4 Consolas,monospace;letter-spacing:1px}small{color:#875039}
+p{margin:0;color:#566163;font-size:13px}h2{font-size:17px;margin:23px 0 14px}strong{color:#166859}
+input{accent-color:#b9512b;width:175px;vertical-align:middle}label{font-size:12px}
+#plates{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px 15px}
+.surface{position:relative;border-radius:14px;overflow:hidden;aspect-ratio:1.8;box-shadow:inset 0 0 0 1px #0001}
+.surface canvas{position:absolute;inset:0;width:100%;height:100%}
+.surface canvas:last-child{clip-path:inset(0 0 0 var(--cut,50%))}
+.surface:after{content:"";position:absolute;left:var(--cut,50%);height:100%;width:1px;background:#fff9}
+.caption{font-size:13px;margin-top:8px}b{color:#176354;letter-spacing:0}.error{color:#a13b20}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:23px}
+article{padding:0 20px 20px;border-radius:17px;background:white}article h2{margin:17px 0 7px}
+.strip{display:grid;grid-template-columns:repeat(6,1fr);margin:14px 0;text-align:center;font:12px Consolas}
+.strip canvas{display:block;width:46px;height:46px;margin:0 auto 8px}
+#rates{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+#rates div{background:#edf3ee;border-radius:9px;text-align:center;padding:10px 0;font:13px Consolas}
+footer{margin-top:16px;font-size:12px;color:#616763}
+@media(max-width:850px){main{padding:20px}#plates{grid-template-columns:1fr 1fr}.grid{grid-template-columns:1fr}section,header{flex-wrap:wrap}}
+</style>
+<main>
+<header><div><small>BOREALIS &nbsp; / &nbsp; DESIGN REVIEW &nbsp; · &nbsp; BETA</small><h1>Studio studies</h1><p>画室对照 &nbsp; / &nbsp; <span id="version"></span> &nbsp; · &nbsp; 离线合成场景</p></div>
+<div><strong id="summary">等待本机绘制</strong><p>对照对象为流体首帧与花瓣采样</p></div></header>
+<section><h2>01　四画室 · 深浅双极</h2><label>签名基准　<input type="range" id="slide" min="0" max="100" value="50">　候选</label></section>
+<div id="plates"></div>
+<div class="grid"><article><h2>02　思考花瓣 · 轨迹采样</h2><p>上行为签名基准，下行为候选。时间单位为毫秒。</p><div id="frames"></div></article>
+<article><h2>03　工作区 native · 模拟调度</h2><p>每组模拟一秒。依次列出刷新率、波浪样式写入数、背景点阵重绘数。</p><div id="rates"></div><p>仅检查调度是否少发帧，实际显示帧率取决于设备。</p></article></div>
+<footer>固定种子与采样时刻 · 本页不连接宿主或外部服务。未覆盖 3D 材质、真实界面布局、GPU 耗时和物理高刷。</footer>
+</main>
+<script>/*ENGINE*/</script>
+<script>
+'use strict';
+const data = /*SAMPLES*/;
+const $ = id => document.getElementById(id);
+const add = (node, tag, cls, text) => {
+  const child = document.createElement(tag);
+  if (cls) child.className = cls;
+  if (text) child.textContent = text;
+  node.append(child);
+  return child;
+};
+$('version').textContent = 'v' + data.version;
+$('slide').oninput = e => document.documentElement.style.setProperty('--cut', e.target.value+'%');
+const names = {deep_night:'深夜',terracotta:'陶土',porcelain:'瓷白',lilac_mint:'丁香薄荷'};
+function render(parent, palette) {
+  const layer = add(parent,'div','surface');
+  const background = add(layer,'canvas'), foreground = add(layer,'canvas');
+  const original = Math.random;
+  let seed = 197;
+  Math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  let fluid;
+  try {
+    fluid = window.__agPrismBorealisFluidEngine.createFluidBackdrop(background,foreground,palette,false,false,false);
+    fluid.setReducedMotion(true);
+    fluid.paintNow();
+    const final = document.createElement('canvas');
+    final.width = background.width;
+    final.height = background.height;
+    const ctx = final.getContext('2d');
+    ctx.drawImage(background,0,0);
+    ctx.drawImage(foreground,0,0);
+    const pixels = ctx.getImageData(0,0,final.width,final.height).data;
+    if (!pixels.length || !pixels.some((v,i) => i%4===3 && v)) throw Error('blank');
+    return { final,pixels };
+  } finally {
+    Math.random = original;
+    fluid?.destroy();
+    layer.remove();
+  }
+}
+let matched = 0;
+for (const [i,studio] of data.base.studios.entries()) {
+  const card = add($('plates'),'div');
+  const a = render(card,studio.palette), b = render(card,data.next.studios[i].palette);
+  const surface = add(card,'div','surface');
+  surface.append(a.final,b.final);
+  const caption = add(card,'div','caption');
+  add(caption,'span','',names[studio.id]+' · '+(studio.mode==='dark'?'深':'浅'));
+  let difference = 0;
+  for(let p=0;p<a.pixels.length;p+=4) {
+    if(a.pixels[p]!==b.pixels[p] || a.pixels[p+1]!==b.pixels[p+1] || a.pixels[p+2]!==b.pixels[p+2] || a.pixels[p+3]!==b.pixels[p+3]) difference++;
+  }
+  const equal = !difference && a.pixels.length === b.pixels.length && JSON.stringify(studio)===JSON.stringify(data.next.studios[i]);
+  if(equal) matched++;
+  add(caption,'b',equal?'':'error',equal?'0 px':difference+' px · 复核');
+}
+for (const set of [data.base,data.next]) {
+  const row = add($('frames'),'div','strip');
+  for (const frame of set.frames) {
+    const cell = add(row,'div'), cv = add(cell,'canvas');
+    cv.width = cv.height = 96;
+    const ctx = cv.getContext('2d');
+    ctx.translate(48,48);
+    ctx.rotate(frame.rotationDeg * Math.PI / 180);
+    ctx.scale(3.5*frame.scale,3.5*frame.scale);
+    ctx.translate(-12,-12);
+    ctx.fillStyle = '#b6512c';
+    ctx.fill(new Path2D(frame.pathD));
+    add(cell,'span','',String(frame.ms));
+  }
+}
+for(const [hz,w,d] of data.rates) add($('rates'),'div','',hz+' Hz · '+w+' / '+d);
+const same = data.base.frames.filter((frame,i)=>JSON.stringify(frame)===JSON.stringify(data.next.frames[i])).length;
+$('summary').textContent = '流体 '+matched+'/8 一致　花瓣 '+same+'/6 一致';
+if(matched!==8 || same!==6) $('summary').className='error';
+</script></html>

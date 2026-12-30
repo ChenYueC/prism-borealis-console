@@ -882,10 +882,11 @@ test('A-3: ambient-stage paces accurately on 75Hz/90Hz/144Hz for native, 60fps, 
   };
 
   // 1) targetFps='native' passes full native refresh rate through on 75Hz/90Hz/144Hz
-  for (const hz of [75, 90, 144]) {
+  for (const hz of [60, 75, 90, 120, 144, 300]) {
     const w = measureWave(hz, 'native');
     assert.ok(w >= hz - 1 && w <= hz, `native wave at ${hz}Hz must run full refresh (got ${w})`);
     const d = measureDots(hz, 'native');
+    console.log('Borealis simulation', hz, w, d);
     assert.ok(d >= hz - 1 && d <= hz, `native dots at ${hz}Hz must run full refresh (got ${d})`);
   }
 
